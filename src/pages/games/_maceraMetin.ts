@@ -27,13 +27,13 @@ export const MACERA_METIN = {
   isikKaldiBir: { tr: "Bulutun {n} ışığı kaldı", en: "The cloud has {n} light left" },
   isikKaldi: { tr: "Bulutun {n} ışığı kaldı", en: "The cloud has {n} lights left" },
   // Güç rozetleri
-  isikRozet: { tr: "✨ Işık {n}s", en: "✨ Light {n}s" },
+  isikRozet: { tr: "✨ Nur {n}s", en: "✨ Light {n}s" },
   // Kontroller
   duraklat: { tr: "Duraklat", en: "Pause" },
   solaYuru: { tr: "Sola yürü", en: "Walk left" },
   sagaYuru: { tr: "Sağa yürü", en: "Walk right" },
   zipla: { tr: "Zıpla", en: "Jump" },
-  isikAt: { tr: "Işık gücü at", en: "Throw light" },
+  isikAt: { tr: "Nur ışığı at", en: "Throw light" },
   devamEt: { tr: "Devam Et", en: "Resume" },
   // Pro bölüm
   bolumBasligi: { tr: "{n}. Bölüm", en: "Level {n}" },
@@ -67,7 +67,7 @@ export const MACERA_METIN = {
   // Pankartlar (oyun sırasında)
   canArti: { tr: "❤️ +1 Can! Süpersin!", en: "❤️ +1 life! Super!" },
   canArtiKisa: { tr: "❤️ +1 Can!", en: "❤️ +1 life!" },
-  isikGucu: { tr: "✨ IŞIK! Dokunduğun canavar kuş olur 🐦", en: "✨ LIGHT! Monsters you touch turn into birds 🐦" },
+  isikGucu: { tr: "✨ NUR! Dokunduğun canavar güvercin olur 🕊️", en: "✨ LIGHT! Monsters you touch turn into birds 🐦" },
   miknatis: { tr: "🧲 MIKNATIS! Harfler sana gelir", en: "🧲 MAGNET! Cards come to you" },
   puan2x: { tr: "⭐ 2X PUAN!", en: "⭐ 2X POINTS!" },
   dogrusu: { tr: "Doğrusu: {ad} — tekrar gelecek", en: "Answer: {ad} — it will come back" },

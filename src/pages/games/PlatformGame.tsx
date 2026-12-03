@@ -101,10 +101,10 @@ const COIN_R = 13;
 const PLAT_H = 16;
 const LEVEL_COUNT = 10;
 const MAX_LIVES = 5;          // sorulardan +1 can kazanılabilir
-const ISIK_TIME = 10;          // ✨ Işık: canavarlar kuşa dönüşür
+const ISIK_TIME = 10;          // ✨ Nur: canavarlar güvercine dönüşür
 const MAG_TIME = 10;          // 🧲 mıknatıs: harf paraları oyuncuya akar
 const X2_TIME = 12;           // ⭐ 2X puan
-const FREED_DUR = 1.0;        // kuşa dönüşüp uçma animasyonu
+const FREED_DUR = 1.0;        // güvercine dönüşüp uçma animasyonu
 
 // ✨ IŞIK GÜCÜ (atış) — "silah" değil, ışık. Mario'daki ateş topunun yerini
 // tutar ama hiçbir şeyi yok etmez: değdiği canavar tıpkı Işık'a dokunmuş gibi
@@ -162,7 +162,7 @@ const THEMES: Theme[] = [
   { name: "Çöl", emoji: "🌵", skyTop: "#f7b267", skyBottom: "#ffe8c7", hillA: "#e8c07d", hillB: "#f2d49b", soil: "#c9945a", pit: "#5f3f1e", grassA: "#eec97f", grassB: "#d9a95f", tree: "cactus", treeLeaf: "#3f9d45", trunk: "#3f9d45", celestial: "sun", cloud: "#fff7ed", flower1: "#f87171", flower2: "#fbbf24", birds: true },
   { name: "Gün Batımı", emoji: "🌇", skyTop: "#8b5cf6", skyBottom: "#fb923c", hillA: "#6d28d9", hillB: "#8b5cf6", soil: "#7c4a24", pit: "#35200f", grassA: "#4d9e57", grassB: "#3b7f44", tree: "tree", treeLeaf: "#2f6b4f", trunk: "#573418", celestial: "sun", cloud: "#ffe4e6", flower1: "#fb7185", flower2: "#fdba74", birds: true },
   { name: "Kar", emoji: "❄️", skyTop: "#b8def5", skyBottom: "#f0faff", hillA: "#e6f3fb", hillB: "#ffffff", soil: "#8fa5ba", pit: "#3d4f63", grassA: "#ffffff", grassB: "#dcedf8", tree: "snowtree", treeLeaf: "#2f855a", trunk: "#6b4226", celestial: "sun", cloud: "#ffffff", flower1: "#93c5fd", flower2: "#e0f2fe", snow: true },
-  { name: "Gece", emoji: "🌕", skyTop: "#1e293b", skyBottom: "#3b5578", hillA: "#14532d", hillB: "#166534", soil: "#5e3d1d", pit: "#1c1206", grassA: "#3f7d4a", grassB: "#2f5e38", tree: "tree", treeLeaf: "#1f7a44", trunk: "#3f2a14", celestial: "moon", cloud: "rgba(148,163,184,0.55)", flower1: "#a78bfa", flower2: "#f0abfc", stars: true, fireflies: true },
+  { name: "Gece", emoji: "🌙", skyTop: "#1e293b", skyBottom: "#3b5578", hillA: "#14532d", hillB: "#166534", soil: "#5e3d1d", pit: "#1c1206", grassA: "#3f7d4a", grassB: "#2f5e38", tree: "tree", treeLeaf: "#1f7a44", trunk: "#3f2a14", celestial: "moon", cloud: "rgba(148,163,184,0.55)", flower1: "#a78bfa", flower2: "#f0abfc", stars: true, fireflies: true },
   { name: "Şeker", emoji: "🍭", skyTop: "#fbc7e4", skyBottom: "#fff0f7", hillA: "#f9a8d4", hillB: "#fbcfe8", soil: "#8d5b41", pit: "#41241a", grassA: "#7fe3c3", grassB: "#4cc9a6", tree: "candy", treeLeaf: "#f472b6", trunk: "#fefce8", celestial: "none", cloud: "#ffffff", flower1: "#f472b6", flower2: "#38bdf8", birds: true },
   { name: "Uzay", emoji: "🪐", skyTop: "#241b4d", skyBottom: "#4c3a8c", hillA: "#5b4a9e", hillB: "#7263b8", soil: "#565073", pit: "#241f38", grassA: "#9d94c4", grassB: "#7a71a8", tree: "none", treeLeaf: "#67e8f9", trunk: "#67e8f9", celestial: "planet", cloud: null, flower1: "#67e8f9", flower2: "#c084fc", stars: true },
   { name: "Gökkuşağı", emoji: "🌈", skyTop: "#7ec3f0", skyBottom: "#eaf8ff", hillA: "#86efac", hillB: "#fde68a", soil: "#c07a35", pit: "#4a2c12", grassA: "#5ec46a", grassB: "#3f9d45", tree: "tree", treeLeaf: "#4cae5b", trunk: "#8a5a34", celestial: "rainbow", cloud: "#ffffff", flower1: "#f43f5e", flower2: "#facc15", birds: true },
@@ -221,8 +221,8 @@ interface MonsterEnt {
   hopT: number;       // hopper: bir sonraki zıplamaya kalan süre
   groundY: number;    // üzerinde durduğu zeminin üst yüzeyi (teraslar için)
   calmT: number;      // üstüne basılınca sersemleme (zarar yok)
-  freedT: number;     // Işık ile kuşa dönüşüp uçma (yok etme değil)
-  golden?: boolean;   // 🌟 nadir ALTIN kuş (~%3) — kozmetik sürpriz, bonus puan
+  freedT: number;     // Nur ile güvercine dönüşüp uçma (yok etme değil)
+  golden?: boolean;   // 🌟 nadir ALTIN güvercin (~%3) — kozmetik sürpriz, bonus puan
 }
 interface SpringEnt { id: number; x: number; y: number; t: number }
 interface BlockEnt {
@@ -756,7 +756,7 @@ function drawSpring(g: CanvasRenderingContext2D, sp: SpringEnt) {
 // ---- canavarlar (sevimli, şiddetsiz) ----
 
 // Işık ile dönüşen kuş — yukarı süzülüp kaybolur (kimse zarar görmez).
-// golden=true: nadir ALTIN kuş — altın tüyler + parıltı izi (kozmetik).
+// golden=true: nadir ALTIN güvercin — altın tüyler + parıltı izi (kozmetik).
 /** ✨ Işık gücü — parlayan altın küre + hâle. Silah değil, ışık. */
 function drawIşıkShot(g: CanvasRenderingContext2D, sh: ShotEnt, time: number) {
   g.save();
@@ -814,7 +814,7 @@ function drawBird(g: CanvasRenderingContext2D, x: number, y: number, dir: number
     g.beginPath(); g.arc(0, 0, (golden ? 26 : 20) * (1 - k), 0, Math.PI * 2); g.fill();
     g.globalAlpha = Math.max(0, 1 - k * 0.85);
   }
-  // altın kuş: arkasında süzülen parıltı izi
+  // altın güvercin: arkasında süzülen parıltı izi
   if (golden) {
     g.fillStyle = "#fde047";
     for (let i = 1; i <= 4; i++) {
@@ -2337,6 +2337,16 @@ const PlatformGame = () => {
           showBanner(M("bulutGulumsedi"), "good", 2800);
           score += 100 * (s.x2T > 0 ? 2 : 1);
           setScore(score);
+          // 🕊️ İçinden bir güvercin sürüsü havalanır (Elif Ba'nın eski bölüm sonu).
+          playSfx("dove");
+          for (let k = 0; k < 8; k++) {
+            w.pops.push({
+              x: bulut.x + BULUT_W / 2 + (Math.random() - 0.5) * BULUT_W,
+              y: bulut.y + BULUT_H / 2 + (Math.random() - 0.5) * 30,
+              vx: (Math.random() - 0.5) * 60, vy: -60 - Math.random() * 50, t: 0, life: 1.8,
+              color: "#ffffff", text: "🕊️",
+            });
+          }
           // Yuttuğu harfleri GERİ YAĞDIRIR — toplanabilir harf paraları
           const havuz = gamePool();
           for (let i = 0; i < 12 && havuz.length; i++) {
@@ -2756,7 +2766,7 @@ const PlatformGame = () => {
               goldenRef.current += 1;
               setGoldenRun(goldenRef.current);
               try {
-                const k = "elifba-golden-kuslar-v1";
+                const k = "elifba-golden-doves-v1";
                 localStorage.setItem(k, String(parseInt(localStorage.getItem(k) || "0", 10) + 1));
               } catch { /* ignore */ }
               spawnSparkles(m.x + mw / 2, m.y + mh / 2);
@@ -3511,7 +3521,7 @@ const PlatformGame = () => {
                 <span className="opacity-25">{"⭐".repeat(3 - (kazanilanYildiz || 1))}</span>
               </div>
               <div className="text-sm font-bold text-muted-foreground mb-2">{M("satoyaUlastin", { n: score })}</div>
-              {/* 🌟 nadir altın kuş bulunduysa kutla */}
+              {/* 🌟 nadir altın güvercin bulunduysa kutla */}
               {goldenRun > 0 && (
                 <div className="mb-2 rounded-xl bg-gradient-gold px-3 py-1.5 text-xs font-extrabold text-gold-foreground shadow-soft animate-pop">
                   {M("altinGuvercin", { n: goldenRun })}
