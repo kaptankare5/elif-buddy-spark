@@ -520,9 +520,9 @@ const Bahce = () => {
   const pct = totalItems ? Math.round((garden.mastered / totalItems) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-success/10 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="🌳 Harf Bahçem" backTo="/" centered />
+        <PageHeader title="Harf Bahçem" backTo="/" centered />
 
         {/* özet şerit */}
         <div className="mb-2 grid grid-cols-3 gap-2 text-center">
@@ -568,7 +568,7 @@ const Bahce = () => {
         <div className="mt-2 flex items-center gap-2">
           <span className="text-[11px] font-extrabold text-muted-foreground whitespace-nowrap">Bahçe %{pct} doldu</span>
           <div className="flex-1 h-3 rounded-full bg-muted overflow-hidden border border-border">
-            <div className="h-full rounded-full bg-gradient-to-r from-success to-warning transition-all duration-500" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-success transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-sm">🌷</span>
         </div>

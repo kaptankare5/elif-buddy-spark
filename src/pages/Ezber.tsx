@@ -16,9 +16,9 @@ const LEVEL_CHIP = [
 
 const Ezber = () => {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-success/10 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="📿 Ezber" backTo="/" centered />
+        <PageHeader title="Ezber" backTo="/" centered />
 
         <div className="mb-4 rounded-2xl bg-card p-4 shadow-card border-2 border-success/30">
           <h3 className="font-extrabold text-sm text-foreground mb-1">Nasıl çalışır?</h3>
@@ -33,11 +33,11 @@ const Ezber = () => {
         {/* Kur'an Provası — mushaf'tan okuma köprüsü */}
         <Link
           to="/prova"
-          className="mb-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-primary to-info p-4 text-white shadow-card transition-bouncy hover:-translate-y-1 hover:shadow-elegant"
+          className="mb-4 flex items-center gap-3 rounded-2xl tus tus-zumrut p-4"
         >
           <span className="text-3xl">📖</span>
           <div className="flex-1">
-            <div className="text-base font-extrabold text-shadow-soft">Kur'an Provası</div>
+            <div className="text-base font-extrabold">Kur'an Provası</div>
             <div className="text-[11px] font-semibold opacity-90">Ezberlediğini Mushaf'tan, okunuşsuz oku! 🕌</div>
           </div>
           <span className="text-xl">→</span>
@@ -52,7 +52,7 @@ const Ezber = () => {
               <Link
                 key={s.id}
                 to={`/ezber/${s.id}`}
-                className="block rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy hover:-translate-y-0.5 hover:shadow-elegant animate-bounce-in"
+                className="block rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy animate-bounce-in"
                 style={{ animationDelay: `${i * 50}ms` }}
               >
                 <div className="flex items-center gap-3">

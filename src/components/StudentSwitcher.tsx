@@ -18,7 +18,7 @@ export function StudentSwitcher() {
         onClick={() => setOpen(true)}
         aria-label="Öğrenci değiştir"
         title={active ? `Öğrenci: ${active.name}` : "Cihaz sahibi"}
-        className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-info to-primary text-white text-xl shadow-card border-2 border-white/50 active:scale-90 transition-bouncy"
+        className="flex h-11 w-11 items-center justify-center tus tus-gok tus-ince rounded-full text-xl"
       >
         {active ? <span>{active.emoji}</span> : <UserRound className="h-5 w-5" />}
       </button>

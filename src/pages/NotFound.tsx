@@ -23,7 +23,7 @@ const NotFound = () => {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-emerald-50/60 to-background px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <RouteHead
         title="Sayfa bulunamadı (404) — ElifMim"
         description="Aradığın sayfa bulunamadı. Ana sayfaya dönerek Elifbâ öğrenmeye devam edebilirsin."
@@ -41,7 +41,7 @@ const NotFound = () => {
         </p>
         <Link
           to="/"
-          className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-gradient-primary px-7 py-3.5 font-extrabold text-primary-foreground shadow-card transition-bouncy hover:-translate-y-0.5 active:scale-95"
+          className="mt-5 inline-flex items-center gap-2 rounded-2xl tus tus-zumrut px-7 py-3.5 font-extrabold text-primary-foreground shadow-card transition-bouncy active:scale-95"
         >
           <Home className="h-5 w-5" /> Ana sayfaya dön
         </Link>

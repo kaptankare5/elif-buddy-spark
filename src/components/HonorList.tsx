@@ -21,7 +21,7 @@ export function HonorList() {
   if (!rows) return null;
 
   return (
-    <section className="mt-6 rounded-3xl bg-gradient-to-br from-warning/15 to-primary/10 p-4 border-4 border-warning/30 shadow-card">
+    <section className="mt-6 rounded-3xl yuzey p-4">
       <div className="flex items-center gap-2 mb-3">
         <Crown className="h-5 w-5 text-warning" />
         <h2 className="text-base font-extrabold text-foreground">Onur Listesi</h2>

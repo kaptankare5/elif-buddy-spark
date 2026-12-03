@@ -16,7 +16,7 @@ export function AgePicker({ onPick }: { onPick?: (a: Age) => void }) {
           key={a}
           onClick={() => { setAge(a); onPick?.(a); }}
           className={cn(
-            "group flex flex-col items-center gap-1 rounded-2xl bg-card p-3 text-center shadow-card border-4 border-primary/20 transition-bouncy hover:-translate-y-1 hover:shadow-elegant animate-bounce-in"
+            "group flex flex-col items-center gap-1 rounded-2xl bg-card p-3 text-center shadow-card border-4 border-primary/20 transition-bouncy animate-bounce-in"
           )}
           style={{ animationDelay: `${i * 50}ms` }}
         >

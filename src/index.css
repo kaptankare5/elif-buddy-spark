@@ -74,14 +74,17 @@
     --topic-orange: 28 90% 54%;
     --topic-pink: 350 72% 58%;
 
-    /* Gradients */
-    --gradient-primary: linear-gradient(135deg, hsl(158 62% 34%), hsl(174 62% 34%));
-    --gradient-warm: linear-gradient(135deg, hsl(45 95% 58%), hsl(30 92% 54%));
-    --gradient-cool: linear-gradient(135deg, hsl(174 62% 38%), hsl(199 80% 44%));
-    --gradient-fresh: linear-gradient(135deg, hsl(152 55% 44%), hsl(174 62% 40%));
-    --gradient-sky: linear-gradient(180deg, hsl(168 55% 93%), hsl(44 55% 96%));
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(44 45% 98%));
-    --gradient-gold: linear-gradient(135deg, hsl(46 96% 62%), hsl(36 90% 48%));
+    /* ⚠️ "Gradyan" değişkenleri ARTIK DÜZ RENK (Aralık 2026, kullanıcı şartı:
+     * "AI slop olmasın"). İki renkli çapraz geçiş, hazır şablon görüntüsünün
+     * en bilinen işareti (araştırma: docs/arastirma-ai-slop-2026-12-04.md).
+     * Değişken adları duruyor ki kullanan yerler kırılmasın. */
+    --gradient-primary: linear-gradient(hsl(158 62% 30%), hsl(158 62% 30%));
+    --gradient-warm: linear-gradient(hsl(40 92% 50%), hsl(40 92% 50%));
+    --gradient-cool: linear-gradient(hsl(199 78% 46%), hsl(199 78% 46%));
+    --gradient-fresh: linear-gradient(hsl(152 58% 38%), hsl(152 58% 38%));
+    --gradient-sky: linear-gradient(hsl(44 50% 97%), hsl(44 50% 97%));
+    --gradient-card: linear-gradient(hsl(0 0% 100%), hsl(0 0% 100%));
+    --gradient-gold: linear-gradient(hsl(43 96% 56%), hsl(43 96% 56%));
 
     /* Topic bg gradients */
     --bg-turkce: linear-gradient(135deg, hsl(350 78% 62%), hsl(355 75% 56%));
@@ -89,12 +92,14 @@
     --bg-matematik: linear-gradient(135deg, hsl(28 92% 56%), hsl(42 92% 52%));
     --bg-doga: linear-gradient(135deg, hsl(152 55% 42%), hsl(170 60% 40%));
     --bg-kavramlar: linear-gradient(135deg, hsl(262 50% 58%), hsl(280 45% 50%));
-    --bg-elifba: linear-gradient(135deg, hsl(158 62% 32%), hsl(190 65% 36%));
+    --bg-elifba: linear-gradient(hsl(158 62% 30%), hsl(158 62% 30%)); /* düz — bkz. gradyan notu */
 
-    /* Shadows — zümrüt tabanlı, yumuşak ve kabarık */
-    --shadow-soft: 0 2px 10px -2px hsl(165 45% 16% / 0.08);
-    --shadow-card: 0 6px 22px -6px hsl(165 45% 16% / 0.12);
-    --shadow-elegant: 0 16px 40px -14px hsl(160 60% 22% / 0.28);
+    /* ⚠️ GÖLGELER SERT KENAR, BULANIK DEĞİL: derinlik tek bir alt kenarla
+     * verilir (`.tus` ile aynı dil). Bulanık, yayvan gölge kartları "yüzen"
+     * gösterip her şeyi aynı ağırlıkta yapıyordu. */
+    --shadow-soft: 0 2px 0 0 hsl(45 20% 86%);
+    --shadow-card: 0 3px 0 0 hsl(45 20% 84%);
+    --shadow-elegant: 0 4px 0 0 hsl(45 20% 80%);
     --shadow-pop: 0 10px 0 hsl(158 28% 80%);
 
     /* Transitions */
@@ -141,8 +146,9 @@
       radial-gradient(ellipse 80px 40px at 80% 60%, hsl(0 0% 100% / 0.4), transparent),
       radial-gradient(ellipse 50px 25px at 50% 85%, hsl(0 0% 100% / 0.45), transparent);
   }
+  /* Yazı gölgesi kaldırıldı (bulanık "parıltı" süsü); sınıf oyunlarda duruyor. */
   .text-shadow-soft {
-    text-shadow: 0 2px 4px hsl(0 0% 0% / 0.15);
+    text-shadow: none;
   }
   /* ⚠️ YEDEK SIRASI KUR'ANİ İŞARETLERE GÖRE. Ölçüldü: "Amiri" (Kur'an
    * sürümü DEĞİL) küçük esre / med / sessiz-harf işaretlerini TAŞIMIYOR —
@@ -364,4 +370,112 @@
 @keyframes atolye-halka {
   from { clip-path: inset(0 0 0 0); opacity: 0.95; }
   to   { clip-path: inset(0 0 100% 0); opacity: 0.25; }
+}
+
+/* ---- DOKUNSAL TUŞ (`.tus`) ----
+ * Tasarım dili: DÜZ DOLGU + ALTTA KOYU KENAR. Parmak değince tuş kenarın
+ * kalınlığı kadar AŞAĞI İNER, kenar kaybolur — gerçek bir düğmeye basmak gibi.
+ * Neden: (1) okuma bilmeyen çocuk neyin basılabilir olduğunu ŞEKİLDEN anlar,
+ * düz kart ile tuş ayrı görünmeli; (2) `:active` parmak değdiği AN tetiklenir,
+ * JS beklemez — mobil his kuralı (mobilHis.test.ts).
+ * ⚠️ GRADYAN YOK, yumuşak gölge yok: renkli gradyan + bulanık gölge + her
+ * başlıkta emoji, "yapay zekâ tasarımı" görüntüsünün üç imzası. Renk düz,
+ * derinlik tek bir sert kenarla verilir.
+ * ⚠️ `hover:-translate-y` ile BİRLİKTE KULLANMA: tuş yukarı kalkıp basınca
+ * aşağı iniyor, iki hareket birbirini yiyor.
+ */
+.tus {
+  --tus-kenar: hsl(var(--border));
+  --tus-derin: 4px;
+  position: relative;
+  box-shadow: 0 var(--tus-derin) 0 0 var(--tus-kenar);
+  transform: translateY(0);
+  transition: transform 70ms ease-out, box-shadow 70ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.tus:active:not(:disabled) {
+  transform: translateY(var(--tus-derin));
+  box-shadow: 0 0 0 0 var(--tus-kenar);
+}
+.tus:disabled { cursor: default; }
+.tus:focus-visible { outline: 3px solid hsl(var(--info) / 0.6); outline-offset: 2px; }
+.tus-ince { --tus-derin: 3px; }
+.tus-kalin { --tus-derin: 6px; }
+.tus-beyaz { background-color: hsl(var(--card)); border: 2px solid hsl(var(--border)); --tus-kenar: hsl(45 20% 78%); }
+.tus-zumrut { background-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); --tus-kenar: hsl(158 64% 20%); }
+.tus-altin { background-color: hsl(43 96% 56%); color: hsl(35 70% 16%); --tus-kenar: hsl(36 88% 38%); }
+.tus-gok { background-color: hsl(199 78% 46%); color: #fff; --tus-kenar: hsl(201 80% 32%); }
+.tus-gul { background-color: hsl(350 72% 60%); color: #fff; --tus-kenar: hsl(350 60% 42%); }
+.tus-dogru { background-color: hsl(var(--success)); border-color: hsl(var(--success)); color: #fff; --tus-kenar: hsl(152 60% 25%); }
+.tus-yanlis { background-color: hsl(var(--destructive)); border-color: hsl(var(--destructive)); color: #fff; --tus-kenar: hsl(0 62% 38%); }
+/* Basılamayan ama tuşla aynı aileden görünen yüzey (istatistik kutusu vb.) */
+.yuzey { background-color: hsl(var(--card)); border: 2px solid hsl(var(--border)); box-shadow: 0 3px 0 0 hsl(45 20% 84%); }
+
+/* ---- KADEMELİ KUTLAMA ----
+ * Küçük (her doğru cevap): şıkkın çevresinden genişleyen tek halka.
+ * Orta (tur bitti): Mim dans eder. Büyük (konu / seri dönüm noktası): konfeti.
+ * Her soruda konfeti yağdırmak kutlamayı DEĞERSİZLEŞTİRİR — ölçek önemli. */
+@keyframes halka-yayil {
+  0% { transform: scale(0.85); opacity: 0.85; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.animate-halka { animation: halka-yayil 0.55s ease-out forwards; }
+
+/* Tur çubuğu: dolunca kısa bir parlama (çubuğun kendi rengiyle) */
+@keyframes cubuk-parla {
+  0% { filter: brightness(1); }
+  40% { filter: brightness(1.25); }
+  100% { filter: brightness(1); }
+}
+.animate-cubuk-parla { animation: cubuk-parla 0.5s ease-out; }
+
+/* Mim: doğruda tek zıplayış, tur sonunda dans, yanlışta başını yana eğip düşünür */
+@keyframes buddy-hop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(0) scale(1.06, 0.92); }
+  45% { transform: translateY(-14px) scale(0.96, 1.05); }
+  75% { transform: translateY(0) scale(1.04, 0.95); }
+}
+@keyframes buddy-dance {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  25% { transform: translateY(-8px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(6deg); }
+  75% { transform: translateY(-8px) rotate(0deg); }
+}
+@keyframes buddy-arm-up {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+.animate-buddy-hop { animation: buddy-hop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); transform-origin: 50% 100%; }
+.animate-buddy-dance { animation: buddy-dance 0.9s ease-in-out infinite; transform-origin: 50% 100%; }
+.buddy-arm-l { animation: buddy-arm-up 0.45s ease-in-out infinite; transform-box: view-box; transform-origin: 44px 88px; }
+.buddy-arm-r { animation: buddy-arm-up 0.45s ease-in-out infinite reverse; transform-box: view-box; transform-origin: 76px 88px; }
+
+/* Seri alevi: üç katman farklı tempoda titrer (tek katman "jöle" gibi duruyor) */
+@keyframes alev-titre {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  33% { transform: scale(0.97, 1.04) skewX(-2deg); }
+  66% { transform: scale(1.03, 0.97) skewX(2deg); }
+}
+.alev-dis { animation: alev-titre 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.alev-orta { animation: alev-titre 0.8s ease-in-out infinite reverse; transform-box: fill-box; transform-origin: 50% 100%; }
+.alev-ic { animation: alev-titre 0.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes sayi-cik {
+  0% { transform: translateY(60%) scale(0.6); opacity: 0; }
+  60% { transform: translateY(-8%) scale(1.12); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.animate-sayi-cik { animation: sayi-cik 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes tik-gel {
+  0% { transform: scale(0); }
+  70% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+.animate-tik-gel { animation: tik-gel 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-halka, .animate-cubuk-parla, .animate-buddy-hop, .animate-buddy-dance,
+  .buddy-arm-l, .buddy-arm-r, .alev-dis, .alev-orta, .alev-ic { animation: none; }
+  .animate-sayi-cik, .animate-tik-gel { animation-duration: 0.01s; }
 }

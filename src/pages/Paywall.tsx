@@ -90,19 +90,19 @@ const Paywall = () => {
   const yearlyPrice = pkgs.yearlyPrice ?? "₺4.999,99/yıl";
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-warning/20 via-background to-primary-soft/30">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Premium Abonelik — ElifMim"
         description="Tüm konuları, tüm oyunları ve reklamsız deneyimi ElifMim Premium ile aç."
         path="/abonelik"
       />
       <main className="container mx-auto max-w-xl px-4 pb-24">
-        <PageHeader title="✨ Premium" backTo="/" centered />
+        <PageHeader title="Premium" backTo="/" centered />
 
         {loading ? (
           <p className="text-center text-muted-foreground font-bold py-12">Yükleniyor…</p>
         ) : isPremium ? (
-          <div className="rounded-3xl bg-card p-6 shadow-card border-4 border-success/40 text-center animate-bounce-in">
+          <div className="rounded-3xl bg-card p-6 shadow-card border-4 border-success/40 text-center">
             <div className="text-6xl mb-3">{isAdmin ? "🛡️" : "✨"}</div>
             <h1 className="text-2xl font-extrabold text-success mb-2">
               {isAdmin ? "Yönetici Erişimi" : "Endless Mum Pro aktif!"}
@@ -119,9 +119,9 @@ const Paywall = () => {
           </div>
         ) : (
           <>
-            <div className="rounded-3xl bg-gradient-to-br from-warning to-primary p-6 text-white text-center shadow-elegant mb-5 animate-bounce-in">
+            <div className="rounded-3xl bg-primary p-6 text-white text-center mb-5">
               <Crown className="h-14 w-14 mx-auto mb-2" />
-              <h1 className="text-3xl font-extrabold text-shadow-soft mb-1">Endless Mum Pro</h1>
+              <h1 className="text-3xl font-extrabold mb-1">Endless Mum Pro</h1>
               <p className="text-sm font-bold text-white">Tek abonelik — her şey açık.</p>
             </div>
 
@@ -179,7 +179,7 @@ const Paywall = () => {
             <button
               onClick={handleSubscribe}
               disabled={buying}
-              className="w-full rounded-3xl bg-gradient-to-r from-warning to-primary text-white py-5 font-extrabold text-lg shadow-elegant active:scale-95 transition-bouncy flex items-center justify-center gap-2 disabled:opacity-60"
+              className="w-full tus tus-altin tus-kalin rounded-3xl py-5 font-extrabold text-lg flex items-center justify-center gap-2 disabled:opacity-60"
             >
               <Crown className="h-6 w-6" /> {buying ? "İşleniyor…" : "Pro'ya Geç"}
             </button>

@@ -41,14 +41,14 @@ const YazilisHafiza = () => {
   }, [hash]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Yazılış Hafıza Yöntemi — Başta, Ortada, Sonda | ElifMim"
         description="Arap harflerinin başta, ortada ve sonda hallerini ezberlemeden öğren: değişmeyen 6 harf, kuyruk silme kuralı ve nokta yöntemi — animasyonlu anlatım."
         path="/yazilis-hafiza"
       />
       <main className="container mx-auto max-w-2xl px-4 pb-24">
-        <PageHeader title="🧠 Yazılış Hafıza Yöntemi" backTo="/konu/elifba/yazilislar" centered />
+        <PageHeader title="Yazılış Hafıza Yöntemi" backTo="/konu/elifba/yazilislar" centered />
 
         <div className="mb-4">
           <BuddyWithBubble
@@ -88,7 +88,7 @@ const YazilisHafiza = () => {
           />
           <Link
             to="/konu/elifba/yazilislar"
-            className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-gradient-primary px-6 py-3 font-extrabold text-primary-foreground shadow-card transition-bouncy hover:-translate-y-0.5 active:scale-95"
+            className="mt-3 inline-flex items-center gap-2 rounded-2xl tus tus-zumrut px-6 py-3 font-extrabold text-primary-foreground shadow-card transition-bouncy active:scale-95"
           >
             <Zap className="h-5 w-5" /> Alıştırmaya geç
           </Link>

@@ -123,7 +123,8 @@ describe("UnlockCelebration", () => {
     const { container } = render(<UnlockCelebration title="x" onDone={vi.fn()} />);
     const konfeti = container.querySelectorAll("span.animate-confetti");
     expect(konfeti.length).toBeGreaterThan(0);
-    konfeti.forEach((k) => expect(k.className).toContain("pointer-events-none"));
+    // Ortak Konfeti bileşeninde süzgeç SARMALAYICIDA (parçaların hepsini kapsar).
+    konfeti.forEach((k) => expect(k.closest(".pointer-events-none")).not.toBeNull());
   });
 
   it("en dıştaki katmanda pointer-events-none KALMAMALI", () => {

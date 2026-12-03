@@ -3,11 +3,15 @@
 // mevcut gerçek sesler/ding kullanılır. El çizimi SVG; poz destekli, hafif.
 //
 // Pozlar: idle (nefes alma), wave (selam), celebrate (kutlama, kollar havada +
-// yıldızlar), encourage (yanlıştan sonra şefkatli), point (yön gösterme).
+// yıldızlar), encourage (yanlıştan sonra şefkatli), point (yön gösterme),
+// dance (tur bitti — kollar sırayla iner kalkar), think (nazik "hmm": eli
+// çenesinde, gözleri yukarıda; yanlış cevapta YARGILAMADAN düşünür).
+// ⚠️ Hareketin ZAMANI çağıranın işi (`animate-buddy-hop` / `-dance`):
+// aynı poz bir yerde tek zıplayış, başka yerde sürekli dans olabilir.
 // Gözler SMIL ile kendiliğinden kırpar — canlılık hissi, JS yok.
 import { cn } from "@/lib/utils";
 
-export type BuddyPose = "idle" | "wave" | "celebrate" | "encourage" | "point";
+export type BuddyPose = "idle" | "wave" | "celebrate" | "encourage" | "point" | "dance" | "think";
 
 const SKIN = "#fcd9b8";
 const SKIN_DARK = "#eab98d";
@@ -26,9 +30,14 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
   className?: string;
   bob?: boolean; // nazik nefes alma animasyonu
 }) {
-  const celebrating = pose === "celebrate";
+  const dancing = pose === "dance";
+  const celebrating = pose === "celebrate" || dancing;
+  const thinking = pose === "think";
   const leftUp = celebrating;
   const rightUp = celebrating || pose === "wave";
+  // Düşünürken gözbebekleri yukarı-yana kayar (bakış "hatırlamaya çalışıyor").
+  const gozY = thinking ? -1.6 : 0;
+  const gozX = thinking ? 1.4 : 0;
   return (
     <svg
       viewBox="0 0 120 150"
@@ -67,7 +76,7 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
 
       {/* Sol kol */}
       {leftUp ? (
-        <g>
+        <g className={dancing ? "buddy-arm-l" : undefined}>
           <path d="M44 88 Q30 74 26 58" stroke={VEST} strokeWidth="9" strokeLinecap="round" fill="none" />
           <circle cx="25" cy="55" r="6" fill={SKIN} />
         </g>
@@ -85,9 +94,14 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
 
       {/* Sağ kol */}
       {rightUp ? (
-        <g className={pose === "wave" ? "buddy-arm-wave" : undefined}>
+        <g className={pose === "wave" ? "buddy-arm-wave" : dancing ? "buddy-arm-r" : undefined}>
           <path d="M76 88 Q90 74 94 58" stroke={VEST} strokeWidth="9" strokeLinecap="round" fill="none" />
           <circle cx="95" cy="55" r="6.5" fill={SKIN} />
+        </g>
+      ) : thinking ? (
+        <g>
+          <path d="M78 90 Q88 84 74 72" stroke={VEST} strokeWidth="9" strokeLinecap="round" fill="none" />
+          <circle cx="71" cy="71" r="6" fill={SKIN} />
         </g>
       ) : pose === "point" ? (
         <g>
@@ -102,7 +116,7 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
       )}
 
       {/* Baş */}
-      <g transform={pose === "encourage" ? "rotate(-4 60 50)" : undefined}>
+      <g transform={pose === "encourage" ? "rotate(-4 60 50)" : thinking ? "rotate(5 60 50)" : undefined}>
         <circle cx="60" cy="50" r="29" fill={SKIN} />
         {/* Kulaklar */}
         <circle cx="31" cy="52" r="5" fill={SKIN} />
@@ -116,16 +130,16 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
         <circle cx="60" cy="20" r="2.6" fill={CAP_BAND} />
         {/* Kaşlar */}
         <path d="M44 42 Q49 39.5 53 42" stroke={HAIR} strokeWidth="2.2" strokeLinecap="round" fill="none" />
-        <path d="M67 42 Q71 39.5 76 42" stroke={HAIR} strokeWidth="2.2" strokeLinecap="round" fill="none" />
+        <path d={thinking ? "M67 39 Q71 36 76 38.5" : "M67 42 Q71 39.5 76 42"} stroke={HAIR} strokeWidth="2.2" strokeLinecap="round" fill="none" />
         {/* Gözler — SMIL kırpma */}
-        <ellipse cx="49" cy="50" rx="3.4" ry="4" fill="#2c2a26">
+        <ellipse cx={49 + gozX} cy={50 + gozY} rx="3.4" ry="4" fill="#2c2a26">
           <animate attributeName="ry" values="4;4;0.4;4;4" keyTimes="0;0.46;0.5;0.54;1" dur="4.6s" repeatCount="indefinite" />
         </ellipse>
-        <ellipse cx="71" cy="50" rx="3.4" ry="4" fill="#2c2a26">
+        <ellipse cx={71 + gozX} cy={50 + gozY} rx="3.4" ry="4" fill="#2c2a26">
           <animate attributeName="ry" values="4;4;0.4;4;4" keyTimes="0;0.46;0.5;0.54;1" dur="4.6s" repeatCount="indefinite" />
         </ellipse>
-        <circle cx="50.3" cy="48.6" r="1.1" fill="#fff" />
-        <circle cx="72.3" cy="48.6" r="1.1" fill="#fff" />
+        <circle cx={50.3 + gozX} cy={48.6 + gozY} r="1.1" fill="#fff" />
+        <circle cx={72.3 + gozX} cy={48.6 + gozY} r="1.1" fill="#fff" />
         {/* Yanaklar */}
         <circle cx="42" cy="58" r="4.6" fill="#f7a8a0" opacity="0.55" />
         <circle cx="78" cy="58" r="4.6" fill="#f7a8a0" opacity="0.55" />
@@ -136,6 +150,8 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
           <path d="M51 62 Q60 72 69 62 Q60 66 51 62 Z" fill={MOUTH} />
         ) : pose === "encourage" ? (
           <path d="M53 64 Q60 68 67 64" stroke={MOUTH} strokeWidth="2.4" strokeLinecap="round" fill="none" />
+        ) : thinking ? (
+          <path d="M55 65 Q59 63 64 65.5" stroke={MOUTH} strokeWidth="2.4" strokeLinecap="round" fill="none" />
         ) : (
           <path d="M51 62 Q60 69 69 62" stroke={MOUTH} strokeWidth="2.6" strokeLinecap="round" fill="none" />
         )}
@@ -145,16 +161,18 @@ export function Buddy({ pose = "idle", size = 96, className, bob = true }: {
 }
 
 // Maskot + konuşma balonu. Balon HTML'dir (Türkçe metin düzgün sarar).
-export function BuddyWithBubble({ pose = "wave", say, size = 92, className, bubbleClassName }: {
+export function BuddyWithBubble({ pose = "wave", say, size = 92, className, bubbleClassName, buddyClassName }: {
   pose?: BuddyPose;
   say: string;
   size?: number;
   className?: string;
   bubbleClassName?: string;
+  /** Mim'in kendi hareketi (`animate-buddy-hop` gibi). */
+  buddyClassName?: string;
 }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
-      <Buddy pose={pose} size={size} className="shrink-0" />
+      <Buddy pose={pose} size={size} className={cn("shrink-0", buddyClassName)} bob={!buddyClassName} />
       <div className={cn(
         "relative rounded-2xl rounded-bl-sm bg-card border-2 border-primary/25 px-4 py-2.5 shadow-card animate-bubble-in",
         bubbleClassName,

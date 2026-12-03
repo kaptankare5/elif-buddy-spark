@@ -130,7 +130,7 @@ export function OyunSonuKarti({
           <div className="mt-2">
             <div className="h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
               <div
-                className="h-full rounded-full bg-gradient-to-r from-primary to-warning transition-[width] duration-700 ease-out"
+                className="h-full rounded-full bg-success transition-[width] duration-700 ease-out"
                 style={{ width: `${Math.round(doluluk * 100)}%` }}
               />
             </div>

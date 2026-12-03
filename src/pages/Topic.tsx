@@ -34,6 +34,12 @@ import { considerRemedy, showRemedy } from "@/lib/remedial";
 import { pickQuestionSource } from "@/lib/questionSource";
 import { Rocket, Brain } from "lucide-react";
 import { STABLE_GROUP, TAIL_RULES, HAREKE_MNEMONICS } from "@/data/writingMnemonics";
+import { TurCubugu } from "@/components/TurCubugu";
+import { ConfirmDestructive } from "@/components/ConfirmDestructive";
+import { DersTamam } from "@/components/DersTamam";
+import { SeriEkrani } from "@/components/SeriEkrani";
+import { TUR_SORU, yeniTur, turIsle, turBitti, type TurDurum } from "@/lib/tur";
+import { seriEkraniBekliyor, seriEkraniGosterildi } from "@/lib/streak";
 
 // Mim'in test tepkileri — kısa, sıcak, çeşitli (soruya göre deterministik seçilir)
 const PRAISE = ["Maşallah, bildin! 🌟", "Harikasın!", "Aferin sana! 👏", "Süpersin, devam!", "İşte bu! ⭐"];
@@ -89,6 +95,7 @@ const Topic = () => {
   } | null>(null);
   const navigate = useNavigate();
   const [showSkip, setShowSkip] = useState(false);
+  const [sifirlaAcik, setSifirlaAcik] = useState(false);
   const questionStartRef = useRef<number>(0);
   // Yanlış cevaplanan harf bir sonraki soruda tekrar sorulsun (anlık düzeltici
   // tekrar). AMA en fazla BİR kez: tekrar da yanlışsa harf bırakılır, yoksa
@@ -104,6 +111,31 @@ const Topic = () => {
   // DENETİM KARTI (lib/audit.ts): 20 soruda bir, normal testin AYNASI —
   // şekli gör, sesi seç. SRS'e yazılmaz, yalnız güven katsayısını günceller.
   const [denetim, setDenetim] = useState<AuditQuestion | null>(null);
+  // DERS TURU (lib/tur.ts): test TUR_SORU soruluk turlara bölünür. Tur
+  // bitince "Ders tamam", günün ilk turundan sonra seri ekranı.
+  // ⚠️ Ref + state birlikte: cevap işlenirken bir sonraki adımın kararı
+  // (tur bitti mi?) aynı tıkta verilmeli, state güncellemesini bekleyemez.
+  const turRef = useRef<TurDurum>(yeniTur());
+  const [tur, setTur] = useState<TurDurum>(turRef.current);
+  const [turSonu, setTurSonu] = useState<TurDurum | null>(null);
+  const [seriGoster, setSeriGoster] = useState(false);
+  const turuBaslat = () => {
+    const t = yeniTur();
+    turRef.current = t;
+    setTur(t);
+    setTurSonu(null);
+  };
+  /** Cevabı tura işler; `gecikme` sonra sıradaki soruya (ya da tur sonuna) geçer. */
+  const turIlerle = (dogru: boolean, gecikme: number) => {
+    const t = turIsle(turRef.current, dogru);
+    turRef.current = t;
+    setTur(t);
+    setTimeout(() => {
+      if (turBitti(t)) setTurSonu(t);
+      setQ(null);
+      setPicked(null);
+    }, gecikme);
+  };
 
   const items = topic?.items || [];
   const itemIds = useMemo(() => items.map((i) => i.id), [items]);
@@ -130,7 +162,7 @@ const Topic = () => {
   }, [topic]);
 
   useEffect(() => {
-    if (mode !== "test" || !topic || unlockedItemIds.length === 0 || q || denetim) return;
+    if (mode !== "test" || !topic || unlockedItemIds.length === 0 || q || denetim || turSonu || seriGoster) return;
     if (topic.noPractice) return;
 
     // DENETİM SIRASI MI? Aday yoksa sessizce normal soruya düşer.
@@ -216,7 +248,7 @@ const Topic = () => {
     const skillId = pickNextLetter(NS, topic.id, skillIdsOf(pool));
     const target = pickItemForSkill(pool, skillId);
     if (target) ask(pool, target.id, null);
-  }, [mode, topic, unlockedItemIds, q, items, denetim]);
+  }, [mode, topic, unlockedItemIds, q, items, denetim, turSonu, seriGoster]);
 
   useEffect(() => {
     if (mode === "test" && q?.target) playItem(q.target);
@@ -347,7 +379,7 @@ const Topic = () => {
       key={it.id}
       onClick={() => playItem(it)}
       aria-label={it.translit || it.label || "harf"}
-      className="relative aspect-square rounded-2xl bg-card border-2 border-primary/15 flex flex-col overflow-hidden shadow-soft transition-bouncy hover:-translate-y-1 hover:border-primary/40 hover:shadow-card active:scale-95"
+      className="tus tus-beyaz relative aspect-square rounded-2xl flex flex-col overflow-hidden"
     >
       <LevelBadge itemId={skillOf(it)} topicId={topic.id} className="absolute right-1 top-1" />
       {/*
@@ -366,7 +398,7 @@ const Topic = () => {
       </span>
       {it.translit && (
         <span className={cn(
-          "relative z-10 w-full shrink-0 truncate border-t border-emerald-100 bg-emerald-50 px-1 py-1 text-center font-extrabold text-emerald-900",
+          "relative z-10 w-full shrink-0 truncate border-t-2 border-border bg-muted/60 px-1 py-1 text-center font-extrabold text-foreground/80",
           cols === 4 ? "text-[10px]" : "text-[11px]",
         )} dir="ltr">
           {it.translit}
@@ -378,7 +410,7 @@ const Topic = () => {
   // === BROWSE (harflere tıkla → sesini çal) ===
   if (mode === "browse") {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-emerald-50/50 to-background">
+      <div className="min-h-screen bg-background">
         <RouteHead
           title={`${topic.title} — Elifbâ | ElifMim`}
           description={`${topic.title}: ${topic.description} — çocuklar için sesli Elifbâ dersi.`}
@@ -403,12 +435,12 @@ const Topic = () => {
 
           {/* Alıştırma yap — sayfanın üstünde, hemen erişilebilir */}
           {!topic.noPractice && (
-            <div className="mb-4 rounded-2xl bg-card border-2 border-primary/20 p-3 shadow-card">
-              <h3 className="text-center font-extrabold text-foreground mb-2 text-sm">🎯 Alıştırma yap</h3>
-              <div className="grid grid-cols-3 gap-2">
-                <PracticeCard to="#" onClick={() => setMode("test")} icon={<Zap className="h-6 w-6" />} label="Test" color="from-info to-primary" />
-                <PracticeCard to={`/konu/elifba/${topic.id}/flashcard`} icon={<Layers className="h-6 w-6" />} label="Flashcard" color="from-warning to-topic-pink" />
-                <PracticeCard to="/oyunlar" icon={<Gamepad2 className="h-6 w-6" />} label="Oyunlar" color="from-success to-topic-doga" />
+            <div className="mb-4">
+              <h3 className="mb-3 text-center text-sm font-extrabold uppercase tracking-wider text-muted-foreground">Alıştırma yap</h3>
+              <div className="grid grid-cols-3 gap-3">
+                <PracticeCard to="#" onClick={() => { turuBaslat(); setMode("test"); }} icon={<Zap className="h-7 w-7" strokeWidth={2.5} />} label="Test" renk="tus-zumrut" />
+                <PracticeCard to={`/konu/elifba/${topic.id}/flashcard`} icon={<Layers className="h-7 w-7" strokeWidth={2.5} />} label="Flashcard" renk="tus-altin" />
+                <PracticeCard to="/oyunlar" icon={<Gamepad2 className="h-7 w-7" strokeWidth={2.5} />} label="Oyunlar" renk="tus-gok" />
               </div>
             </div>
           )}
@@ -417,7 +449,7 @@ const Topic = () => {
           {!topic.noPractice && !isTopicSkipped(topic.id) && !isTopicCompleted(topic) && (
             <button
               onClick={() => setShowSkip(true)}
-              className="mb-4 flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-2.5 text-sm font-extrabold text-primary transition-bouncy hover:bg-primary/10 active:scale-95"
+              className="tus tus-beyaz tus-ince mb-5 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-extrabold uppercase tracking-wide text-primary"
             >
               <Rocket className="h-4 w-4" /> Bunu zaten biliyorum · Atla
             </button>
@@ -529,7 +561,25 @@ const Topic = () => {
               </p>
             </div>
           )}
+          {!topic.noPractice && (
+            <button
+              onClick={() => setSifirlaAcik(true)}
+              className="mx-auto mt-8 block text-xs font-bold text-muted-foreground underline underline-offset-4"
+            >
+              Bu konunun ilerlemesini sıfırla
+            </button>
+          )}
         </main>
+        <ConfirmDestructive
+          open={sifirlaAcik}
+          onOpenChange={setSifirlaAcik}
+          title={`${topic.title} sıfırlansın mı?`}
+          description="Bu konudaki bütün harflerin seviyesi baştan başlar."
+          confirmLabel="Sıfırla"
+          finalTitle="Emin misin?"
+          finalDescription="Sıfırlanan seviyeler geri getirilemez."
+          onConfirm={() => { resetTopicSrs(NS, topic.id); setSifirlaAcik(false); }}
+        />
         {showSkip && (
           <SkipTest
             topic={topic}
@@ -586,7 +636,8 @@ const Topic = () => {
       probeRef.current = null;
       retryIdRef.current = null;
       retryUsedRef.current = false;
-      setTimeout(() => { setQ(null); setPicked(null); }, 900);
+      await playFeedback(correct);
+      turIlerle(correct, 900);
       return;
     }
 
@@ -630,38 +681,35 @@ const Topic = () => {
       const r = considerRemedy(q.target.id, opt.id);
       if (r) setTimeout(() => showRemedy(r), 1200);
     }
-    setTimeout(() => setQ(null), correct ? 700 : 2000);
+    turIlerle(correct, correct ? 900 : 2000);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/50 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title={`${topic.title} Testi — Elifbâ | ElifMim`}
         description={`${topic.title} konusunu test ederek pekiştir. ${topic.description}`}
         path={`/konu/${subjectId}/${topicId}`}
       />
       <main className="container mx-auto max-w-xl px-4 pb-24">
-        <PageHeader
-          title={`${topic.title} • Test`}
-          onBack={() => { setMode("browse"); setQ(null); setPicked(null); }}
-          centered
-          onReset={() => {
-            resetTopicSrs(NS, topic.id);
-            setQ(null);
-          }}
+        {/*
+          Duolingo düzeni: en üstte yalnız çıkış + tur çubuğu. Eski başlık
+          (geri + "sıfırla") ve "← Konuya dön" bağlantısı ÜÇ ayrı çıkış yolu
+          demekti; sıfırlama da bir testin ortasında durmamalı (yanlışlıkla
+          basılınca bütün konunun seviyesi gidiyor — ve hiç onay sormuyordu).
+          Sıfırlama konu sayfasının en altına, iki adımlı onayla taşındı.
+        */}
+        <TurCubugu
+          soru={tur.soru}
+          toplam={TUR_SORU}
+          dogru={tur.dogru}
+          onKapat={() => { setMode("browse"); setQ(null); setPicked(null); }}
         />
 
-        <button
-          onClick={() => setMode("browse")}
-          className="mb-3 text-xs font-bold text-primary underline"
-        >
-          ← Konuya dön
-        </button>
-
-        <div className="mb-4 grid grid-cols-5 gap-1.5">
+        <div className="mb-5 grid grid-cols-5 gap-1.5">
           {[1, 2, 3, 4, 5].map((l) => (
             <div key={l} className={cn(
-              "rounded-lg p-1.5 text-center shadow-soft border",
+              "rounded-xl p-1.5 text-center border-2",
               l === 1 && "bg-info/10 border-info/40",
               l === 2 && "bg-warning/10 border-warning/40",
               l === 3 && "bg-secondary/40 border-secondary",
@@ -679,25 +727,32 @@ const Topic = () => {
           <div className="mb-4">
             <AuditCard
               question={denetim}
-              onDone={(dogru) => { recordAudit(dogru); setDenetim(null); }}
+              onDone={(dogru) => {
+                recordAudit(dogru);
+                const t = turIsle(turRef.current, dogru);
+                turRef.current = t;
+                setTur(t);
+                if (turBitti(t)) setTurSonu(t);
+                setDenetim(null);
+              }}
             />
           </div>
         )}
         {!denetim && q && (
           <>
-            <div className="relative bg-card rounded-3xl p-6 shadow-card border-4 border-primary/20 mb-4 text-center animate-bounce-in" key={q.target.id}>
+            <div className="relative mb-6 flex flex-col items-center pt-2 text-center animate-fade-in" key={q.target.id}>
+              <p className="mb-4 text-xl font-extrabold text-foreground">Duyduğun harf hangisi?</p>
               <LevelBadge itemId={skillOf(q.target)} topicId={topic.id} className="absolute right-2 top-2" />
               <button
                 onClick={() => playItem(q.target)}
-                className="inline-flex items-center gap-3 rounded-full bg-primary px-8 py-5 text-primary-foreground font-extrabold shadow-soft transition-bouncy hover:scale-105"
+                className="tus tus-gok tus-kalin grid h-24 w-24 place-items-center rounded-3xl"
                 aria-label="Tekrar dinle"
               >
-                <Volume2 className="h-8 w-8" />
-                <span className="text-lg">Hangisi?</span>
+                <Volume2 className="h-11 w-11" strokeWidth={2.5} />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-4">
               {q.options.map((opt) => {
                 const isCorrect = !!picked && opt.id === q.target.id;
                 const isWrong = picked === opt.id && opt.id !== q.target.id;
@@ -706,11 +761,18 @@ const Topic = () => {
                     key={opt.id}
                     onClick={() => choose(opt)}
                     className={cn(
-                      "relative aspect-square rounded-3xl flex flex-col items-center justify-center gap-1 shadow-card border-4 transition-bouncy bg-card border-primary/20 hover:-translate-y-1 p-3",
-                      isCorrect && "bg-success border-success animate-pop",
-                      isWrong && "bg-destructive border-destructive animate-shake",
+                      "tus relative aspect-square rounded-3xl flex flex-col items-center justify-center gap-1 p-3",
+                      !isCorrect && !isWrong && "tus-beyaz",
+                      // Seçilmeyen şıklar cevaptan sonra geri çekilir: göz doğruya gider.
+                      picked && !isCorrect && !isWrong && "opacity-50",
+                      isCorrect && "tus-dogru animate-pop",
+                      isWrong && "tus-yanlis animate-shake",
                     )}
                   >
+                    {/* KÜÇÜK kutlama: doğru şıktan yayılan tek halka (konfeti değil). */}
+                    {isCorrect && picked === opt.id && (
+                      <span aria-hidden className="pointer-events-none absolute -inset-1 rounded-[1.75rem] border-4 border-success animate-halka" />
+                    )}
                     <LevelBadge itemId={skillOf(opt)} topicId={topic.id} className="absolute right-1.5 top-1.5" />
                     {/* Aynı gerekçe: soru şıklarında da mürekkep ORTALANIR,
                         yoksa esre kutunun alt kenarına yapışıyor. */}
@@ -733,15 +795,28 @@ const Topic = () => {
             <div className="mt-3 flex h-24 items-center justify-center">
               {picked && (
                 picked === q.target.id ? (
-                  <BuddyWithBubble pose="celebrate" size={72} say={PRAISE[phraseIdx(q.target.id, PRAISE.length)]} />
+                  <BuddyWithBubble pose="celebrate" size={72} buddyClassName="animate-buddy-hop" say={PRAISE[phraseIdx(q.target.id, PRAISE.length)]} />
                 ) : (
-                  <BuddyWithBubble pose="encourage" size={72} say={COMFORT[phraseIdx(q.target.id, COMFORT.length)]} />
+                  <BuddyWithBubble pose="think" size={72} say={COMFORT[phraseIdx(q.target.id, COMFORT.length)]} />
                 )
               )}
             </div>
           </>
         )}
       </main>
+      {turSonu && !seriGoster && (
+        <DersTamam
+          tur={turSonu}
+          onDevam={() => {
+            if (seriEkraniBekliyor()) { seriEkraniGosterildi(); setSeriGoster(true); return; }
+            turuBaslat();
+          }}
+          onKonuyaDon={() => { turuBaslat(); setMode("browse"); }}
+        />
+      )}
+      {seriGoster && (
+        <SeriEkrani onDevam={() => { setSeriGoster(false); turuBaslat(); }} />
+      )}
       {celebrate && (
         <UnlockCelebration
             title={celebrate.title}
@@ -756,10 +831,15 @@ const Topic = () => {
   );
 };
 
-function PracticeCard({ to, onClick, icon, label, color }: { to: string; onClick?: () => void; icon: React.ReactNode; label: string; color: string }) {
-  const cls = `flex flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-br ${color} p-3 text-white shadow-soft transition-bouncy hover:-translate-y-0.5`;
-  if (onClick) return <button onClick={onClick} className={cls}>{icon}<span className="text-xs font-extrabold">{label}</span></button>;
-  return <Link to={to} className={cls}>{icon}<span className="text-xs font-extrabold">{label}</span></Link>;
+/**
+ * ⚠️ GRADYAN YOK (eskiden `from-info to-primary` gibi iki renkli gradyanlar):
+ * üç ayrı gradyan yan yana "hazır şablon" görüntüsü veriyordu. Artık düz
+ * renkli dokunsal tuş (`.tus`, index.css) — renk tuşun kimliği.
+ */
+function PracticeCard({ to, onClick, icon, label, renk }: { to: string; onClick?: () => void; icon: React.ReactNode; label: string; renk: string }) {
+  const cls = `tus ${renk} flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-4`;
+  if (onClick) return <button onClick={onClick} className={cls}>{icon}<span className="text-sm font-extrabold">{label}</span></button>;
+  return <Link to={to} className={cls}>{icon}<span className="text-sm font-extrabold">{label}</span></Link>;
 }
 
 // Hafıza yöntemi ÖNİZLEMELERİ — konu sayfasından hiç çıkmadan gerçek içerik
@@ -769,9 +849,9 @@ function YazilisHafizaPreview() {
   const cim = TAIL_RULES[0];
   return (
     <div className="mb-4 overflow-hidden rounded-2xl border-2 border-warning/40 bg-card shadow-card">
-      <div className="flex items-center gap-2 bg-gradient-to-r from-warning to-topic-pink px-4 py-2.5 text-white">
+      <div className="flex items-center gap-2 bg-warning px-4 py-2.5 text-[hsl(35_70%_16%)]">
         <Brain className="h-5 w-5 shrink-0" />
-        <span className="text-sm font-extrabold text-shadow-soft">Hafıza Yöntemi — ezberleme, kuralı öğren</span>
+        <span className="text-sm font-extrabold">Hafıza Yöntemi — ezberleme, kuralı öğren</span>
       </div>
       <div className="grid grid-cols-4 gap-2 p-3">
         {/* 1) Değişmeyen harf örneği */}
@@ -816,9 +896,9 @@ function YazilisHafizaPreview() {
 function HarekeHafizaPreview() {
   return (
     <div className="mb-4 overflow-hidden rounded-2xl border-2 border-info/40 bg-card shadow-card">
-      <div className="flex items-center gap-2 bg-gradient-to-r from-info to-primary px-4 py-2.5 text-white">
+      <div className="flex items-center gap-2 bg-info px-4 py-2.5 text-white">
         <Brain className="h-5 w-5 shrink-0" />
-        <span className="text-sm font-extrabold text-shadow-soft">Hafıza Yöntemi — adı ipucu veriyor</span>
+        <span className="text-sm font-extrabold">Hafıza Yöntemi — adı ipucu veriyor</span>
       </div>
       <div className="grid grid-cols-3 gap-2 p-3">
         {HAREKE_MNEMONICS.map((m) => (

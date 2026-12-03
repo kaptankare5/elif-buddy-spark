@@ -37,14 +37,14 @@ const ProgressPage = () => {
     : "Misafir (sadece bu cihaz)";
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-secondary/30 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="İlerlemem — ElifMim"
         description="Öğrendiğin harfleri, ustalık seviyeni ve günlük seri sayacını gör."
         path="/ilerleme"
       />
       <main className="container mx-auto max-w-2xl px-4 pb-16">
-        <PageHeader title="📈 İlerleme" backTo="/" centered />
+        <PageHeader title="İlerleme" backTo="/" centered />
 
         <div className="mb-3 flex items-center justify-center gap-2 text-xs font-bold">
           <span className="rounded-full bg-card border-2 border-primary/30 px-3 py-1">
@@ -118,7 +118,7 @@ const ProgressPage = () => {
                           <div className="font-bold text-sm truncate">{t.title}</div>
                           {!t.noPractice && (
                             <div className="mt-1 h-2 rounded-full bg-background overflow-hidden">
-                              <div className="h-full bg-gradient-to-r from-info via-primary to-success" style={{ width: topicLoading ? "100%" : `${pct}%` }} />
+                              <div className="h-full bg-success" style={{ width: topicLoading ? "100%" : `${pct}%` }} />
                             </div>
                           )}
                           <div className="mt-1 text-[10px] text-muted-foreground font-semibold">

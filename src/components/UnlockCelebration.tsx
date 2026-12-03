@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Buddy } from "@/components/Buddy";
+import { Konfeti } from "@/components/Konfeti";
 import { sfx } from "@/lib/juice";
 import { ekranYazisi } from "@/pages/games/_shared";
 
@@ -99,23 +100,15 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
       aria-label={ekranYazisi("Kutlamayı kapat", "Close the celebration")}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") kapat(); }}
     >
-      {/* Konfeti yağmuru */}
-      {Array.from({ length: 26 }).map((_, i) => (
-        <span
-          key={i}
-          className="absolute animate-confetti pointer-events-none"
-          style={{
-            left: `${(i * 37) % 100}%`,
-            top: "-8%",
-            animationDelay: `${(i % 9) * 0.13}s`,
-            animationDuration: `${1.8 + (i % 5) * 0.25}s`,
-            fontSize: `${16 + (i % 3) * 10}px`,
-          }}
-        >
-          {["🎉", "⭐", "✨", "🎈"][i % 4]}
-        </span>
-      ))}
-      <div className="relative rounded-3xl bg-card border-4 border-warning px-8 py-6 text-center shadow-elegant animate-bounce-in">
+      {/*
+        ⚠️ KUTLAMA KADEMELİ: konfeti yalnız BÜYÜK anda (kutlama sesi — konu
+        bitti, bölüm bitti). Kilit haberi ("yeni bölüm açıldı") bir bildirimdir,
+        konfeti yağdırmaz; her haberde yağarsa gerçek bitişin konfetisi bir şey
+        ifade etmez. Eskiden 🎉⭐✨🎈 EMOJİ yağıyordu — iri, ağır, her cihazda
+        farklı çizilen; artık ortak kâğıt konfeti (`Konfeti`).
+      */}
+      {sound === "kutlama" && <Konfeti adet={40} />}
+      <div className="yuzey relative rounded-3xl px-8 py-6 text-center animate-bounce-in">
         {/* Kapatma düğmesi — çocuk parmağına göre 44px (Apple/Google asgarisi).
             Minik bir × telefonda ıskalanıyor. Çevresindeki halka kalan
             süreyi gösterir: kutlamanın kaybolacağını çocuk ÖNCEDEN görür. */}
@@ -138,10 +131,10 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
           <span className="relative">×</span>
         </button>
         <div className="mb-1 flex justify-center">
-          <Buddy pose="celebrate" size={84} bob={false} />
+          <Buddy pose={sound === "kutlama" ? "dance" : "celebrate"} size={84} bob={false} className={sound === "kutlama" ? "animate-buddy-dance" : "animate-buddy-hop"} />
         </div>
         <div className="text-xl font-extrabold text-foreground">{title}</div>
-        {subtitle && <div className="text-sm font-bold text-warning mt-1">{subtitle}</div>}
+        {subtitle && <div className="text-sm font-bold text-muted-foreground mt-1">{subtitle}</div>}
         {action ? (
           <div className="mt-3 flex flex-col items-center gap-2">
             {/* ⚠️ Teklifin kendisi büyük ve tek: çocuk "evet"i arayıp
@@ -150,7 +143,7 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
             <button
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => { e.stopPropagation(); action.onClick(); }}
-              className="rounded-full bg-success px-6 py-3 text-base font-extrabold text-success-foreground shadow-card active:scale-95"
+              className="tus tus-zumrut rounded-2xl px-6 py-3 text-base font-extrabold"
             >
               {action.label}
             </button>

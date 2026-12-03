@@ -46,9 +46,9 @@ function resetSura(suraId: string) {
 // ---- liste ekranı ----
 const ProvaList = () => {
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-soft/40 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="📖 Kur'an Provası" backTo="/ezber" centered />
+        <PageHeader title="Kur'an Provası" backTo="/ezber" centered />
 
         <div className="mb-4 rounded-2xl bg-card p-4 shadow-card border-2 border-primary/30">
           <h3 className="font-extrabold text-sm text-foreground mb-1">Artık gerçek Mushaf'tan oku! 🕌</h3>
@@ -68,7 +68,7 @@ const ProvaList = () => {
               <Link
                 key={s.id}
                 to={`/prova/${s.id}`}
-                className="block rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy hover:-translate-y-0.5 hover:shadow-elegant animate-bounce-in"
+                className="block rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy animate-bounce-in"
                 style={{ animationDelay: `${i * 50}ms` }}
               >
                 <div className="flex items-center gap-3">
@@ -131,15 +131,15 @@ const ProvaRead = ({ suraId }: { suraId: string }) => {
   const readCount = sura.segments.filter((seg) => read.has(seg.id)).length;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary-soft/40 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`${sura.emoji} ${sura.title}`} backTo="/prova" centered />
+        <PageHeader title={sura.title} backTo="/prova" centered />
 
         {/* ilerleme */}
         <div className="mb-3 flex items-center gap-2">
           <span className="text-[11px] font-extrabold text-muted-foreground whitespace-nowrap">{readCount}/{sura.segments.length} okundu</span>
           <div className="flex-1 h-3 rounded-full bg-muted overflow-hidden border border-border">
-            <div className="h-full rounded-full bg-gradient-to-r from-primary to-success transition-all duration-300" style={{ width: `${(readCount / sura.segments.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-success transition-all duration-300" style={{ width: `${(readCount / sura.segments.length) * 100}%` }} />
           </div>
           <span className="text-sm">📖</span>
         </div>

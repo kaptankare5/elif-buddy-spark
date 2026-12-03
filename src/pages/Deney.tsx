@@ -237,7 +237,7 @@ const Deney = () => {
 
   /* ── Render ── */
   const shell = (children: React.ReactNode) => (
-    <div className="min-h-screen bg-gradient-to-b from-secondary/30 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Aktarım Deneyi — araştırma modülü"
         description="Tanıma ve üretim pratiğinin aktarımını ölçen araştırma modülü."
@@ -245,7 +245,7 @@ const Deney = () => {
         noindex
       />
       <main className="container mx-auto max-w-xl px-4 pb-20">
-        <PageHeader title="🧪 Aktarım Deneyi" backTo="/ayarlar" centered />
+        <PageHeader title="Aktarım Deneyi" backTo="/ayarlar" centered />
         {children}
       </main>
     </div>

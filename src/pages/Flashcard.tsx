@@ -276,7 +276,7 @@ const Flashcard = () => {
   if (topic.noPractice) return <Navigate to={`/konu/elifba/${topic.id}`} replace />;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/50 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title={`${topic.title} Flashcard — Elifbâ | ElifMim`}
         description={`${topic.title} için flashcard alıştırması: aralıklı tekrar ile harfleri kalıcı öğren.`}
@@ -366,7 +366,7 @@ const Flashcard = () => {
                   </div>
                 </div>
                 {/* Arka yüz */}
-                <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-emerald-100 to-teal-50 border-4 border-emerald-300 shadow-elegant flex flex-col overflow-hidden">
+                <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-primary-soft border-4 border-emerald-300 flex flex-col overflow-hidden">
                   <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 px-4">
                     <span className="font-arabic text-emerald-800 leading-[1.6] text-6xl">{current.emoji}</span>
                     <span className="text-4xl font-extrabold text-emerald-950">{current.translit || current.label}</span>
@@ -375,7 +375,7 @@ const Flashcard = () => {
                       tabIndex={0}
                       onClick={(e) => { e.stopPropagation(); playItem(current); }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); playItem(current); } }}
-                      className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-white font-extrabold shadow-soft hover:scale-105 transition-bouncy cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-white font-extrabold shadow-soft transition-bouncy cursor-pointer"
                     >
                       <Volume2 className="h-5 w-5" /> Tekrar Dinle
                     </div>
@@ -410,7 +410,7 @@ const Flashcard = () => {
               {!flipped ? (
                 <button
                   onClick={flip}
-                  className="flex h-full w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-extrabold text-primary-foreground shadow-card transition-bouncy hover:-translate-y-0.5 active:scale-95"
+                  className="flex h-full w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-extrabold text-primary-foreground shadow-card transition-bouncy active:scale-95"
                 >
                   <Eye className="h-6 w-6" /> Cevabı Gör
                 </button>
@@ -419,14 +419,14 @@ const Flashcard = () => {
                   <button
                     onClick={() => answer(false)}
                     disabled={busy}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-destructive text-lg font-extrabold text-destructive-foreground shadow-card transition-bouncy hover:-translate-y-1 disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 rounded-2xl bg-destructive text-lg font-extrabold text-destructive-foreground shadow-card transition-bouncy disabled:opacity-50"
                   >
                     <X className="h-7 w-7" /> Bilmiyorum
                   </button>
                   <button
                     onClick={() => answer(true)}
                     disabled={busy}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-success text-lg font-extrabold text-success-foreground shadow-card transition-bouncy hover:-translate-y-1 disabled:opacity-50"
+                    className="flex items-center justify-center gap-2 rounded-2xl bg-success text-lg font-extrabold text-success-foreground shadow-card transition-bouncy disabled:opacity-50"
                   >
                     <Check className="h-7 w-7" /> Biliyorum
                   </button>

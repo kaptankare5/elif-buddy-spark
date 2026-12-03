@@ -17,7 +17,7 @@ export function NavCard({ to, title, description, icon, iconBg, showChevron = tr
       to={to}
       className={cn(
         "group flex items-center gap-4 rounded-2xl bg-card p-4 shadow-card",
-        "transition-bouncy hover:-translate-y-0.5 hover:shadow-elegant",
+        "transition-bouncy",
         "border border-border/60"
       )}
     >

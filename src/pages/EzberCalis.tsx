@@ -98,9 +98,9 @@ const EzberCalis = () => {
   const ctxSegs = q ? sura.segments.slice(ctxStart, q.index) : [];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-success/10 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`${sura.emoji} ${sura.title}`} backTo="/ezber" centered />
+        <PageHeader title={sura.title} backTo="/ezber" centered />
 
         {/* parça haritası — renk = seviye, halka = şu anki soru */}
         <div className="mb-3 flex flex-wrap gap-1.5 justify-center">

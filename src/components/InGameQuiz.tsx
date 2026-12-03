@@ -58,7 +58,7 @@ export function InGameQuiz({ onDone }: { onDone: (correct: boolean) => void }) {
         <div className="flex justify-center mb-4">
           <button
             onClick={() => playItem(quiz.target)}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-primary-foreground font-extrabold shadow-soft transition-bouncy hover:scale-105"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-primary-foreground font-extrabold shadow-soft transition-bouncy"
           >
             <Volume2 className="h-6 w-6" />
             <span className="text-lg">{quiz.target.label}</span>

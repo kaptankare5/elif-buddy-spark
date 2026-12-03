@@ -112,7 +112,7 @@ export function AuditCard({ question, onDone }: {
                 aria-label={`${i + 1}. sesi seç`}
                 className={cn(
                   "flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border-2 text-base font-extrabold shadow-soft transition-bouncy",
-                  picked === null && "border-border bg-card hover:-translate-y-0.5",
+                  picked === null && "border-border bg-card",
                   secildi && dogruSik && "border-success bg-success/15 text-success",
                   secildi && !dogruSik && "border-destructive bg-destructive/15 text-destructive",
                   picked !== null && !secildi && "border-border/40 bg-card/60 text-muted-foreground",

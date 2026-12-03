@@ -1,0 +1,21 @@
+// Elif Ba web yayını — Cloudflare Workers (statik dosyalar). Lovable barındırmasından çıkış, Aralık 2026.
+// Endless Mum'un kurulumunun aynısı. Yayın: `npx vite build && npx wrangler deploy`.
+// ⚠️ Supabase DEĞİŞMEDİ: uygulama hâlâ eski Lovable Cloud projesine (.env) bağlı.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "elifmim",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  // elifmim.com henüz name.com'da (Lovable'a yönlü). Alan adı Cloudflare'e
+  // taşınınca buraya eklenecek:
+  // "routes": [
+  //   { "pattern": "elifmim.com", "custom_domain": true },
+  //   { "pattern": "www.elifmim.com", "custom_domain": true }
+  // ],
+  "assets": {
+    "directory": "./dist",
+    // React Router sayfaları (/konu/..., /oyunlar/...) doğrudan açılınca index.html dönsün.
+    "not_found_handling": "single-page-application"
+  }
+}

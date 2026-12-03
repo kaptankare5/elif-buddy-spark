@@ -80,7 +80,7 @@ export function DotCompare({ group, initialForm = "init" }: { group: DotGroup; i
               key={l.n}
               onClick={() => item && playItem(item)}
               aria-label={`${l.name} — ${dotLabel(l.dots, l.where)}`}
-              className="flex min-w-[68px] flex-col items-center gap-0.5 rounded-xl border-2 border-primary/15 bg-emerald-50/50 px-2 py-2 transition-bouncy hover:-translate-y-0.5 hover:border-primary/40 active:scale-95"
+              className="flex min-w-[68px] flex-col items-center gap-0.5 rounded-xl border-2 border-primary/15 bg-emerald-50/50 px-2 py-2 transition-bouncy hover:border-primary/40 active:scale-95"
             >
               <span className="font-arabic text-4xl leading-[1.6] text-emerald-900">
                 {l[form]}

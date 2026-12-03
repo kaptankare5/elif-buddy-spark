@@ -65,7 +65,7 @@ const Index = () => {
   }, [streak.count, streak.activeToday]);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-b from-emerald-50 via-background to-teal-50">
+    <div className="relative min-h-screen overflow-hidden bg-background">
       <RouteHead
         title="ElifMim — Çocuklar için Elifbâ Öğrenme Uygulaması"
         description="ElifMim ile 3-8 yaş çocuklar Kur'an harflerini, harekeleri ve okuma kurallarını eğlenceli oyunlarla ve gerçek hoca sesiyle öğrenir."
@@ -84,22 +84,20 @@ const Index = () => {
         </div>
 
         {/* Marka + hero — İslami yıldız desenli zümrüt bant */}
-        <div className="mb-4 -mx-4 rounded-b-3xl bg-hero-emerald px-4 pb-5 pt-14 text-center shadow-card animate-bounce-in">
-          <div className="text-6xl font-arabic mb-1 leading-[1.3] text-white/95 text-shadow-soft">اِقْرَأْ</div>
-          <h1 className="mb-0.5 text-4xl font-extrabold tracking-tight text-white text-shadow-soft">
+        <div className="mb-4 -mx-4 rounded-b-3xl bg-hero-emerald px-4 pb-5 pt-14 text-center">
+          <div className="text-6xl font-arabic mb-1 leading-[1.3] text-white/95">اِقْرَأْ</div>
+          <h1 className="mb-0.5 text-4xl font-extrabold tracking-tight text-white">
             Elifbâ
           </h1>
           <p className="text-[13px] font-bold text-white/90">
             Kur'an-ı Kerim'i Öğreniyorum
           </p>
-          {/* Güven rozetleri — veli ve kurum gözüyle ilk bakışta */}
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-            {["🎙️ Gerçek hoca sesi", "📖 Diyanet müfredatıyla uyumlu", "🧠 Hafıza yöntemleri", "🚫 Reklamsız"].map((b) => (
-              <span key={b} className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-sm">
-                {b}
-              </span>
-            ))}
-          </div>
+          {/* Güven bilgisi — veli ve kurum gözüyle ilk bakışta.
+              ⚠️ Emojili cam "rozet" yığını DEĞİL (her başlığa emoji + buzlu
+              cam hap, hazır şablon görüntüsünün imzasıydı): tek sade satır. */}
+          <p className="mt-3 text-[11px] font-bold tracking-wide text-white/75">
+            Gerçek hoca sesi · Diyanet müfredatı · Reklamsız
+          </p>
         </div>
 
         {/* Mim'in selamı — çocuğa sıcak karşılama */}
@@ -107,7 +105,7 @@ const Index = () => {
           <BuddyWithBubble pose="wave" say={buddySay} size={88} />
         </div>
 
-        <div className="mb-4 rounded-2xl bg-card border-2 border-primary/20 p-4 text-center shadow-card">
+        <div className="yuzey mb-4 rounded-2xl p-4 text-center">
           <p className="text-sm font-bold text-foreground mb-1 font-arabic text-2xl">رَبِّ يَسِّرْ وَلَا تُعَسِّرْ</p>
           <p className="text-xs text-muted-foreground">Rabbim, kolaylaştır zorlaştırma</p>
         </div>
@@ -115,12 +113,11 @@ const Index = () => {
         {/* Günlük seri — alışkanlık döngüsü (her gün biraz çalış!) */}
         <div className="mb-4 flex items-center justify-center gap-2">
           <div className={cn(
-            "inline-flex items-center gap-2 rounded-full px-4 py-1.5 border-2 shadow-soft font-extrabold text-sm",
-            streak.count > 0
-              ? "bg-warning/15 border-warning/50 text-warning"
-              : "bg-muted/50 border-border text-muted-foreground",
+            "yuzey inline-flex items-center gap-2 rounded-2xl px-4 py-2 font-extrabold text-sm",
+            streak.count > 0 ? "text-[hsl(24_92%_45%)]" : "text-muted-foreground",
           )}>
-            <Flame className={cn("h-5 w-5", streak.count > 0 && "fill-warning")} />
+            {/* Seri ekranındaki alevin rengi — iki yerde iki ayrı turuncu olmasın */}
+            <Flame className={cn("h-5 w-5", streak.count > 0 && "fill-[hsl(28_95%_54%)]")} />
             {streak.count > 0
               ? <span>{streak.count} günlük seri{!streak.activeToday && " — bugün de çalış!"}</span>
               : <span>Bugün başla, serini kur!</span>}
@@ -136,8 +133,8 @@ const Index = () => {
           </div>
         )}
 
-        <div className="space-y-2 mb-6">
-          {topics.map((t, i) => {
+        <div className="space-y-3 mb-6">
+          {topics.map((t) => {
             const isUnlocked = unlocked.has(t.id);
             const done = isUnlocked && isTopicCompleted(t);
             return (
@@ -147,12 +144,13 @@ const Index = () => {
                 onClick={(e) => { if (!isUnlocked) e.preventDefault(); }}
                 aria-disabled={!isUnlocked}
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl bg-card p-4 border-2 shadow-card transition-bouncy animate-bounce-in",
+                  // Açık konu BASILAN tuş, kilitli konu düz ve gömük: çocuk
+                  // hangisine dokunabileceğini okumadan, şekilden anlar.
+                  "flex items-center gap-3 rounded-2xl p-4",
                   isUnlocked
-                    ? "border-primary/30 hover:-translate-y-1 hover:shadow-elegant"
-                    : "border-border/40 bg-muted/40 cursor-not-allowed",
+                    ? "tus tus-beyaz"
+                    : "border-2 border-dashed border-border bg-muted/40 cursor-not-allowed",
                 )}
-                style={{ animationDelay: `${i * 50}ms` }}
               >
                 <div className={cn(
                   "flex h-14 w-14 items-center justify-center rounded-2xl text-3xl font-arabic",
@@ -174,7 +172,7 @@ const Index = () => {
                     const p = topicProgress(t);
                     return (
                       <div className="mt-1.5 flex items-center gap-2">
-                        <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
+                        <div className="h-2.5 flex-1 rounded-full bg-muted overflow-hidden">
                           <div
                             className={cn("h-full rounded-full transition-all", done ? "bg-success" : "bg-primary")}
                             style={{ width: `${Math.max(p.pct, p.done > 0 ? 6 : 0)}%` }}
@@ -194,12 +192,12 @@ const Index = () => {
         {/* Bahçe — günlük dönüş kancası, belirgin hero kart */}
         <Link
           to="/bahce"
-          className="mb-3 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 p-4 text-white shadow-card transition-bouncy hover:-translate-y-1 hover:shadow-elegant"
+          className="tus tus-zumrut mb-4 flex items-center gap-3 rounded-2xl p-4"
         >
           <span className="text-4xl">🌳</span>
           <div className="flex-1">
-            <div className="text-lg font-extrabold text-shadow-soft">Harf Bahçem</div>
-            <div className="text-xs font-semibold opacity-90">Öğrendikçe çiçekler açar — bugün bahçeni büyüt! 🌸</div>
+            <div className="text-lg font-extrabold">Harf Bahçem</div>
+            <div className="text-xs font-semibold opacity-90">Öğrendikçe çiçekler açar</div>
           </div>
           <span className="text-2xl">→</span>
         </Link>
@@ -207,31 +205,31 @@ const Index = () => {
         <div className="grid grid-cols-2 gap-3">
           <Link
             to="/oyunlar"
-            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-warning to-topic-pink p-4 text-white shadow-card transition-bouncy hover:-translate-y-1"
+            className="tus tus-gul flex items-center justify-center gap-2 rounded-2xl p-4"
           >
             <Gamepad2 className="h-6 w-6" />
-            <span className="text-sm font-extrabold text-shadow-soft">Oyunlar</span>
+            <span className="text-sm font-extrabold">Oyunlar</span>
           </Link>
           <Link
             to="/koleksiyon"
-            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-gold p-4 text-gold-foreground shadow-card transition-bouncy hover:-translate-y-1"
+            className="tus tus-altin flex items-center justify-center gap-2 rounded-2xl p-4"
           >
             <span className="text-xl" aria-hidden>🗂️</span>
             <span className="text-sm font-extrabold">Kartlarım</span>
           </Link>
           <Link
             to="/ezber"
-            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-success to-emerald-600 p-4 text-white shadow-card transition-bouncy hover:-translate-y-1"
+            className="tus tus-zumrut flex items-center justify-center gap-2 rounded-2xl p-4"
           >
             <BookOpenCheck className="h-6 w-6" />
-            <span className="text-sm font-extrabold text-shadow-soft">Ezber</span>
+            <span className="text-sm font-extrabold">Ezber</span>
           </Link>
           <Link
             to="/ilerleme"
-            className="flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-info to-primary p-4 text-white shadow-card transition-bouncy hover:-translate-y-1"
+            className="tus tus-gok flex items-center justify-center gap-2 rounded-2xl p-4"
           >
             <TrendingUp className="h-6 w-6" />
-            <span className="text-sm font-extrabold text-shadow-soft">İlerleme</span>
+            <span className="text-sm font-extrabold">İlerleme</span>
           </Link>
         </div>
 

@@ -118,7 +118,7 @@ export function SkipTest({ topic, onClose, onPass }: {
             <div className="relative bg-muted/40 rounded-2xl p-5 mb-4 text-center">
               <button
                 onClick={() => playItem(q.target)}
-                className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-4 text-primary-foreground font-extrabold shadow-soft transition-bouncy hover:scale-105"
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-4 text-primary-foreground font-extrabold shadow-soft transition-bouncy"
                 aria-label="Tekrar dinle"
               >
                 <Volume2 className="h-7 w-7" />
@@ -135,7 +135,7 @@ export function SkipTest({ topic, onClose, onPass }: {
                     onClick={() => choose(opt.id)}
                     disabled={!!picked}
                     className={cn(
-                      "aspect-square rounded-2xl flex items-center justify-center shadow-card border-4 transition-bouncy bg-card border-primary/20 hover:-translate-y-1 disabled:hover:translate-y-0",
+                      "aspect-square rounded-2xl flex items-center justify-center shadow-card border-4 transition-bouncy bg-card border-primary/20 disabled:hover:translate-y-0",
                       isCorrect && "bg-success border-success animate-pop",
                       isWrong && "bg-destructive border-destructive animate-shake",
                     )}

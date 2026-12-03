@@ -54,14 +54,14 @@ const Koleksiyon = () => {
   if (!topic) return null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Harf Kartlarım — Elifbâ Koleksiyonu | ElifMim"
         description="Öğrendiğin her Kur'an harfi bir koleksiyon kartı: ustalaştıkça kartların altına dönüşür."
         path="/koleksiyon"
       />
       <main className="container mx-auto max-w-2xl px-4 pb-24">
-        <PageHeader title="🗂️ Harf Kartlarım" backTo="/" centered />
+        <PageHeader title="Harf Kartlarım" backTo="/" centered />
 
         <div className="mb-4">
           <BuddyWithBubble pose={goldCount > 0 ? "celebrate" : "point"} say={buddyLine} size={84} />
@@ -73,13 +73,13 @@ const Koleksiyon = () => {
             <span className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
               <Crown className="h-4 w-4 text-gold" /> Altın Kartlar
             </span>
-            <span className="rounded-full bg-gradient-gold px-3 py-0.5 text-xs font-extrabold text-gold-foreground shadow-soft">
+            <span className="rounded-full bg-gold px-3 py-0.5 text-xs font-extrabold text-gold-foreground shadow-soft">
               {goldCount} / {items.length}
             </span>
           </div>
           <div className="h-2.5 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-gradient-gold transition-all duration-700"
+              className="h-full rounded-full bg-gold transition-all duration-700"
               style={{ width: `${items.length ? (goldCount / items.length) * 100 : 0}%` }}
             />
           </div>
@@ -98,9 +98,9 @@ const Koleksiyon = () => {
               className={cn(
                 "relative aspect-[3/4] overflow-hidden rounded-2xl border-2 transition-bouncy",
                 gold
-                  ? "border-gold/60 bg-gradient-gold shadow-card hover:-translate-y-1"
+                  ? "border-gold/60 bg-gold"
                   : seen
-                    ? "border-primary/20 bg-card shadow-soft hover:-translate-y-1 hover:border-primary/40"
+                    ? "border-primary/20 bg-card shadow-soft hover:border-primary/40"
                     : "border-border/60 bg-muted/40",
               )}
             >

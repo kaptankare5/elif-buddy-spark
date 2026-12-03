@@ -88,9 +88,9 @@ const Veli = () => {
   const pct = s.total ? Math.round((s.learned / s.total) * 100) : 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-info/10 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="👪 Veli Paneli" backTo="/ayarlar" centered />
+        <PageHeader title="Veli Paneli" backTo="/ayarlar" centered />
 
         {active && (
           <div className="mb-3 flex justify-center">
@@ -101,7 +101,7 @@ const Veli = () => {
         )}
 
         {/* BUGÜN — hero özet + övgü tetikleyicisi */}
-        <div className="mb-3 rounded-2xl bg-gradient-to-br from-success to-emerald-600 p-5 text-white shadow-card">
+        <div className="mb-3 rounded-2xl bg-primary p-5 text-white">
           <div className="text-xs font-bold opacity-90 mb-1">BUGÜN</div>
           {activeToday ? (
             <>
@@ -167,7 +167,7 @@ const Veli = () => {
         <div className="mb-4 flex items-center gap-2">
           <span className="text-[11px] font-extrabold text-muted-foreground whitespace-nowrap">Elifbâ %{pct}</span>
           <div className="flex-1 h-3 rounded-full bg-muted overflow-hidden border border-border">
-            <div className="h-full rounded-full bg-gradient-to-r from-info to-success transition-all duration-500" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-success transition-all duration-500" style={{ width: `${pct}%` }} />
           </div>
         </div>
 

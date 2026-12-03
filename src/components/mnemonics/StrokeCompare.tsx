@@ -56,7 +56,7 @@ export function StrokeCompare({ pair, initialForm = "init" }: { pair: StrokePair
               key={l.n}
               onClick={() => item && playItem(item)}
               aria-label={`${l.name} — soldaki harf ${bitisik ? "bitişik" : "ayrı"}`}
-              className="flex min-w-[92px] flex-col items-center gap-0.5 rounded-xl border-2 border-info/20 bg-sky-50/60 px-2 py-2 transition-bouncy hover:-translate-y-0.5 hover:border-info/50 active:scale-95"
+              className="flex min-w-[92px] flex-col items-center gap-0.5 rounded-xl border-2 border-info/20 bg-sky-50/60 px-2 py-2 transition-bouncy hover:border-info/50 active:scale-95"
             >
               <span className="font-arabic text-4xl leading-[1.6] text-emerald-900">{l[form]}</span>
               {/* KANIT: harfin yanına gerçek bir komşu (Be) konur ve font

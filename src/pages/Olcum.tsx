@@ -108,7 +108,7 @@ export default function Olcum() {
   const finished = remaining === 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-info/10 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Ölçüm Modu — ElifMim"
         description="Çocuğun harflerin başta/ortada/sonda hallerini ne kadar önceden bildiğini ölç."
@@ -116,7 +116,7 @@ export default function Olcum() {
         noindex
       />
       <main className="container mx-auto max-w-xl px-4 pb-24">
-        <PageHeader title="📏 Ölçüm Modu" backTo="/ayarlar" centered onReset={doReset} />
+        <PageHeader title="Ölçüm Modu" backTo="/ayarlar" centered onReset={doReset} />
 
         {/* Amaç kartı */}
         <div className="mb-4 rounded-2xl bg-card/90 p-4 shadow-card border-2 border-info/30">

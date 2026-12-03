@@ -107,7 +107,7 @@ const Admin = () => {
   if (!isAdmin) {
     return (
       <div className="min-h-screen p-6 text-center">
-        <PageHeader title="🛡️ Admin" backTo="/" centered />
+        <PageHeader title="Admin" backTo="/" centered />
         <p className="mt-12 text-muted-foreground font-bold">Bu sayfayı görmek için yönetici rolüne sahip olmalısın.</p>
       </div>
     );
@@ -117,9 +117,9 @@ const Admin = () => {
   const funnelSorted = [...funnel].sort((a, b) => stepOrder.indexOf(a.step) - stepOrder.indexOf(b.step));
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
+    <div className="min-h-screen bg-background">
       <main className="container mx-auto max-w-5xl px-4 pb-24">
-        <PageHeader title="🛡️ Admin Panel" backTo="/" centered />
+        <PageHeader title="Admin Panel" backTo="/" centered />
 
         {loading ? (
           <div className="flex justify-center py-20"><Loader2 className="animate-spin" /></div>

@@ -99,7 +99,7 @@ const Settings = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-secondary/30 to-background">
+    <div className="min-h-screen bg-background">
       <RouteHead
         title="Ayarlar — ElifMim"
         description="Ses, titreşim, oyun modu, hoca modu ve gizlilik tercihlerini yönet."
@@ -107,7 +107,7 @@ const Settings = () => {
         noindex
       />
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="⚙️ Ayarlar" backTo="/" centered />
+        <PageHeader title="Ayarlar" backTo="/" centered />
 
         {/* <AccountCard /> — hesap UI şimdilik gizli */}
 
@@ -115,11 +115,11 @@ const Settings = () => {
           {/* Veli Paneli — veliye yönelik günlük özet + övgü tetikleyicisi */}
           <Link
             to="/veli"
-            className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-info to-primary p-4 text-white shadow-card transition-bouncy hover:-translate-y-1"
+            className="flex items-center gap-3 rounded-2xl tus tus-gok p-4"
           >
             <span className="text-3xl">👪</span>
             <div className="flex-1">
-              <div className="text-base font-extrabold text-shadow-soft">Veli Paneli</div>
+              <div className="text-base font-extrabold">Veli Paneli</div>
               <div className="text-[11px] font-semibold opacity-90">Çocuğunuz bugün ne öğrendi? Günlük özet →</div>
             </div>
           </Link>
@@ -127,11 +127,11 @@ const Settings = () => {
           {/* Ölçüm Modu — çocuk hangi harf hallerini önceden biliyor? */}
           <Link
             to="/olcum"
-            className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-warning to-topic-pink p-4 text-white shadow-card transition-bouncy hover:-translate-y-1"
+            className="flex items-center gap-3 rounded-2xl tus tus-gul p-4"
           >
             <Ruler className="h-8 w-8 shrink-0" />
             <div className="flex-1">
-              <div className="text-base font-extrabold text-shadow-soft">📏 Ölçüm Modu</div>
+              <div className="text-base font-extrabold">Ölçüm Modu</div>
               <div className="text-[11px] font-semibold opacity-90">Başta/ortada/sonda hallerinden hangilerini zaten biliyor? →</div>
             </div>
           </Link>
@@ -143,7 +143,7 @@ const Settings = () => {
               Lovable de değiştirmiş mi diye BAKMAK gerekiyor. */}
           <Link
             to="/deney"
-            className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy hover:-translate-y-1"
+            className="flex items-center gap-3 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40 transition-bouncy"
           >
             <span className="text-3xl">🧪</span>
             <div className="flex-1">

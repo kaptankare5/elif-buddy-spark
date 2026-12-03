@@ -27,7 +27,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
         <button
           onClick={() => (onBack ? onBack() : backTo ? navigate(backTo) : navigate(-1))}
           aria-label={backLabel}
-          className="group flex shrink-0 items-center gap-1.5 h-11 pl-2 pr-4 rounded-full bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-soft border-2 border-primary-foreground/40 active:scale-95 transition-bouncy"
+          className="group flex shrink-0 items-center gap-1.5 h-11 pl-2 pr-4 tus tus-zumrut tus-ince rounded-full"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-foreground/25">
             <ArrowLeft className="h-4 w-4" />
@@ -65,7 +65,7 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
             <button
               onClick={() => navigate("/")}
               aria-label="Ana Sayfa"
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-warning to-topic-pink text-white shadow-card border-2 border-white/50 active:scale-90 transition-bouncy"
+              className="flex h-11 w-11 items-center justify-center tus tus-beyaz tus-ince rounded-full text-primary"
             >
               <Home className="h-5 w-5" />
             </button>

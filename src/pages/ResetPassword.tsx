@@ -48,7 +48,7 @@ export default function ResetPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-secondary/40 via-background to-primary-soft/40 px-4">
+    <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <RouteHead
         title="Şifre Sıfırla — ElifMim"
         description="ElifMim hesabın için yeni şifre belirle."
