@@ -1520,6 +1520,14 @@ const KartGame = () => {
     const ARKA_TEKER: ReadonlyArray<readonly [number, number, number]> = [[1.3, 0.15, -1.45], [-1.3, 0.15, -1.45]];
     const EGZOZ: ReadonlyArray<readonly [number, number, number]> = [[0.35, 0.95, -2.2], [-0.35, 0.95, -2.2]];
     const rastgele = (a: number) => (Math.random() - 0.5) * 2 * a;
+    /**
+     * Sol/sağ sırası çağrılar ARASINDA sürer. ⚠️ Eskiden `n % 2` idi: karede çoğu
+     * zaman TEK parçacık yayıldığı için (oran·dt ≈ 1) n hep 0 kalıyor, alev hep
+     * aynı egzozdan, kıvılcım ve duman hep aynı tekerden çıkıyordu (kullanıcı
+     * gördü: "tek egzozdan geliyor").
+     */
+    let yanSira = 0;
+    const yan = () => (yanSira = (yanSira + 1) % 2);
     /** Geri yön (dünyada) — parçacıklar arabanın arkasına savrulsun. */
     const geri = new THREE.Vector3();
     const geriYon = (r: Racer) => geri.set(0, 0, -1).applyQuaternion(r.group.quaternion);
@@ -1528,7 +1536,7 @@ const KartGame = () => {
     const kivilcimYay = (r: Racer, kademe: 1 | 2 | 3, adet: number, hiz = 1) => {
       const gy = geriYon(r);
       for (let n = 0; n < adet; n++) {
-        const [x, y, z] = ARKA_TEKER[n % 2];
+        const [x, y, z] = ARKA_TEKER[yan()];
         yereldenDunya(r, x, y, z, wpos);
         parlak.yay({
           x: wpos.x, y: wpos.y, z: wpos.z,
@@ -1540,7 +1548,7 @@ const KartGame = () => {
     const alevYay = (r: Racer, renkler: readonly number[], adet: number) => {
       const gy = geriYon(r);
       for (let n = 0; n < adet; n++) {
-        const [x, y, z] = EGZOZ[n % 2];
+        const [x, y, z] = EGZOZ[yan()];
         yereldenDunya(r, x, y, z, wpos);
         parlak.yay({
           x: wpos.x, y: wpos.y, z: wpos.z,
@@ -1552,7 +1560,7 @@ const KartGame = () => {
     const dumanYay = (r: Racer, adet: number, renk = 0xf1ede6, boy = 1.5) => {
       const gy = geriYon(r);
       for (let n = 0; n < adet; n++) {
-        const [x, y, z] = ARKA_TEKER[n % 2];
+        const [x, y, z] = ARKA_TEKER[yan()];
         yereldenDunya(r, x, y, z, wpos);
         duman.yay({
           x: wpos.x, y: wpos.y + 0.2, z: wpos.z,
