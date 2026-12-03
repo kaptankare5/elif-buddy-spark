@@ -8,10 +8,11 @@
  * ilerleme hissi kayboluyordu. Bu testin asıl işi, debug tek başına açıkken
  * kilitlerin GERÇEKTEN yerinde durduğunu doğrulamak.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   tryUnlockWithCode, closeTestPanel, isTestPanelOpen,
-  isTestUnlockActive, isDebugActive, setTestUnlockActive, setDebugActive,
+  isTestUnlockActive, isDebugActive, isTestPremiumActive,
+  setTestUnlockActive, setDebugActive, setTestPremiumActive,
 } from "@/lib/testUnlock";
 import { getUnlockedTopicIds } from "@/lib/unlock";
 import { getAllTopics } from "@/data/subjects";
@@ -19,6 +20,33 @@ import { getAllTopics } from "@/data/subjects";
 const TUM_KONU = getAllTopics().length;
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllEnvs());
+
+describe("yayın paketinde test geçişleri kapalıdır", () => {
+  it("eski cihazdaki açık anahtarlar veya 1234 üretimde kilitleri aşamaz", () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("MODE", "production");
+    for (const key of ["panel", "unlock", "debug", "premium"]) {
+      localStorage.setItem(`elifba-test-${key}-v1`, "1");
+    }
+    expect(tryUnlockWithCode("1234")).toBe(false);
+    setTestPremiumActive(true);
+    setTestUnlockActive(true);
+    expect(isTestPanelOpen()).toBe(false);
+    expect(isTestPremiumActive()).toBe(false);
+    expect(isTestUnlockActive()).toBe(false);
+    expect(isDebugActive()).toBe(false);
+    expect(getUnlockedTopicIds().size).toBeLessThan(TUM_KONU);
+  });
+
+  it("internal modda alınan test paketi Pro denemesini korur", () => {
+    vi.stubEnv("DEV", false);
+    vi.stubEnv("MODE", "internal");
+    expect(tryUnlockWithCode("1234")).toBe(true);
+    setTestPremiumActive(true);
+    expect(isTestPremiumActive()).toBe(true);
+  });
+});
 
 describe("kod paneli açar, anahtarları AÇMAZ", () => {
   it("yanlış kod hiçbir şey yapmaz", () => {
@@ -26,11 +54,12 @@ describe("kod paneli açar, anahtarları AÇMAZ", () => {
     expect(isTestPanelOpen()).toBe(false);
   });
 
-  it("doğru kod paneli açar ama iki anahtar da KAPALI başlar", () => {
+  it("doğru kod paneli açar ama üç anahtar da KAPALI başlar", () => {
     expect(tryUnlockWithCode("1234")).toBe(true);
     expect(isTestPanelOpen()).toBe(true);
     expect(isTestUnlockActive(), "kod girmek 'her şeyi aç' demek değil").toBe(false);
     expect(isDebugActive()).toBe(false);
+    expect(isTestPremiumActive()).toBe(false);
   });
 });
 
@@ -60,17 +89,28 @@ describe("iki anahtar birbirinden bağımsız", () => {
     expect(isDebugActive(), "kilidi kapatmak debug'ı düşürmemeli").toBe(true);
     expect(getUnlockedTopicIds().size).toBeLessThan(TUM_KONU);
   });
+
+  it("Pro denemesi kilit ve debug anahtarlarından bağımsızdır", () => {
+    setTestPremiumActive(true);
+    expect(isTestPremiumActive()).toBe(true);
+    expect(isTestUnlockActive()).toBe(false);
+    expect(isDebugActive()).toBe(false);
+    setTestPremiumActive(false);
+    expect(isTestPremiumActive()).toBe(false);
+  });
 });
 
 describe("panelin kapatılması", () => {
-  it("paneli kapatmak her iki anahtarı da etkisiz kılar", () => {
+  it("paneli kapatmak üç anahtarı da etkisiz kılar", () => {
     tryUnlockWithCode("1234");
     setDebugActive(true);
     setTestUnlockActive(true);
+    setTestPremiumActive(true);
     closeTestPanel();
     expect(isTestPanelOpen()).toBe(false);
     expect(isTestUnlockActive()).toBe(false);
     expect(isDebugActive()).toBe(false);
+    expect(isTestPremiumActive()).toBe(false);
     expect(getUnlockedTopicIds().size).toBeLessThan(TUM_KONU);
   });
 });

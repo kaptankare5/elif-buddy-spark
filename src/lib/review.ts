@@ -13,7 +13,7 @@
 //
 // Not: Bu modül bir "yaprak" — unlock/placement/srs'i içe aktarır ama onlardan
 // hiçbiri bunu içe aktarmaz (döngü yok).
-import { getAllTopics, findTopicOfItem } from "@/data/subjects";
+import { findTopicOfItem, topicsOfSameTree } from "@/data/subjects";
 import { getUnlockedTopicIds, getUnlockedItemsOf } from "@/lib/unlock";
 import { skillOf } from "@/lib/skills";
 import type { ContentItem } from "@/data/types";
@@ -41,11 +41,28 @@ export interface ReviewPick { topicId: string; itemId: string }
 // Şu an çalışılan konuda bir sonraki soru eski bir açık konudan (bakım/
 // değerlendirme) mı gelsin? Gelirse hangi konu + öğe. null = frontier'dan devam.
 export function pickReviewItem(currentTopicId: string, ns: Namespace): ReviewPick | null {
-  const topics = getAllTopics();
+  /**
+   * ⚠️ "ÖNCEKİ AÇIK KONULAR" İKİ ŞARTLA — ikisi de iki paralel müfredat
+   * ağacından (tr · en) sonra kırılmıştı; bu mantık Elifbâ'nın TEK doğrusal
+   * müfredatı için yazılmıştı:
+   *  1. AYNI AĞAÇ (`topicsOfSameTree`): tüm müfredat sırasında İngilizce ağaç
+   *     önce geldiği için her Türkçe konunun "öncesinde" İngilizce konular
+   *     vardı. Tarayıcıda ölçüldü: Türkçe "Sayılar" testinin 6. sorusu
+   *     İngilizce alfabenin "A"sıydı.
+   *  2. ÇALIŞILMIŞ KONU: her dersin ilk konusu baştan açık, yani "açık" artık
+   *     "çalışılmış" demek değil. Hiç girilmemiş konudan gelen soru bakım
+   *     değil YENİ karttı (seçici görülmemişi öne alır) ve ilk doğruda hızlı
+   *     geçişle ⭐⭐⭐ yazılıyordu. Üstelik zorlanan çocuğa "kolay, bildiği
+   *     soru" diye yepyeni kart veriliyordu — kurtarmanın tam tersi.
+   *     Atlanmış konu (placement) çalışılmamış olsa da sayılır: ara kontrolü
+   *     tam olarak bu kanaldan yapılıyor.
+   */
+  const topics = topicsOfSameTree(currentTopicId);
   const idx = topics.findIndex((t) => t.id === currentTopicId);
   if (idx <= 0) return null;
   const unlocked = getUnlockedTopicIds();
-  const earlier = topics.slice(0, idx).filter((t) => !t.noPractice && unlocked.has(t.id));
+  const calisildi = (tid: string) => isTopicSkipped(tid) || Object.keys(getTopicSrs(ns, tid)).length > 0;
+  const earlier = topics.slice(0, idx).filter((t) => !t.noPractice && unlocked.has(t.id) && calisildi(t.id));
   if (earlier.length === 0) return null;
 
   // Zayıf/atlanmış eski konu varsa review olasılığını onun baskısına yükselt

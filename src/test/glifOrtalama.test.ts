@@ -99,11 +99,23 @@ describe("Arapça glif ortalama", () => {
     expect(Math.max(...px), "salınım 6px'i aşmamalı").toBeLessThanOrEqual(6);
   });
 
-  /** Uzay Savaşı'nın puntosu ölçülen güvenli değerin üstüne çıkmamalı. */
-  it("Uzay Savaşı'nda klasik glif puntosu ≤ 30px", () => {
+  /**
+   * Uzay Savaşı'nın klasik glif puntosu, kapsülün çapına göre ölçülen güvenli
+   * ORANI aşmamalı: 56 px dairede 30 px'te taşma 2 glife inmişti (yukarıdaki
+   * ölçüm), yani punto/çap ≤ 30/56. Kapsül büyüyünce punto da oranla büyüyebilir
+   * (72 px kapsül → en çok 38 px); sabit 30 px büyüyen kapsülü boş bırakırdı.
+   */
+  it("Uzay Savaşı'nda klasik glif puntosu kapsül çapının güvenli oranını aşmıyor", () => {
     const src = oku("src/pages/games/RunnerGame.tsx");
-    const m = src.match(/fontSize:\s*ask\.yazili\s*\?\s*"(\d+)px"\s*:\s*"(\d+)px"/);
-    expect(m, "enemy fontSize bulunamadı").not.toBeNull();
-    expect(Number(m![2]), "56px dairede 30px'in üstü taşıyor (ölçüldü)").toBeLessThanOrEqual(30);
+    // Koşul ŞIK BAŞINA olabilir (`yazili` = `ask.yaziliMi(item)`); kilitli olan
+    // kuralın kendisi: klasik (glif) puntosu.
+    const m = src.match(/fontSize:\s*[\w.()]+\s*\?\s*"(\d+)px"\s*:\s*"(\d+)px"/);
+    expect(m, "kart fontSize bulunamadı").not.toBeNull();
+    const cap = src.match(/const KART_PX = (\d+)/);
+    expect(cap, "klasik kapsülün çapı (KART_PX) bulunamadı").not.toBeNull();
+    const punto = Number(m![2]);
+    const kapsul = Number(cap![1]);
+    expect(punto / kapsul, `${kapsul}px kapsülde ${punto}px: 30/56 oranının üstü taşıyor (ölçüldü)`)
+      .toBeLessThanOrEqual(30 / 56 + 1e-9);
   });
 });

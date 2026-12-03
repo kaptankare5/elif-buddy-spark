@@ -11,7 +11,7 @@
  * ⚠️ Bölüm tabanlı oyunlar (Macera, Parti) rekor yerine YILDIZ yazıyor;
  * seriyi `setYildiz` besliyor. Bu yüzden test iki yolu da kabul eder.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { oyunDosyalari } from "./_oyunDosyalari";
@@ -128,7 +128,8 @@ describe("bölüm yıldızı", () => {
     setYildiz("party", 1, 3);
     localStorage.removeItem("elifba-streak-v1");
     setYildiz("party", 1, 1); // erken dönüş dalı — yine de seri işlemeli
-    await new Promise((r) => setTimeout(r, 30)); // dinamik import
+    // Dinamik import yük altında 30 ms’yi aşabiliyor (bütün takım koşarken düşüyordu): bekle, tahmin etme.
+    await vi.waitFor(() => expect(localStorage.getItem("elifba-streak-v1")).not.toBeNull(), { timeout: 3000 });
     const seri = JSON.parse(localStorage.getItem("elifba-streak-v1") || "null");
     expect(seri, "bölüm bitti ama seri beslenmedi").not.toBeNull();
     expect(seri.count).toBeGreaterThan(0);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Buddy } from "@/components/Buddy";
 import { sfx } from "@/lib/juice";
+import { ekranYazisi } from "@/pages/games/_shared";
 
 // Yeni bölüm/başarı kutlaması — kısa, coşkulu, kendiliğinden kaybolur.
 // Öğrenme bilimi: anlık, belirgin ödül sinyali yetkinlik algısını güçlendirir
@@ -95,7 +96,7 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
       onPointerDown={kapat}
       role="button"
       tabIndex={0}
-      aria-label="Kutlamayı kapat"
+      aria-label={ekranYazisi("Kutlamayı kapat", "Close the celebration")}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") kapat(); }}
     >
       {/* Konfeti yağmuru */}
@@ -120,7 +121,7 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
             süreyi gösterir: kutlamanın kaybolacağını çocuk ÖNCEDEN görür. */}
         <button
           onClick={kapat}
-          aria-label="Kapat"
+          aria-label={ekranYazisi("Kapat", "Close")}
           className="absolute -right-3 -top-3 flex h-11 w-11 items-center justify-center rounded-full bg-card border-2 border-warning text-xl font-extrabold text-muted-foreground shadow-card active:scale-95"
         >
           {otomatik && (
@@ -158,11 +159,11 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
               onClick={(e) => { e.stopPropagation(); kapat(); }}
               className="text-xs font-bold text-muted-foreground underline"
             >
-              Şimdi değil
+              {ekranYazisi("Şimdi değil", "Not now")}
             </button>
           </div>
         ) : (
-          <div className="mt-2 text-[11px] font-bold text-muted-foreground">Kapatmak için dokun</div>
+          <div className="mt-2 text-[11px] font-bold text-muted-foreground">{ekranYazisi("Kapatmak için dokun", "Tap to close")}</div>
         )}
       </div>
     </div>

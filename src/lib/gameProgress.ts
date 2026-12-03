@@ -20,6 +20,7 @@ import { considerRemedy, queueRemedy } from "@/lib/remedial";
 import type { ContentItem } from "@/data/types";
 import { blameTarget, pickItemForSkill, skillOf } from "@/lib/skills";
 import { korCevapMi } from "@/lib/askMode";
+import { KOLAY_SEVIYE, oyunSorusuCevaplandi, tempoKolayKart } from "@/lib/soruTemposu";
 
 const NS = "quiz" as const;
 
@@ -38,6 +39,10 @@ export function recordGameAnswer(
   // olan şey dikkat kazası, bilgi eksikliği değil. Karışıklık ısısına da
   // yazılmaz: kör basış neyin neyle karıştırıldığını göstermez.
   if (korCevapMi(item.id)) return;
+
+  // 🧠 SORU TEMPOSU moddan BAĞIMSIZ: her cevap günün soru yüküne girer (normal modda da çocuk
+  // soruyu dinleyip seçti). Az önce araya giren soru olarak sayılmışsa ikinci kez sayılmaz.
+  oyunSorusuCevaplandi();
 
   // KARIŞIKLIK ÖLÇÜMÜ moddan BAĞIMSIZ çalışır: normal modda cevapların 2/3'ü
   // SRS'e sayılmaz ama çocuk yine de karıştırmıştır — o bilgi kaybolmamalı.
@@ -74,6 +79,44 @@ export function recordGameAnswer(
 
 // Oyun-içi GERÇEK mini test (çoktan seçmeli soru). Moddan bağımsız her zaman
 // ilerlemeye yazılır — çünkü bu bir testtir (normal modda oyunlar arasında çıkar).
+/**
+ * KAVRAM OYUNU SONU MİNİ KONTROLÜ.
+ *
+ * Motor davranıştan AYRI tutulur: topu sepete atamamak, köprüyü bir piksel
+ * kısa bırakmak ya da karakteri geç döndürmek "kavramı bilmiyor" değildir.
+ * Bu fonksiyon yalnız oyun sonunda gösterilen gerçek kavram sorularını SRS'e
+ * yazar. İki seçenekli kontrol olduğu için optionCount=2 açıkça verilir;
+ * şans payı motorun kanıt hesabında doğru ağırlanır.
+ */
+export function recordConceptCheckAnswer(
+  item: ContentItem | undefined | null,
+  correct: boolean,
+  meta?: { chosenId?: string; shownIds?: string[]; responseMs?: number; gameId?: string },
+) {
+  if (!item) return;
+  const t = findTopicOfItem(item.id);
+  if (!t) return;
+
+  // Bu ekran oyun içi "görmeden basma" anı değil; bağımsız, görünür bir
+  // kontrol sorusudur. askMode'un önceki turdan kalan kör-cevap bayrağı
+  // mini kontrol kanıtını yanlışlıkla yutmamalı.
+  const shown = meta?.shownIds ?? [];
+  oyunSorusuCevaplandi();
+  recordConfusionSignal(skillOf(item), correct, meta?.chosenId, shown);
+
+  const hedef = correct
+    ? { topicId: t.topicId, skillId: skillOf(item) }
+    : blameTarget(item, t.topicId);
+
+  try {
+    void recordSrsAnswer(NS, hedef.topicId, hedef.skillId, correct, {
+      optionCount: shown.length >= 2 ? shown.length : 2,
+      responseMs: meta?.responseMs,
+      gameId: meta?.gameId ?? "concept-check",
+    });
+  } catch { /* ölçüm oyunu bozmasın */ }
+}
+
 export function recordInGameTest(
   item: ContentItem | undefined | null,
   correct: boolean,
@@ -89,6 +132,7 @@ export function recordInGameTest(
   // olan şey dikkat kazası, bilgi eksikliği değil. Karışıklık ısısına da
   // yazılmaz: kör basış neyin neyle karıştırıldığını göstermez.
   if (korCevapMi(item.id)) return;
+  oyunSorusuCevaplandi();
   recordConfusionSignal(skillOf(item), correct, meta?.chosenId, meta?.shownIds);
   const hedef = correct
     ? { topicId: t.topicId, skillId: skillOf(item) }
@@ -169,6 +213,21 @@ function rememberAsked(id: string) {
   if (i >= 0) _recentAsked.splice(i, 1);
   _recentAsked.push(id);
   while (_recentAsked.length > RECENT_ASKED_MAX) _recentAsked.shift();
+}
+
+/**
+ * ARAYA GİREN SORUNUN HEDEFİ (istek payı, `soruTemposu.ts`). Normalde `pickNextGameItem` (SRS
+ * sırası). Çocuk bugünkü doza yaklaştıysa hedef BİLİNEN kartlardan (L4+) seçilir: gün zor bir
+ * soruyla değil "biliyorum!" anıyla biter, yeni/zor kart yarına kalır. Bilinen kart yoksa normal
+ * seçim — soru hiçbir zaman bu yüzden iptal olmaz. ⚠️ Seçimi yine SRS yapar (motor değişmedi),
+ * yalnız havuz daraltılır.
+ */
+export function araSoruHedefi(pool: ContentItem[]): ContentItem | undefined {
+  if (pool.length > 1 && tempoKolayKart()) {
+    const bilinen = pool.filter((it) => getGameItemLevel(it) >= KOLAY_SEVIYE);
+    if (bilinen.length > 0) return pickNextGameItem(bilinen);
+  }
+  return pickNextGameItem(pool);
 }
 
 export function pickNextGameItem(pool: ContentItem[]): ContentItem | undefined {

@@ -45,3 +45,30 @@ export function findTopicOfItem(itemId: string): { subjectId: SubjectId; topicId
 export function getAllTopics(): ContentTopic[] {
   return SUBJECTS.flatMap((s) => s.topics);
 }
+
+// ── Endless Mum oyunlarının beklediği yardımcılar ─────────────────────────
+// Elif Ba'da TEK ders (Elifbâ) ve tek müfredat ağacı var; dil ayrımı yok.
+
+/** Dile göre dersler — Elif Ba'da dil ne olursa olsun aynı tek ders. */
+export function subjectsForLang(_lang?: string): Subject[] {
+  return SUBJECTS;
+}
+
+export function getTopicById(topicId: string): ContentTopic | undefined {
+  return getAllTopics().find((t) => t.id === topicId);
+}
+
+/** Bir konunun hangi derse ait olduğunu döndürür. */
+export function subjectOfTopic(topicId: string): Subject | undefined {
+  return SUBJECTS.find((s) => s.topics.some((t) => t.id === topicId));
+}
+
+/** Konunun müfredat ağacındaki dersler (Elif Ba'da hepsi). */
+export function subjectsOfSameTree(_topicId: string): Subject[] {
+  return SUBJECTS;
+}
+
+/** Konunun müfredat ağacı, sırasıyla bütün konular. */
+export function topicsOfSameTree(topicId: string): ContentTopic[] {
+  return subjectsOfSameTree(topicId).flatMap((x) => x.topics);
+}

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Volume2 } from "lucide-react";
-import { gamePool, pickWrongs, shuffle } from "@/pages/games/_shared";
+import { gamePool, pickWrongs, shuffle, oyunYazisi } from "@/pages/games/_shared";
 import { playItem, playFeedback } from "@/lib/audio";
-import { recordInGameTest } from "@/lib/gameProgress";
+import { araSoruHedefi, recordInGameTest } from "@/lib/gameProgress";
+import { soruCevaplandi } from "@/lib/soruTemposu";
 import { EmojiView } from "@/components/EmojiView";
 import { cn } from "@/lib/utils";
 import type { ContentItem } from "@/data/types";
@@ -15,12 +16,14 @@ export function InGameQuiz({ onDone }: { onDone: (correct: boolean) => void }) {
   const quiz = useMemo(() => {
     const pool = gamePool();
     if (pool.length < 2) return null;
-    const target = pool[Math.floor(Math.random() * pool.length)];
+    // Hedefi SRS seçer; doza yaklaşıldıysa bilinen kartlardan (istek payı).
+    const target = araSoruHedefi(pool) ?? pool[Math.floor(Math.random() * pool.length)];
     // Çeldiriciler karışan harflerden — mini test de ayrım eğitsin
     const wrongs = pickWrongs(pool, target, Math.min(3, pool.length - 1), { distinctEmoji: true });
     return { target, options: shuffle([target, ...wrongs]) };
   }, []);
   const [picked, setPicked] = useState<string | null>(null);
+  const [acilis] = useState(() => performance.now());
 
   useEffect(() => {
     if (quiz) { const t = setTimeout(() => playItem(quiz.target), 150); return () => clearTimeout(t); }
@@ -36,6 +39,8 @@ export function InGameQuiz({ onDone }: { onDone: (correct: boolean) => void }) {
     recordInGameTest(quiz.target, correct, {
       chosenId: opt.id, shownIds: quiz.options.map((o) => o.id),
     });
+    // 🧠 Soru temposu: hızlı yanlış / yanlış serisi sonraki araya giren soruları seyrekleştirir.
+    soruCevaplandi(correct, performance.now() - acilis);
     await playFeedback(correct);
     setTimeout(() => onDone(correct), correct ? 800 : 1500);
   };
@@ -56,7 +61,7 @@ export function InGameQuiz({ onDone }: { onDone: (correct: boolean) => void }) {
             className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-primary-foreground font-extrabold shadow-soft transition-bouncy hover:scale-105"
           >
             <Volume2 className="h-6 w-6" />
-            <span className="text-lg">{quiz.target.translit || quiz.target.label}</span>
+            <span className="text-lg">{quiz.target.label}</span>
           </button>
         </div>
         <div className="grid grid-cols-2 gap-3">

@@ -18,9 +18,27 @@ const DESEN: Record<Titresim, number | number[]> = {
 const KEY = "elifba-titresim-v1";
 const EVENT = "elifba-titresim-updated";
 
+/**
+ * ⚠️ GÖÇ: Ayarlar'da bir dönem İKİ "Titreşim" anahtarı vardı. Üstteki
+ * (`elifba-settings-v1` → `vibrate`) hiçbir yerde OKUNMUYORDU; onu
+ * kapatan veli titreşimi kapattığını sanıyordu. Anahtar kaldırıldı — o
+ * tercih yok sayılmasın diye bir kez buraya taşınır (yalnız bu anahtar hiç
+ * yazılmamışsa: sonradan verilen karar eski kalıntıyı ezer).
+ */
+const ESKI_AYAR = "elifba-settings-v1";
+
 export function titresimAcik(): boolean {
   if (typeof window === "undefined") return true;
-  try { return localStorage.getItem(KEY) !== "0"; } catch { return true; }
+  try {
+    const v = localStorage.getItem(KEY);
+    if (v !== null) return v !== "0";
+    const eski = JSON.parse(localStorage.getItem(ESKI_AYAR) || "{}") as { vibrate?: unknown };
+    if (eski.vibrate === false) {
+      localStorage.setItem(KEY, "0");
+      return false;
+    }
+    return true;
+  } catch { return true; }
 }
 
 export function setTitresimAcik(acik: boolean) {

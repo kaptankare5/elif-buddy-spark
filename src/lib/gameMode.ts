@@ -31,6 +31,13 @@ export const FREE_PLAY_MIN_SEEN = 8;
 export function getGameMode(): GameMode {
   if (typeof window === "undefined") return "super";
   try {
+    // Konudan veya Oyunlar sayfasından "öğrenme oturumu" olarak açılan oyun
+    // global Serbest Oyun tercihini DEĞİŞTİRMEDEN o oturumda Süper Öğrenme
+    // gibi davranır. Böylece ilk karşılaşma, SRS, tekrar ve seviye sistemi
+    // konuya girmeden de aynı şekilde çalışır.
+    if (new URLSearchParams(window.location.search).get("learn") === "1") return "super";
+  } catch { /* ignore */ }
+  try {
     const v = localStorage.getItem(KEY);
     return v === "normal" ? "normal" : "super";
   } catch { return "super"; }
@@ -56,4 +63,9 @@ export function useGameMode(): [GameMode, (m: GameMode) => void] {
 }
 
 // Süper öğrenme modunda gösterilen oyun listesi
-export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter", "quiz", "flappy", "subway", "platform", "party", "kart"]);
+export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter", "quiz", "flappy", "subway", "platform", "party", "kart",
+  // Kelime Çiftliği: parıltılı ürün ve Pıtırcık soruları SRS'e yazılır.
+  "ciftlik",
+  // Kavram oyunları: cevap SRS'e yazılır (2 şık → kanıt yarım), süper modda görünür.
+  "dev", "kopru", "firlat", "bardak", "terazi", "saklan",
+  "sikis", "semsiye", "gaz", "kalabalik", "atesbuz", "inis", "eslesme"]);

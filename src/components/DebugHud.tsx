@@ -246,7 +246,7 @@ export function DebugHud() {
         </div>
         {/* Öğrenme seti kapısı (Problem 1) */}
         <div className="border-t border-white/10 pt-1.5">
-          <div className="text-white/50 text-[9px] uppercase mb-0.5">Öğrenme Seti (yeni harf kapısı)</div>
+          <div className="text-white/50 text-[9px] uppercase mb-0.5">Öğrenme Seti (yeni kart kapısı)</div>
           {gate ? (
             <>
               <div className="text-white/80">

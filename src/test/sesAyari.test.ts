@@ -31,7 +31,7 @@ class SahteCtx {
   createOscillator() {
     OSC++;
     return { type: "sine", detune: { value: 0 }, frequency: bosParam(),
-             connect: (t: unknown) => t, start() {}, stop() {} };
+             connect: (t: unknown) => t, setPeriodicWave() {}, start() {}, stop() {} };
   }
   createGain() { return { gain: bosParam(), connect: (t: unknown) => t }; }
   createBiquadFilter() {
@@ -41,6 +41,7 @@ class SahteCtx {
     KAYNAK++;
     return { buffer: null, loop: false, connect: (t: unknown) => t, start() {}, stop() {} };
   }
+  createPeriodicWave() { return {}; }
   createBuffer(_c: number, n: number) {
     return { sampleRate: 44100, getChannelData: () => new Float32Array(n) };
   }
@@ -49,7 +50,7 @@ class SahteCtx {
 (globalThis as unknown as { AudioContext: unknown }).AudioContext = SahteCtx;
 (globalThis as unknown as { window: { AudioContext: unknown } }).window.AudioContext = SahteCtx;
 
-const { tone, gurultu, motorDongusu, gurultuDongusu, playFeedback } = await import("@/lib/audio");
+const { tone, gurultu, motorDongusu, gurultuDongusu, suDongusu, playFeedback } = await import("@/lib/audio");
 const { sfx } = await import("@/lib/juice");
 
 function sesAyari(acik: boolean) {
@@ -86,6 +87,28 @@ describe("ses efektleri anahtarı", () => {
     expect(OSC + KAYNAK, "kapalıyken sürekli katman kuruldu").toBe(0);
     // Sessiz nesne de aynı arayüzü taşımalı: oyun kodu dallanma yapmasın.
     expect(() => { m.ayarla(0.5); m.dur(); g.ayarla(0.5); g.dur(); }).not.toThrow();
+  });
+
+  /**
+   * ⚠️ SU KATMANI DA KAPIYA BAĞLI (Bardağı Doldur). Sürekli çalan bir akış
+   * sesi, kapatılamıyorsa en rahatsız edici ses türüdür: tek atımlık bir
+   * efekt gibi "bir kez duyulup geçmiyor".
+   */
+  it("KAPALIYKEN su katmanı sessiz ve arayüzü aynı", () => {
+    sesAyari(false);
+    const su = suDongusu();
+    expect(OSC + KAYNAK, "kapalıyken su katmanı kuruldu").toBe(0);
+    expect(() => { su.ayarla(1); su.seviye(0.5); su.blup(); su.dur(); }).not.toThrow();
+  });
+
+  it("AÇIKKEN su katmanı gerçekten kuruluyor ve 'blup' osilatör açıyor", () => {
+    sesAyari(true);
+    const su = suDongusu();
+    expect(KAYNAK, "su katmanı gürültü kaynağı açmadı").toBeGreaterThan(0);
+    const once = OSC;
+    su.blup();
+    expect(OSC, "kabarcık sesi çalmadı").toBeGreaterThan(once);
+    su.dur();
   });
 
   it("AÇIKKEN sürekli motor katmanı gerçekten kuruluyor", () => {

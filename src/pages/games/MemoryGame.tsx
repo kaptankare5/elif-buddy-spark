@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { currentGameTitle } from "./gameCopy";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { EmojiView } from "@/components/EmojiView";
 import { PageHeader } from "@/components/PageHeader";
 import { InGameQuiz } from "@/components/InGameQuiz";
+import { soruIzni, soruSoruldu } from "@/lib/soruTemposu";
 import { playItem, playFeedback } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { useGameMode } from "@/lib/gameMode";
 import { tahtaBoyu } from "@/lib/zorluk";
 import { useOyunSonu } from "@/lib/oyunSonucu";
-import { gamePool, pickCluster, shuffle } from "./_shared";
+import { useOyunOturumu } from "@/lib/oyunOturumu";
+import { gamePool, getGameLang, oyunYazisi, pickCluster, shuffle } from "./_shared";
 import { recordGameAnswer } from "@/lib/gameProgress";
 import type { ContentItem } from "@/data/types";
 import { sfx, titre } from "@/lib/juice";
+import { HAFIZA_CSS, HafizaSahne, KartArka } from "./_hafizaSahne";
 
 /**
  * `variant` bir çiftin İKİ YÜZÜdür.
@@ -63,9 +67,31 @@ function yildiz(hamle: number, cift: number): number {
   return 1;
 }
 
+/**
+ * Izgara: 12 karta kadar 3 sütun (kart büyük), fazlasında 4 sütun.
+ * ⚠️ Genişlik YÜKSEKLİKLE de sınırlanır: 360×640 telefonda 3 sütunlu 12 kart dar ekranda
+ * aşağı taşmasın. `UST_PAY` başlık + sayaç kutularının kabaca yüksekliğidir (süper modda
+ * yönerge satırı eklenir); kart boyu = (kalan yükseklik − satır boşlukları) / satır.
+ */
+const IZGARA_BOSLUK = 10;   // gap-2.5
+const UST_PAY = 196;
+const SUPER_PAY = 56;
+function izgaraStili(kartSayisi: number, superMi: boolean): CSSProperties {
+  const sutun = kartSayisi <= 12 ? 3 : 4;
+  const satir = Math.max(1, Math.ceil(kartSayisi / sutun));
+  const pay = UST_PAY + (superMi ? SUPER_PAY : 0) + (satir - 1) * IZGARA_BOSLUK;
+  const kart = `((100dvh - ${pay}px) / ${satir})`;
+  return {
+    gridTemplateColumns: `repeat(${sutun}, minmax(0, 1fr))`,
+    maxWidth: `max(240px, calc(${kart} * ${sutun} + ${(sutun - 1) * IZGARA_BOSLUK}px))`,
+  };
+}
+
 const MemoryGame = () => {
   const [mode] = useGameMode();
   const isSuper = mode === "super";
+  /** Gecikmeli işler oturuma bağlı: "Tekrar" ve yeni tahta eski zamanlayıcıları ve bekleyen sesi iptal eder. */
+  const oturum = useOyunOturumu();
   const [tur, setTur] = useState(0);
   const [cards, setCards] = useState<Card[]>(() => buildBoard(ciftSayisi(0)));
   /**
@@ -77,6 +103,10 @@ const MemoryGame = () => {
    */
   const [popUid, setPopUid] = useState<string[]>([]);
   const [sarsUid, setSarsUid] = useState<string[]>([]);
+  /** `will-change` yalnız dönüş sürerken: yüzü değişen kartlar ~450 ms "dönüyor" sayılır. */
+  const [donenUid, setDonenUid] = useState<string[]>([]);
+  const donenZaman = useRef<Map<string, number>>(new Map());
+  const oncekiAcik = useRef<Record<string, boolean>>({});
   const [first, setFirst] = useState<Card | null>(null);
   const [busy, setBusy] = useState(false);
   const [moves, setMoves] = useState(0);
@@ -106,6 +136,8 @@ const MemoryGame = () => {
 
   /** H-2: aynı oturumda bir sonraki tahta — bir çift daha büyük. */
   const sonrakiTur = () => {
+    oturum.yeniOturum();
+    setPopUid([]); setSarsUid([]); setDonenUid([]); donenZaman.current.clear();
     const t = tur + 1;
     setTur(t);
     setCards(buildBoard(ciftSayisi(t))); setFirst(null); setBusy(false); setMoves(0);
@@ -128,6 +160,9 @@ const MemoryGame = () => {
   const rapor = useOyunSonu("memory", won, tur + 1, { yon: "yuksek", birim: "tahta" });
 
   const reset = () => {
+    oturum.yeniOturum();
+    setPopUid([]); setSarsUid([]); setDonenUid([]); donenZaman.current.clear();
+    eslesmeSeri.current = 0;
     setTur(0);
     setCards(buildBoard(ciftSayisi(0))); setFirst(null); setBusy(false); setMoves(0);
     matchCountRef.current = 0; setShowQuiz(false); acilanSesler.current = new Set();
@@ -149,8 +184,18 @@ const MemoryGame = () => {
     try { await playItem(it); } catch { /* kayıt çalmasa da oyun aksamaz */ }
   };
 
+  /**
+   * Kimlik listesine kısa süreli ekle: her çağrı KENDİ zamanlayıcısıyla yalnız kendi kimliklerini
+   * siler (950 ms içinde gelen ikinci eşleşme ilk çiftin sınıfını erken silmesin).
+   */
+  const geciciEkle = (set: (f: (u: string[]) => string[]) => void, ids: string[], ms: number) => {
+    set((u) => [...u.filter((x) => !ids.includes(x)), ...ids]);
+    oturum.zamanla(() => set((u) => u.filter((x) => !ids.includes(x))), ms);
+  };
+
   const flip = async (c: Card) => {
     if (busy || c.flipped || c.matched) return;
+    const j = oturum.jeton();
     sfx("kaydir");   // kart çevirme — dokunuşun karşılığı olsun
     const updated = cards.map((x) => x.uid === c.uid ? { ...x, flipped: true } : x);
     setCards(updated);
@@ -160,6 +205,7 @@ const MemoryGame = () => {
       // Ses↔resim modunda GLİF kartı SESSİZ açılır — sesi çalmak cevabı
       // vermek olurdu. Yalnız 🔊 kartı harfin kaydını çalar.
       if (!sesliEslestirme || sesKarti(c)) await sesCal(c.item);
+      if (!oturum.gecerli(j)) return;
       // Sayım bayrağını EKLEMEDEN ÖNCE oku (yukarıdaki nota bak).
       ilkKartYeniSes.current = sesKarti(c) && !acilanSesler.current.has(c.uid);
       if (sesKarti(c)) acilanSesler.current.add(c.uid);
@@ -187,13 +233,14 @@ const MemoryGame = () => {
       sfx("topla", { seri: eslesmeSeri.current++ });
       titre("basari");
       setCards((cs) => cs.map((x) => x.item.id === c.item.id ? { ...x, matched: true, flipped: true } : x));
-      setPopUid([first.uid, c.uid]);
-      setTimeout(() => setPopUid([]), 340);
+      geciciEkle(setPopUid, [first.uid, c.uid], 950);
       await sesCal(c.item);
+      if (!oturum.gecerli(j)) return;
       setFirst(null); setBusy(false);
       if (!isSuper) {
         matchCountRef.current += 1;
-        if (matchCountRef.current % 3 === 0) setShowQuiz(true);
+        // 🧠 Ara sınav oyunu keser: uygulama genelindeki soru temposuna uyar (izin yoksa oyun sürer).
+        if (matchCountRef.current % 3 === 0 && soruIzni("araya")) { soruSoruldu(); setShowQuiz(true); }
       }
     } else {
       eslesmeSeri.current = 0;
@@ -201,42 +248,72 @@ const MemoryGame = () => {
                         // harfi bilmemek değil — sert geri bildirim yanlış ders verir.
       // Yanlış eşleşmede doğru harfin sesi yine de duyulsun (öğretici an);
       // ses↔resim modunda ikinci kart glifse onun kaydını çalıyoruz.
-      setSarsUid([first.uid, c.uid]);
-      setTimeout(() => setSarsUid([]), 320);
+      geciciEkle(setSarsUid, [first.uid, c.uid], 950);
       await sesCal(c.item);
+      if (!oturum.gecerli(j)) return;
       setCards((cs) => cs.map((x) => (x.uid === first.uid || x.uid === c.uid) ? { ...x, flipped: false } : x));
       setFirst(null); setBusy(false);
     }
   };
 
+  const zamanla = oturum.zamanla;
+  useEffect(() => {
+    const degisen: string[] = [];
+    const yeni: Record<string, boolean> = {};
+    cards.forEach((c) => {
+      const acik = c.flipped || c.matched;
+      yeni[c.uid] = acik;
+      if (oncekiAcik.current[c.uid] !== undefined && oncekiAcik.current[c.uid] !== acik) degisen.push(c.uid);
+    });
+    oncekiAcik.current = yeni;
+    if (degisen.length === 0) return;
+    setDonenUid((d) => [...d.filter((u) => !degisen.includes(u)), ...degisen]);
+    // ⚠️ Her kimlik KENDİ zamanlayıcısıyla temizlenir: efektin temizliğinde tek zamanlayıcı
+    // iptal edilince hızlı ardışık açılışta önceki kimlikler listede kalıp kalıcı will-change alıyordu.
+    for (const uid of degisen) {
+      const eski = donenZaman.current.get(uid);
+      if (eski !== undefined) window.clearTimeout(eski);
+      const id = zamanla(() => {
+        donenZaman.current.delete(uid);
+        setDonenUid((d) => d.filter((u) => u !== uid));
+      }, 480);
+      donenZaman.current.set(uid, id);
+    }
+  }, [cards, zamanla]);
+
   useEffect(() => {
     if (won) { sfx("bitis"); titre("basari"); playFeedback(true); }
   }, [won]);
 
+  // Dil değişince sıfırla; olay dinleyicisi bir kez kurulur, GÜNCEL `reset`i ref'ten okur.
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
   useEffect(() => {
-    const h = () => reset();
+    const h = () => resetRef.current();
     window.addEventListener("games-lang-change", h);
     return () => window.removeEventListener("games-lang-change", h);
   }, []);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-topic-pink/30 to-background">
-      <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="🧠 Hafıza Kartları" backTo="/oyunlar" centered onReset={reset} />
+    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden">
+      <style>{HAFIZA_CSS}</style>
+      <HafizaSahne />
+      <main className="container relative z-10 mx-auto flex max-w-xl flex-1 flex-col px-4 pb-10">
+        <PageHeader title={`🧠 ${currentGameTitle("memory", "Hafıza Harfleri")}`} backTo="/oyunlar" centered onReset={reset} />
 
         {sesliEslestirme && (
           <p className="mb-3 rounded-2xl border-2 border-info/40 bg-info/10 px-3 py-2 text-center text-xs font-bold text-foreground">
-            🔊 kartını aç, sesi dinle — o harfin <b>resmini</b> bul!
+            {getGameLang() === "tr" ? <>🔊 kartını aç, sesi dinle — o harfin <b>resmini</b> bul!</> : <>Open a 🔊 card, listen — find the <b>picture</b> of that card!</>}
           </p>
         )}
 
         <div className="mb-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-card p-3 text-center shadow-card border-2 border-primary/30">
-            <div className="text-xs text-muted-foreground font-bold">Hamle</div>
+            <div className="text-xs text-muted-foreground font-bold">{oyunYazisi("Hamle", "Moves")}</div>
             <div className="text-2xl font-extrabold text-primary">{moves}</div>
           </div>
           <div className="rounded-2xl bg-card p-3 text-center shadow-card border-2 border-success/30">
-            <div className="text-xs text-muted-foreground font-bold">Kalan</div>
+            <div className="text-xs text-muted-foreground font-bold">{oyunYazisi("Kalan", "Left")}</div>
             <div className="text-2xl font-extrabold text-success">{cards.filter((c) => !c.matched).length / 2}</div>
           </div>
         </div>
@@ -247,20 +324,20 @@ const MemoryGame = () => {
               {"⭐".repeat(yildiz(moves, ciftAdet))}
               <span className="opacity-25">{"⭐".repeat(3 - yildiz(moves, ciftAdet))}</span>
             </div>
-            <p className="text-lg font-extrabold">Hepsini buldun!</p>
+            <p className="text-lg font-extrabold">{oyunYazisi("Hepsini buldun!", "You found them all!")}</p>
             <p className="text-sm font-bold text-muted-foreground">
-              {moves} hamle · {tur + 1}. tahta
-              {rapor?.rekor && <span className="ml-1 text-warning">· 🏆 rekor!</span>}
+              {oyunYazisi(`${moves} hamle · ${tur + 1}. tahta`, `${moves} ${moves === 1 ? "move" : "moves"} · board ${tur + 1}`)}
+              {rapor?.rekor && <span className="ml-1 text-warning">· 🏆 {oyunYazisi("rekor!", "record!")}</span>}
               {!rapor?.rekor && rapor?.oncekiEnIyi != null && (
-                <span className="ml-1">· rekorun {rapor.oncekiEnIyi} tahta</span>
+                <span className="ml-1">· {oyunYazisi(`rekorun ${rapor.oncekiEnIyi} tahta`, `your record ${rapor.oncekiEnIyi} ${rapor.oncekiEnIyi === 1 ? "board" : "boards"}`)}</span>
               )}
             </p>
             <div className="mt-3 flex flex-col gap-2">
               <button onClick={sonrakiTur} className="rounded-full bg-primary px-5 py-3 font-extrabold text-primary-foreground shadow-card active:scale-95">
-                ▶️ Bir tahta daha ({ciftSayisi(tur + 1)} çift)
+                ▶️ {oyunYazisi(`Bir tahta daha (${ciftSayisi(tur + 1)} çift)`, `One more board (${ciftSayisi(tur + 1)} pairs)`)}
               </button>
               <button onClick={reset} className="rounded-full border-2 border-border bg-muted/40 px-5 py-2 text-sm font-extrabold text-muted-foreground active:scale-95">
-                Baştan başla
+                {oyunYazisi("Baştan başla", "Start over")}
               </button>
             </div>
           </div>
@@ -273,44 +350,69 @@ const MemoryGame = () => {
         {cards.length < 4 && (
           <div className="rounded-3xl border-4 border-warning/40 bg-card p-6 text-center shadow-card">
             <div className="mb-2 text-5xl">🌱</div>
-            <p className="text-base font-extrabold text-foreground">Henüz yeterli harf yok</p>
+            <p className="text-base font-extrabold text-foreground">{oyunYazisi("Henüz yeterli harf yok", "Not enough cards yet")}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Serbest Oyun yalnız <b>daha önce gördüğün</b> harfleri kullanır.
-              Önce birkaç harf öğren, sonra buraya dön.
+              {getGameLang() === "tr" ? <>Serbest Oyun yalnız <b>daha önce gördüğün</b> harfleri kullanır.</> : <>Free Play only uses cards you have <b>already seen</b>.</>}
+              {oyunYazisi("Önce birkaç harf öğren, sonra buraya dön.", "Learn a few cards first, then come back.")}
             </p>
             <Link to="/" className="mt-3 inline-block rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground shadow-card">
-              Derslere git
+              {oyunYazisi("Derslere git", "Go to lessons")}
             </Link>
           </div>
         )}
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-          {cards.map((c) => (
+        <div className="flex flex-1 items-center justify-center py-2">
+        <div
+          className="hf-sahne grid w-full gap-2.5"
+          style={izgaraStili(cards.length, sesliEslestirme)}
+        >
+          {cards.map((c) => {
+            const acik = c.flipped || c.matched;
+            return (
             <button
               key={c.uid}
               // ⚠️ DOKUNMA TEPKİSİ `pointerdown`'DA: `click` parmağın
-              // KALKMASINI bekliyor — yani geri bildirim çocuğun parmağını
-              // kaldırmasına kadar gecikiyor. Bu dokunuşun BİR CEVAP
-              // OLMADIĞI oyunlarda (kart çevirme, taş seçme, parça takası)
-              // basma anında tepki vermek doğru; yanlışlıkla dokunmanın
-              // SRS bedeli yok. (Cevap sayılan yerler `click`te kaldı.)
+              // KALKMASINI bekliyor; kart çevirme cevap sayılmaz, SRS bedeli yok.
               onPointerDown={() => flip(c)}
+              aria-label={acik ? (sesKarti(c) ? oyunYazisi("ses harfi", "sound card") : c.item.label) : oyunYazisi("kapalı harf", "face-down card")}
               className={cn(
-                "aspect-square rounded-2xl flex items-center justify-center text-3xl font-extrabold shadow-card border-4 transition-bouncy active:scale-95",
-                c.matched ? "bg-success/20 border-success/50 opacity-60" :
-                  c.flipped ? "bg-card border-primary/40 animate-pop" :
-                    "bg-primary border-primary text-primary-foreground hover:-translate-y-1",
-                popUid.includes(c.uid) && "animate-juice-pop",
-                sarsUid.includes(c.uid) && "animate-juice-shake",
+                "hf-btn aspect-square",
+                popUid.includes(c.uid) && "hf-oturma",
+                sarsUid.includes(c.uid) && "hf-sallan",
               )}
             >
-              {(c.flipped || c.matched)
-                ? (sesKarti(c)
-                    ? <span className="text-4xl" aria-label="ses kartı">🔊</span>
-                    : <span className="text-5xl"><EmojiView value={c.item.emoji} /></span>)
-                : <span>?</span>}
+              {/* Kalın alt gölge = basılabilir tuş; basınca `hf-tus` çöker. */}
+              <div className="hf-tus h-full w-full">
+              <div className={cn(
+                "hf-gol h-full w-full rounded-2xl",
+                c.matched ? "shadow-[0_5px_0_#16a34a]" : "shadow-[0_5px_0_#6d28d9]",
+              )}>
+                <div className={cn("hf-ic relative h-full w-full", acik && "hf-acik", donenUid.includes(c.uid) && "hf-doner")}>
+                  {/* arka yüz: desenli, ortada gülen yıldız */}
+                  <div className="hf-yuz absolute inset-0 overflow-hidden rounded-2xl border-[3px] border-white/80">
+                    <KartArka />
+                  </div>
+                  {/* ön yüz: resim ya da ses kartı; eşleşince yeşil kenar + ✓ */}
+                  <div className={cn(
+                    "hf-yuz hf-on absolute inset-0 flex items-center justify-center rounded-2xl border-[3px]",
+                    c.matched
+                      ? "border-success bg-success/15"
+                      : sesKarti(c) ? "border-info/50 bg-info/10" : "border-primary/40 bg-card",
+                  )}>
+                    {sesKarti(c)
+                      ? <span className="hf-ses" aria-hidden>🔊</span>
+                      : <span className="hf-emoji"><EmojiView value={c.item.emoji} /></span>}
+                    {c.matched && (
+                      <span aria-hidden className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-success text-xs font-black text-success-foreground shadow-soft">✓</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              </div>
             </button>
-          ))}
+            );
+          })}
+        </div>
         </div>
       </main>
       {showQuiz && <InGameQuiz onDone={() => setShowQuiz(false)} />}

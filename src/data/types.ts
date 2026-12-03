@@ -95,9 +95,28 @@ export interface ContentTopic {
   description: string;
   emoji: string;
   items: ContentItem[];
-  practiceMode?: "visual" | "audio" | "math";
+  /**
+   * ⚠️ `"math"` (işlem alıştırması) BİLEREK YOK: bir dönem tanımlıydı ve
+   * altı konu onu kullanıyordu, ama o modu çizen ekran hiç yazılmamıştı —
+   * konuların kartları boş kutuydu. Yeniden eklenecekse önce ekranı yazılmalı.
+   */
+  practiceMode?: "visual" | "audio";
   ages?: Age[];
-  interactiveGame?: "neck" | "size" | "position" | "opposite" | "emotion";
+  /**
+   * Bu kavram konusunun KENDİ oyunu (`/oyunlar/<id>`).
+   *
+   * ⚠️ Kavram bir isim değil FİİLDİR: "hangisi büyük?" diye resim sordurmak
+   * kavramı ölçmez, çocuk resmi ezberler. Her kavramın oyununda kavram cevap
+   * değil KURALDIR — yanlış hâlde engelin karşısına çıkarsan oyun seni doğal
+   * olarak durdurur. Bu alan konu sayfasındaki "oyna" bağlantısını da sürer.
+   *
+   * ⚠️ Eski birlik (`neck | size | position | opposite | emotion`) ÖLÜYDÜ —
+   * tipte duruyordu ama hiçbir yerde okunmuyordu; dönüşümde o mini-oyunlar
+   * kaybolmuş, alan öksüz kalmıştı.
+   */
+  interactiveGame?:
+    | "dev" | "kopru" | "atesbuz" | "semsiye" | "gaz" | "saklan"
+    | "terazi" | "bardak" | "kalabalik" | "sikis" | "firlat" | "inis" | "eslesme";
   // Alıştırma yoksa (sadece konu içeriği) — kilit için de item sayılmaz
   noPractice?: boolean;
   // Konu sayfasında grid kaç kolon olsun (varsayılan 4)

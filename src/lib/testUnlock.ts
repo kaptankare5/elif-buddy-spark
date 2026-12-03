@@ -7,14 +7,15 @@
  * konuları da açmış oluyordu ve uygulamayı NORMAL OYUNCU gibi test
  * edemiyordu — kilitler, bölüm açılışları, ilerleme hissi kayboluyor.
  *
- * Artık kod paneli AÇAR, panelde iki bağımsız anahtar var:
+ * Artık kod paneli AÇAR, panelde üç bağımsız anahtar var:
  *   · kilit  → kilitli konular/bölümler/oyun bölümleri açılır (unlock.ts,
  *              Macera/Parti/Yarış bölüm sayıları)
  *   · debug  → seviye rozetleri (LevelBadge), 🐞 Debug HUD, Macera'daki
  *              blok seviyesi yazısı
- * İkisi de kapalıyken panel açık olsa bile uygulama normal görünür.
+ *   · Pro    → yalnız bu cihazda ücretli içerikleri test için açar
+ * Üçü de kapalıyken panel açık olsa bile uygulama normal görünür.
  *
- * ⚠️ Getter'lar PANELE de bakar: paneli kapatmak (kodu geri almak) her iki
+ * ⚠️ Getter'lar PANELE de bakar: paneli kapatmak (kodu geri almak) üç
  * anahtarı da etkisiz kılar, localStorage'da artık kalsa bile.
  */
 import { useEffect, useState } from "react";
@@ -22,8 +23,14 @@ import { useEffect, useState } from "react";
 const PANEL = "elifba-test-panel-v1";    // kod doğrulandı mı
 const UNLOCK = "elifba-test-unlock-v1";  // ESKİ ANAHTAR — anlamı "tüm konuları aç"
 const DEBUG = "elifba-test-debug-v1";    // debug göstergeleri
+const PREMIUM = "elifba-test-premium-v1"; // yalnız bu cihazda Pro denemesi
 const EVENT = "elifba-test-unlock-changed";
 const CODE = "1234";
+
+/** Test geçişleri yalnız geliştirme ve bilerek `--mode internal` ile alınan paketlerde çalışır. */
+export function testToolsEnabled(): boolean {
+  return import.meta.env.DEV || import.meta.env.MODE === "internal";
+}
 
 /**
  * ESKİ CİHAZ GÖÇÜ: bölünmeden önce tek anahtar vardı ve "1" ikisini birden
@@ -31,7 +38,7 @@ const CODE = "1234";
  * kaybetmesin diye panel + iki anahtar açık kabul edilir.
  */
 function gocEt() {
-  if (typeof window === "undefined") return;
+  if (!testToolsEnabled() || typeof window === "undefined") return;
   if (localStorage.getItem(PANEL) === null && localStorage.getItem(UNLOCK) === "1") {
     localStorage.setItem(PANEL, "1");
     localStorage.setItem(DEBUG, "1");
@@ -39,12 +46,13 @@ function gocEt() {
 }
 
 function oku(key: string): boolean {
-  if (typeof window === "undefined") return false;
+  if (!testToolsEnabled() || typeof window === "undefined") return false;
   gocEt();
   return localStorage.getItem(PANEL) === "1" && localStorage.getItem(key) === "1";
 }
 
 function yaz(key: string, active: boolean) {
+  if (!testToolsEnabled()) return;
   if (active) {
     localStorage.setItem(PANEL, "1"); // anahtar açılıyorsa panel de açıktır
     localStorage.setItem(key, "1");
@@ -61,7 +69,7 @@ function duyur() {
 
 /** Kod girildi mi — paneldeki anahtarlar yalnız bu açıkken görünür. */
 export function isTestPanelOpen(): boolean {
-  if (typeof window === "undefined") return false;
+  if (!testToolsEnabled() || typeof window === "undefined") return false;
   gocEt();
   return localStorage.getItem(PANEL) === "1";
 }
@@ -76,6 +84,11 @@ export function isDebugActive(): boolean {
   return oku(DEBUG);
 }
 
+/** Mağazada satın alma oluşturmaz; yalnız bu cihazdaki içerik kapısını dener. */
+export function isTestPremiumActive(): boolean {
+  return oku(PREMIUM);
+}
+
 export function setTestUnlockActive(active: boolean) {
   yaz(UNLOCK, active);
 }
@@ -84,21 +97,26 @@ export function setDebugActive(active: boolean) {
   yaz(DEBUG, active);
 }
 
-/** Paneli ve iki anahtarı birden kapatır (Ayarlar'daki "Test modunu kapat"). */
+export function setTestPremiumActive(active: boolean) {
+  yaz(PREMIUM, active);
+}
+
+/** Paneli ve üç anahtarı birden kapatır (Ayarlar'daki "Test modunu kapat"). */
 export function closeTestPanel() {
   localStorage.removeItem(PANEL);
   localStorage.removeItem(UNLOCK);
   localStorage.removeItem(DEBUG);
+  localStorage.removeItem(PREMIUM);
   duyur();
 }
 
 /**
- * Kod doğruysa paneli açar. ⚠️ İki anahtar KAPALI başlar: kodu girmek
+ * Kod doğruysa paneli açar. ⚠️ Üç anahtar KAPALI başlar: kodu girmek
  * "test etmek istiyorum" demek, "her şeyi aç" demek değil — hangisini
  * istediğini kullanıcı panelden seçer.
  */
 export function tryUnlockWithCode(code: string): boolean {
-  if (code.trim() !== CODE) return false;
+  if (!testToolsEnabled() || code.trim() !== CODE) return false;
   localStorage.setItem(PANEL, "1");
   duyur();
   return true;
@@ -130,6 +148,11 @@ export function useTestUnlock(): [boolean, (active: boolean) => void] {
 /** [debug göstergeleri açık mı, değiştir] */
 export function useDebugMode(): [boolean, (active: boolean) => void] {
   return [useFlag(isDebugActive), setDebugActive];
+}
+
+/** [bu cihazda Pro denemesi açık mı, değiştir] */
+export function useTestPremium(): [boolean, (active: boolean) => void] {
+  return [useFlag(isTestPremiumActive), setTestPremiumActive];
 }
 
 /** Panel açık mı (kod girildi mi) */

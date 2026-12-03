@@ -14,8 +14,6 @@ import { EmojiView } from "@/components/EmojiView";
 import { playItem } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { sikSayisiIcin } from "@/lib/zorluk";
-import { baskaSekil } from "@/lib/sekilSoru";
-import { letterNumOf } from "@/lib/confusables";
 import {
   getAskMode, okunurAd, pickNameWrongs, adZorlugu, sikSayisi, yaziliSik, sameName,
   asiliGlif, sesliSik,
@@ -23,8 +21,9 @@ import {
   type AskMode,
 } from "@/lib/askMode";
 import { getGameItemLevel } from "@/lib/gameProgress";
-import { glifKaydirmaEm } from "@/lib/glifOlcu";
-import { pickWrongs, shuffle } from "./_shared";
+import { baskaSekil } from "@/lib/sekilSoru";
+import { letterNumOf } from "@/lib/confusables";
+import { pickWrongs, shuffle, oyunYazisi } from "./_shared";
 import type { ContentItem } from "@/data/types";
 
 /**
@@ -40,7 +39,7 @@ function sikIcerik(item: ContentItem, mode: AskMode, className?: string): ReactN
   // ekrandaki glifle eşleştirir. Glif göstermek soruyu ele verirdi.
   if (sesliSik(mode)) {
     return (
-      <span className={cn("flex items-center justify-center", className)} aria-label="Sesi dinle">
+      <span className={cn("flex items-center justify-center", className)} aria-label={oyunYazisi("Sesi dinle", "Listen to the sound")}>
         <Volume2 className="h-2/3 w-2/3 min-h-6 min-w-6 max-h-14 max-w-14 text-primary" />
       </span>
     );
@@ -60,9 +59,25 @@ function sikIcerik(item: ContentItem, mode: AskMode, className?: string): ReactN
 }
 
 interface AskLayer {
+  /**
+   * ŞU ANKİ SORUNUN yöntemi (son `secenekler`/`celdiriciler`/`sor` hedefi).
+   * ⚠️ Ayarlardaki mod DEĞİL: yazılı modda adı olmayan kart (alfabe "A",
+   * sayı 3️⃣) o soru için "klasik"e düşer — bkz. `modOf`.
+   */
   mode: AskMode;
-  /** Şıklar yazılı ad mı gösteriyor? (kutu boyutlarını büyütmek için) */
+  /** Şu anki soru yazılı ad mı soruyor? (yönerge metni için) */
   yazili: boolean;
+  /**
+   * Bu ŞIK yazılı ad mı gösteriyor? Şık KUTUSUNUN boyu buna göre seçilir.
+   * ⚠️ Şık başına sorulur, soru başına değil: kutu, `sik()`in gerçekte
+   * çizdiği içeriğe (ad ya da glif) uymalı. Ekranda bir önceki sorunun
+   * kartları dururken soru değişebiliyor (Uçan Kuş, Uzay Savaşı).
+   */
+  yaziliMi: (item: ContentItem) => boolean;
+  /** Bu HEDEF için soru yazılı mı sorulur? Soruyu KURAN kod hedefe göre karar versin. */
+  yaziliSoru: (target: ContentItem | null | undefined) => boolean;
+  /** Bu hedefin soru yöntemi (`mode`un hedef için hâli). */
+  soruModu: (target: ContentItem | null | undefined) => AskMode;
   /** Bir şıkkın içeriği: yazılı modda ad, klasikte glif. */
   sik: (item: ContentItem, className?: string) => ReactNode;
   /** Hedef + çeldiriciler, karıştırılmış. Mod ve seviyeye göre seçilir. */
@@ -154,10 +169,9 @@ export function useAskLayer(opts?: {
   const [mode] = useState<AskMode>(() => {
     const m = getAskMode();
     if (opts?.yaziliDestek === false && yaziliSik(m)) return "klasik";
-    // Ses Şıkları ve Şekil Eşleme ASILI GLİF ister; onu gösteremeyen oyun
-    // (tabelayı desteklemeyen oyun) klasiğe düşer.
-    if (opts?.yaziliDestek === false && (m === "sekil")) return "klasik";
     if (opts?.sesliDestek === false && m === "sesli") return "klasik";
+    // Şekil Eşleme ASILI GLİF ister; tabelayı gösteremeyen oyun klasiğe düşer.
+    if (opts?.yaziliDestek === false && m === "sekil") return "klasik";
     if (opts?.sekilDestek === false && m === "sekil") return "klasik";
     return m;
   });
@@ -166,14 +180,42 @@ export function useAskLayer(opts?: {
   // Süre oyuna girerken dondurulur (mod gibi).
   const [flashMs] = useState(() => getFlashMs());
   // Şimşek zamanlayıcıları AYRI tutulur: yeni şimşek eskisini iptal eder.
-  /** Şekil Eşleme: bu soru için asılan alternatif şekil. */
-  const sekilRef = useRef<{ glif: string; etiket: string } | null>(null);
   /**
    * Ses Şıkları: son DİNLENEN şık. İlk dokunuş dinletir, ikincisi seçer.
    * ⚠️ Tek dokunuşla seçtirmek çocuğa şıkları dinleme fırsatı bırakmıyordu;
    * ses şıkkı görünmez olduğu için "önce dinle, sonra seç" şart.
    */
   const sesOnayRef = useRef<{ id: string; at: number } | null>(null);
+  /**
+   * ⚠️ YAZILI MOD SORU BAŞINA KLASİĞE DÜŞER (tautoloji kapısı, `okunurAd`).
+   *
+   * Kartın yüzü yazının kendisiyse (alfabe "A", sayı 3️⃣ ya da çizilmiş 17)
+   * yazılı ad sorulamaz. Eskiden yalnız ŞIKLAR glife düşüyordu; soru ise
+   * yine tabelada ASILI duruyor (şimşekte parlıyor) ve ses çalmıyordu.
+   * Tarayıcıda görüldü (Tabela, Hızlı Quiz): asılı 3️⃣'ün altında 3️⃣ 4️⃣ 5️⃣
+   * şıkları — çocuk resim eşleştiriyor, süper modda bu "biliyor" diye SRS'e
+   * yazılıyordu. 3B oyunlar (Yarışı/Partisi) kapı başına zaten klasiğe
+   * düşüyordu (`g.mode = "klasik"`); 2B katman düşmüyordu. Artık o soru
+   * BÜTÜNÜYLE klasik: ses çalar, tabela asılmaz, tekrar düğmesi sesi çalar,
+   * `mode`/`yazili`/`tekrarVar` o soru için klasik okunur.
+   */
+  const modOf = useCallback(
+    (item: ContentItem | null | undefined): AskMode => {
+      if (item && yaziliSik(mode) && !okunurAd(item)) return "klasik";
+      // ⚠️ Şekli olmayan öğe (harekeli hece, Ekstra kart) Şekil Eşlemede
+      // sorulamaz — boş tabelaya baktırmak yerine o soru KLASİĞE düşer.
+      if (item && mode === "sekil" && !baskaSekil(item)) return "klasik";
+      return mode;
+    },
+    [mode],
+  );
+  /** Şekil Eşleme: bu soru için asılan alternatif şekil. */
+  const sekilRef = useRef<{ id: string; glif: string; etiket: string } | null>(null);
+  /** Şu anki sorunun hedefi — soruyu kuran/soran çağrılar kaydeder. */
+  const soruRef = useRef<ContentItem | null>(null);
+  /** En son SESLENDİRİLEN (`sor`) hedef — yöntem değişince yeniden çizdirmek için. */
+  const sorulanRef = useRef<ContentItem | null>(null);
+  const [, yenidenCiz] = useState(0);
   const flashTimers = useRef<number[]>([]);
   const timers = useRef<number[]>([]);
   useEffect(() => () => {
@@ -211,45 +253,46 @@ export function useAskLayer(opts?: {
 
   const sor = useCallback(async (item: ContentItem | null | undefined) => {
     if (!item) return;
-    switch (mode) {
+    soruRef.current = item;
+    // Yöntem değiştiyse (yazılı ↔ klasik) oyunu yeniden çizdir: yönerge,
+    // tekrar düğmesi ve tabela bu soruya göre okunsun.
+    if (modOf(item) !== modOf(sorulanRef.current)) yenidenCiz((v) => v + 1);
+    sorulanRef.current = item;
+    switch (modOf(item)) {
       case "flash":
         parlat(item);
         return;
+      case "sekil": {
+        // Harfin BAŞKA bir hâli asılır; ses çalınmaz.
+        const s2 = baskaSekil(item);
+        sekilRef.current = s2 ? { id: item.id, ...s2 } : null;
+        yenidenCiz((v) => v + 1);
+        return;
+      }
       case "ustte":
       case "sesli":
         // Glif zaten tabelada asılı duruyor. SES ÇALINMAZ — sesi çalmak
         // harfin adını söylemek, yani cevabı vermek olurdu.
         return;
-      case "sekil": {
-        // Harfin BAŞKA bir hâli asılır; ses yine çalınmaz.
-        const s2 = baskaSekil(item);
-        sekilRef.current = s2;
-        // ⚠️ Şekli olmayan öğe (harekeli hece, Ekstra kart) için soru
-        // sorulamaz — sessiz kalmak yerine KLASİĞE düşülür, yoksa çocuk
-        // boş bir tabelaya bakar.
-        if (!s2) await playItem(item);
-        return;
-      }
       default:
         await playItem(item);
     }
-  }, [mode, parlat]);
+  }, [modOf, parlat]);
 
   const tekrar = useCallback((item: ContentItem | null | undefined) => {
     if (!item) return;
-    if (mode === "flash") parlat(item);
-    // Asılı glifli modlarda "tekrar dinle" harfin adını söylemek olurdu;
-    // Şekil Eşlemede şekli olmayan öğe klasiğe düştüyse ses tekrar çalar.
-    else if (mode === "sekil" && !sekilRef.current) void playItem(item);
-    else if (!asiliGlif(mode)) void playItem(item);
-  }, [mode, parlat]);
+    const m = modOf(item);
+    if (m === "flash") parlat(item);
+    // Asılı glifli modlarda "tekrar dinle" harfin adını söylemek olurdu.
+    else if (!asiliGlif(m)) void playItem(item);
+  }, [modOf, parlat]);
 
   const celdiriciler = useCallback((pool: ContentItem[], target: ContentItem, n: number) => {
+    soruRef.current = target;
     // ⚠️ ŞEKİL EŞLEMEDE ÇELDİRİCİLER BAŞKA HARF OLMALI. Soru "ﺘ hangi harf?"
     // — şıklar aynı harfin farklı harekeleri olursa (تِ / تُ) sorunun İKİ
-    // doğru cevabı olur. Ölçüldü: Hızlı Quiz'de hedef 3. konudan (harekeler)
-    // gelince çeldiriciler hep aynı harfin öbür harekeleriydi.
-    if (mode === "sekil") {
+    // doğru cevabı olur.
+    if (modOf(target) === "sekil") {
       const hedefHarf = letterNumOf(target.id);
       const farkli = pickWrongs(pool, target, n * 4).filter(
         (c) => hedefHarf == null || letterNumOf(c.id) !== hedefHarf,
@@ -260,17 +303,17 @@ export function useAskLayer(opts?: {
         if (out.some((o) => letterNumOf(o.id) != null && letterNumOf(o.id) === letterNumOf(c.id))) continue;
         out.push(c);
       }
-      // Aday yetmezse ŞIK AZ OLSUN — bozuk soru sorma (aynı ilke ad-tekillikte).
+      // Aday yetmezse ŞIK AZ OLSUN — bozuk soru sorma.
       return out;
     }
-    if (!yaziliSik(mode)) return pickWrongs(pool, target, n);
+    if (!yaziliSik(modOf(target))) return pickWrongs(pool, target, n);
     const z = adZorlugu(getGameItemLevel(target));
     const adlar = pickNameWrongs(pool, target, n, { zorluk: z });
     if (adlar.length >= n) return adlar;
     // ⚠️ YEDEK DE AD-TEKİL OLMALI. Eskiden doğrudan `pickWrongs`e düşüyordu;
     // o ada bakmadığı için sorunun İKİ doğru cevabı olabiliyordu (ثَ ile سَ
     // ikisi de "se"). Havuz yetmiyorsa ŞIK AZ OLSUN — bozuk soru sorma.
-    // (Aynı ilke `distractorKey` için de geçerli, bkz. CLAUDE.md.)
+    // (Aynı ilke `distractorKey` için de geçerli, bkz. .claude/rules/mufredat.md.)
     const out = [...adlar];
     for (const c of pickWrongs(pool, target, n * 3)) {
       if (out.length >= n) break;
@@ -279,7 +322,7 @@ export function useAskLayer(opts?: {
       out.push(c);
     }
     return out;
-  }, [mode]);
+  }, [modOf]);
 
   const ayriAdlar = useCallback((adaylar: ContentItem[], n: number) => {
     if (!yaziliSik(mode)) return adaylar.slice(0, n);
@@ -299,9 +342,10 @@ export function useAskLayer(opts?: {
     // ⚠️ (2) ÖLÇÜM BÖLGESİNİ KORUR: `sikSayisiIcin` az şıkkı yalnız L1-L2
     // harflerde verir. L3+ "biliyor sayıldı" demek ve L3→L4→L5 kararı orada
     // veriliyor; orada şık azaltmak yalan ustalık üretirdi.
-    const n = sikSayisiIcin(getGameItemLevel(target), sikSayisi(mode, k));
+    soruRef.current = target;
+    const n = sikSayisiIcin(getGameItemLevel(target), sikSayisi(modOf(target), k));
     return shuffle([target, ...celdiriciler(pool, target, Math.max(0, n - 1))]);
-  }, [mode, celdiriciler]);
+  }, [modOf, celdiriciler]);
 
   const katman = (
     <>
@@ -333,13 +377,12 @@ export function useAskLayer(opts?: {
                 // ⚠️ MÜREKKEBİ ORTALA: line-height satır kutusunu büyütür ama
                 // glifi ortalamaz — ج ح خ çanağı plakanın altından sarkıyordu
                 // (kullanıcı gördü). Kaydırma glif başına ÖLÇÜLÜR.
-                transform: `translateY(${glifKaydirmaEm(flashGlif.emoji ?? "").toFixed(4)}em)`,
                 // Beyaz hâle: harf hem açık hem koyu zeminde okunsun.
                 textShadow: "0 0 10px rgba(255,255,255,0.95), 0 0 3px rgba(255,255,255,1)",
               }}
               dir="rtl"
             >
-              {flashGlif.emoji}
+              <EmojiView value={flashGlif.emoji} />
             </div>
           </div>
         </div>
@@ -360,38 +403,36 @@ export function useAskLayer(opts?: {
     item: ContentItem | null | undefined,
     opts?: { className?: string; boy?: string },
   ) => {
-    if (!asiliGlif(mode) || !item) return null;
+    if (!item || !item.emoji || !asiliGlif(modOf(item))) return null;
     // ⚠️ ŞEKİL EŞLEMEDE ASILAN GLİF HEDEFİN KENDİSİ DEĞİL: harfin başka bir
-    // yazılış hâli asılır ("ـبـ hangi harf?"). Şekli olmayan öğede
-    // (harekeli hece, Ekstra) `baskaSekil` null döner ve soru klasiğe düşer
-    // — o zaman asılacak bir şey de yoktur.
-    const asilan = mode === "sekil" ? sekilRef.current?.glif : item.emoji;
-    if (!asilan) return null;
-    const etiket = mode === "sekil" ? sekilRef.current?.etiket : undefined;
+    // yazılış hâli asılır ("ـبـ hangi harf?").
+    const sekilMi = modOf(item) === "sekil";
+    const sekil = sekilMi && sekilRef.current?.id === item.id ? sekilRef.current : null;
+    if (sekilMi && !sekil) return null;
+    const asilan = sekil ? sekil.glif : item.emoji;
     return (
       <div className={cn("mb-3 flex flex-col items-center justify-center gap-1", opts?.className)}>
         {/* Siyah ince çerçeve (kullanıcı isteği): şıkların etrafındaki gibi. */}
         <div className="overflow-visible rounded-3xl border-2 border-foreground/75 bg-card px-8 py-2 shadow-card">
           <span
-            className={cn("block font-arabic text-primary", opts?.boy ?? "text-[4.5rem]")}
-            style={{
-              lineHeight: 1.7,
-              // Mürekkep ortalama — bkz. glifOlcu.ts (ج ح خ sarkıyordu).
-              transform: `translateY(${glifKaydirmaEm(item.emoji ?? "").toFixed(4)}em)`,
-            }}
-            dir="rtl"
+            className={cn("block font-display text-primary", opts?.boy ?? "text-[4.5rem]")}
+            style={{ lineHeight: 1.7 }}
           >
-            {asilan}
+            {/* ⚠️ Glif `EmojiView` ile çizilir: mürekkebi ORTALAR (bkz.
+                glifOlcu.ts) ve 11-20 sayıları/dikdörtgen/altıgen gibi özel
+                yüzleri tanır — düz basılınca asılı kartta "num:17:#ec4899"
+                yazıyordu (bkz. lib/kartYuzu.ts). */}
+            <EmojiView value={asilan} />
           </span>
         </div>
-        {etiket && (
+        {sekil?.etiket && (
           <span className="text-[11px] font-extrabold text-muted-foreground">
-            ({etiket} hâli)
+            ({sekil.etiket} hâli)
           </span>
         )}
       </div>
     );
-  }, [mode]);
+  }, [modOf]);
 
   /**
    * DOĞRU CEVAPTAN SONRA HARFİN SESİ.
@@ -424,9 +465,11 @@ export function useAskLayer(opts?: {
   }, [mode]);
 
   const cevapSesi = useCallback(async (item: ContentItem | null | undefined, dogru: boolean) => {
+    // Ses Şıklarında gerek yok: çocuk şıkları zaten dinledi.
     // ⚠️ Şekil Eşlemede de çalar: soru görsel sorulduğu için çocuk harfin
-    // sesini hiç duymadan doğru yapabiliyor. Ses Şıklarında zaten dinledi.
-    if (!item || !dogru || (!yaziliSik(mode) && mode !== "sekil")) return;
+    // sesini hiç duymadan doğru yapabiliyor.
+    const m = item ? modOf(item) : "klasik";
+    if (!item || !dogru || (!yaziliSik(m) && m !== "sekil")) return;
     // ⚠️ SÖZ, SES BİTİNCE ÇÖZÜLÜR. Önce "çal ve unut" idi; oyun kendi
     // zamanlayıcısıyla sıradaki soruya geçtiği için kayıt devam ederken yeni
     // soru ekrana geliyordu (kullanıcı: "ses devam ederken yeni soru
@@ -439,19 +482,27 @@ export function useAskLayer(opts?: {
       timers.current.push(t);
     });
     await playItem(item);
-  }, [mode]);
+  }, [modOf]);
 
+  // ⚠️ Soruya bağlı alanlar OKUNDUKLARI AN hesaplanır (getter): oyun soruyu
+  // aynı çizimin içinde kurabiliyor (Hızlı Quiz ilk soruyu `useState`
+  // başlatıcısında kuruyor), hook'un başında hesaplanan değer bir önceki
+  // soruya ait kalırdı.
+  const etkin = () => modOf(soruRef.current);
   return {
-    mode,
-    yazili: yaziliSik(mode),
+    get mode() { return etkin(); },
+    get yazili() { return yaziliSik(etkin()); },
+    yaziliMi: (item: ContentItem) => yaziliSik(mode) && !!okunurAd(item),
+    yaziliSoru: (target: ContentItem | null | undefined) => yaziliSik(modOf(target)),
+    soruModu: modOf,
     sik: (item: ContentItem, className?: string) => sikIcerik(item, mode, className),
     secenekler,
     celdiriciler,
     ayriAdlar,
     sor,
     tekrar,
-    tekrarEtiketi: mode === "flash" ? "Harfi tekrar göster" : "Tekrar dinle",
-    tekrarVar: !asiliGlif(mode) || mode === "flash",
+    get tekrarEtiketi() { return etkin() === "flash" ? oyunYazisi("Harfi tekrar göster", "Show the letter again") : oyunYazisi("Tekrar dinle", "Listen again"); },
+    get tekrarVar() { const m = etkin(); return !asiliGlif(m) || m === "flash"; },
     onayla,
     katman,
     tabela,

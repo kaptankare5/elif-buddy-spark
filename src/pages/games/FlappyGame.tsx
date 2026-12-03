@@ -1,10 +1,13 @@
+import { currentGameTitle } from "./gameCopy";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { ipucu } from "@/lib/klavye";
-import { rampa, zorlukAyari } from "@/lib/zorluk";
+import { rampa, zorlukAyari, carpmaHakki } from "@/lib/zorluk";
+import { getAge } from "@/lib/age";
 import { sfx, titre } from "@/lib/juice";
 import { PageHeader } from "@/components/PageHeader";
 import { playItem, playFeedback } from "@/lib/audio";
-import { gamePool, shuffle, pickWrongs } from "./_shared";
+import { gamePool, shuffle, pickWrongs, oyunYazisi } from "./_shared";
 import { useAskLayer } from "./_askUI";
 import { useRemedyOnGameOver } from "@/lib/remedial";
 import { recordLetterMastery } from "@/data/srs";
@@ -16,6 +19,8 @@ import { cn } from "@/lib/utils";
 import { Volume2, Eye, Heart } from "lucide-react";
 import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
+import { UcanKus } from "./_ucanKus";
+import { tepkiPayi, yargiSorusu, yargilanir } from "./_ucusAdalet";
 
 // Oyun alanı normalize edilmiş 0..100 koordinat sisteminde tutulur,
 // ekrana % cinsinden basılır → her cihazda akıcı kalır.
@@ -23,6 +28,17 @@ const W = 100;
 const H = 100;
 const GRAVITY = 0.13;
 const FLAP = -2.6;
+// Yere değince kuş bu hızla geri sıçrar ve bu kadar adım boyunca yeniden can vermez: hiç çırpmayan küçük çocuk
+// art arda sekerken üç kalbi birkaç saniyede bitirmesin, çırpmayı denemeye vakti olsun.
+const YER_SICRAMA = FLAP * 1.7;
+const YER_KORUMA_SN = 2.5;
+/** Tavana değen kuş bu AŞAĞI hızla yumuşakça geri seker (ceza yok); tavanda asılı kalmaz. */
+export const TAVAN_SEKME = -FLAP / 3;
+/** Fizik adımının tavan kısmı: aday konum/hız → tavana değdiyse y=0 ve aşağı sekme hızı. */
+// eslint-disable-next-line react-refresh/only-export-components
+export function tavanAdimi(y: number, vel: number): { y: number; vel: number } {
+  return y < 0 ? { y: 0, vel: TAVAN_SEKME } : { y, vel };
+}
 const BIRD_X = 18;
 // ⚠️ TABAN hız — gerçek hız buna RAMPA çarpanı uygulanır. Eskiden sabitti:
 // harf 11.5 birim/sn ile geçiyor, dalga 4.3 saniyede bir geliyordu ve
@@ -47,6 +63,8 @@ interface Letter {
   isTarget: boolean;
   hit?: boolean;
   missed?: boolean;
+  /** Bu kartın yargılanabildiği soru numarası (bkz. `_ucusAdalet.ts`). */
+  yargiSoru?: number;
 }
 
 // Quiz kaldırıldı
@@ -54,6 +72,7 @@ interface Letter {
 let UID = 1;
 
 const FlappyGame = () => {
+  const oturum = useOyunOturumu();
   // ⚠️ Burada harfin kendisi ÇARPIŞMA ALANI. Yazılı modda kutu genişlemek
   // zorunda (bir ada 14% yetmiyor); o yüzden çarpışma testi yatayda
   // ESNETİLİR (`HIT_X_ESNEK`) — kutu ne kadar genişse çarpışma da o kadar
@@ -72,7 +91,12 @@ const FlappyGame = () => {
   // Rampa SKORA değil DOĞRU sayısına bağlı (skor seri/bonusla şişebiliyor).
   const [dogru, setDogru] = useState(0);
   const zorluk = useRef(zorlukAyari());
-  const [lives, setLives] = useState(zorluk.current.can);
+  // ⚠️ CAN KURALI (kullanıcı kararı, `oyun-ortak.md`): can yalnız ÇARPMAYLA (yere değme) gider ve sayısı yaşa göredir
+  // (`carpmaHakki`); yanlış kart ve kaçan hedef can götürmez. Eskiden tersiydi: yere değince kalpler doluyken oyun
+  // bitiyor, yanlış kart can götürüyordu.
+  const [lives, setLives] = useState(() => carpmaHakki(getAge(), zorluk.current.can));
+  const canRef = useRef(lives); canRef.current = lives;
+  const yerKoruma = useRef(0);
   const [gameOver, setGameOver] = useState(false);
   // ⚠️ SARSINTI OYUN ALANINA, SAYFAYA DEĞİL: skor ve kalp göstergesi
   // okunur kalsın (bkz. gameFeel.ts). Çarpma ve yanlış harf tetikler.
@@ -88,7 +112,7 @@ const FlappyGame = () => {
    * Kuşun yanında bir "+1" yükselip söner.
    */
   const [puanPop, setPuanPop] = useState(0);
-  const rapor = useOyunSonu("flappy", gameOver, score, { birim: "puan" });
+  const rapor = useOyunSonu("flappy", gameOver, score, { birim: "puan", cikistaYaz: true });
   // Oyun bitince (öldü) bekleyen telafi açılır — oyunun ortasında asla.
   useRemedyOnGameOver(gameOver);
   const [paused, setPaused] = useState(true);
@@ -101,13 +125,20 @@ const FlappyGame = () => {
   const askRef = useRef(ask); askRef.current = ask;
   // Arka arkaya yutulan doğru harfler — ses tizleşir.
   const yutmaSeri = useRef(0);
-  const yaziliRef = useRef(ask.yazili); yaziliRef.current = ask.yazili;
 
   const pausedRef = useRef(true); pausedRef.current = paused;
+
+  // Her yeni soru bir numara alır; kartlar hangi soru için yargılanabilir
+  // olduklarını bu numarayla taşır (`_ucusAdalet.ts`).
+  const soruNoRef = useRef(0);
 
   const pickTarget = useCallback((silent = false) => {
     const pool = gamePool();
     const item = pickNextGameItem(pool) || pool[0];
+    // Numara ile hedef AYNI ANDA değişir: hedef ref'i yalnız render'da
+    // güncellenseydi arada bir adım eski hedefle yeni numara görülürdü.
+    soruNoRef.current += 1;
+    targetRef.current = item;
     setTarget(item);
     if (!silent && !pausedRef.current) void askRef.current.sor(item);
   }, []);
@@ -130,6 +161,8 @@ const FlappyGame = () => {
   // Klavye / boşluk
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Basılı tutulan tuşun tekrarı çırpma sayılmaz: yoksa kuş tavana yapışık tutulabilir.
+      if (e.repeat) return;
       // PC: Space / ↑ / W — üçü de zıplatır (WASD ile ok tuşları aynı işi görsün).
       if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); flap(); }
     };
@@ -157,10 +190,23 @@ const FlappyGame = () => {
       const nv = velRef.current + GRAVITY;
       const ny = yRef.current + nv;
       if (ny > H - 4) {
-        sfx("carp"); titre("sert"); sars(); setGameOver(true); playFeedback(false); return true;
+        const korumada = tickRef.current < yerKoruma.current;
+        if (!korumada) {
+          sfx("carp"); titre("sert"); sars(); playFeedback(false);
+          const kalan = canRef.current - 1;
+          canRef.current = kalan;
+          setLives(kalan);
+          if (kalan <= 0) { setGameOver(true); return true; }
+          yerKoruma.current = tickRef.current + Math.round((YER_KORUMA_SN * 1000) / TICK_MS);
+        }
+        // Geri sıçra (ışınlanma yok: kuş değdiği yerden yukarı fırlar).
+        yRef.current = H - 4; velRef.current = YER_SICRAMA;
+        setBirdY(H - 4); setVel(YER_SICRAMA);
+        return false;
       }
-      if (ny < 0) { setBirdY(0); setVel(0); }
-      else { setBirdY(ny); setVel(nv); }
+      const t = tavanAdimi(ny, nv);
+      yRef.current = t.y; velRef.current = t.vel;
+      setBirdY(t.y); setVel(t.vel);
 
       // Spawn
       // Dalga aralığı da hızla birlikte kısalır; yoksa harfler hızlanıp
@@ -213,6 +259,8 @@ const FlappyGame = () => {
       // Hareket + çarpışma (squared distance)
       setLetters((prev) => {
         const curTargetId = targetRef.current?.id;
+        const soru = soruNoRef.current;
+        const pay = tepkiPayi(LETTER_SPEED * hizCarpani, TICK_MS);
         const moved: Letter[] = [];
         let missedTarget: Letter | null = null;
         for (const l of prev) {
@@ -220,15 +268,21 @@ const FlappyGame = () => {
           // "missed" işaretli harfler ekranda dururlar (sol kenarda gözüksünler)
           if (l.missed) { moved.push(l); continue; }
           const nx = l.x - LETTER_SPEED * hizCarpani;
+          const yargiSoru = yargiSorusu(nx, BIRD_X, pay, soru, l.yargiSoru);
           if (nx < -8) {
-            if (l.item.id === curTargetId) {
-              // Hedef harfi kaçırdı — sol kenarda kırmızı parlasın, sonra kaybolsun
+            // ⚠️ YALNIZ YARGILANABİLEN hedef "kaçırıldı" sayılır: soru
+            // sorulduğunda kuşun çoktan geçtiği (ya da dibindeki) kart
+            // duvara değince can gitmiyordu değil — GİDİYORDU (kullanıcı
+            // bildirdi). Böyle kart sessizce çıkar; dalgalar hedefi yine taşır.
+            if (l.item.id === curTargetId && yargilanir({ yargiSoru }, soru)) {
+              // Hedef karti kaçırdı — sol kenarda kırmızı parlasın, sonra kaybolsun
               missedTarget = { ...l, x: 4, missed: true };
               moved.push(missedTarget);
             }
             continue;
           }
-          moved.push({ ...l, x: nx, isTarget: l.item.id === curTargetId });
+          // Hedef halkası kuşun ARKASINDAKİ karta yanmaz — oraya dönülemez.
+          moved.push({ ...l, x: nx, yargiSoru, isTarget: l.item.id === curTargetId && nx > BIRD_X - HIT_THRESH });
         }
 
         let collidedTarget: Letter | null = null;
@@ -240,12 +294,17 @@ const FlappyGame = () => {
           if (l.missed) continue;
           // Yazılı modda kutu yatayda HIT_X_ESNEK kat geniş: dx'i o oranda
           // küçülterek çarpışma elipsini kutuyla aynı yapıyoruz.
-          const dx = (l.x - BIRD_X) / (yaziliRef.current ? HIT_X_ESNEK : 1);
+          // Kutu ŞIK BAŞINA ölçülür (bkz. `ask.yaziliMi`): önceki sorunun
+          // kartları ekrandayken soru değişebiliyor.
+          const dx = (l.x - BIRD_X) / (askRef.current.yaziliMi(l.item) ? HIT_X_ESNEK : 1);
           const dy = l.y - by;
           const d2 = dx * dx + dy * dy;
           if (l.isTarget) {
+            // Hedefi yemek her zaman DOĞRU sayılır (yargılanamasa bile — cömert taraf).
             if (d2 < TARGET_SQ && d2 < bestTargetD) { bestTargetD = d2; collidedTarget = l; }
-          } else {
+          } else if (yargilanir(l, soru)) {
+            // ⚠️ Soru değiştiğinde kuş zaten yöneldiği karta (belki eski
+            // sorunun hedefine) çarpacaksa bu YANLIŞ sayılmaz.
             if (d2 < HIT_SQ && d2 < bestWrongD) { bestWrongD = d2; collidedWrong = l; }
           }
         }
@@ -274,8 +333,9 @@ const FlappyGame = () => {
           });
           setEaten((e) => e + 1);
           // ⚠️ Kayıt bitmeden yeni hedef seçilmemeli (yazılı modda).
+          const cevapJetonu = oturum.jeton();
           void askRef.current.cevapSesi(collidedTarget.item, true)
-            .then(() => setTimeout(pickTarget, 250));
+            .then(() => oturum.zamanla(pickTarget, 250, cevapJetonu));
           return next;
         }
         if (collidedWrong) {
@@ -289,15 +349,11 @@ const FlappyGame = () => {
           const flashed: Letter = { ...collidedWrong, x: 10, missed: true };
           next = [...next, flashed];
           const flashedUid = flashed.uid;
-          setTimeout(() => {
+          oturum.zamanla(() => {
             setLetters((cur) => cur.filter((l) => l.uid !== flashedUid));
           }, 900);
-          setLives((l) => {
-            const nl = l - 1;
-            if (nl <= 0) setGameOver(true);
-            return nl;
-          });
-          if (isSuper) setTimeout(pickTarget, 300);
+          // Yanlış kart CAN GÖTÜRMEZ (bilgi hatası cezalandırılmaz); kart kırmızı yanar, yanlış sesi çalar.
+          if (isSuper) oturum.zamanla(pickTarget, 300);
         }
         if (missedTarget) {
           recordLetterMastery(targetRef.current!.id, false);
@@ -305,15 +361,11 @@ const FlappyGame = () => {
           if (isSuper) enqueueRetryItem(targetRef.current!);
           playFeedback(false);
           const missedUid = missedTarget.uid;
-          setTimeout(() => {
+          oturum.zamanla(() => {
             setLetters((cur) => cur.filter((l) => l.uid !== missedUid));
           }, 1000);
-          setLives((l) => {
-            const nl = l - 1;
-            if (nl <= 0) setGameOver(true);
-            return nl;
-          });
-          setTimeout(pickTarget, 300);
+          // Kaçan hedef de can götürmez; yeni hedef seçilir.
+          oturum.zamanla(pickTarget, 300);
         }
         return next;
       });
@@ -339,49 +391,53 @@ const FlappyGame = () => {
   }, [gameOver, paused, pickTarget, sars]);
 
   const reset = () => {
+    oturum.yeniOturum();
     zorluk.current = zorlukAyari();
-    setBirdY(40); setVel(0); setLetters([]); setScore(0); setDogru(0); setLives(zorluk.current.can);
-    setEaten(0); setLives(3); setGameOver(false); setPaused(true);
-    UID = 1; tickRef.current = 0;
-    setTimeout(pickTarget, 0);
+    setBirdY(40); setVel(0); setLetters([]); setScore(0); setDogru(0); setLives(carpmaHakki(getAge(), zorluk.current.can));
+    setEaten(0); setGameOver(false); setPaused(true);
+    UID = 1; tickRef.current = 0; yerKoruma.current = 0;
+    oturum.zamanla(pickTarget, 0);
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-info/15 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="🐤 Uçan Kuş" backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🐤 ${currentGameTitle("flappy", "Uçan Kuş")}`} backTo="/oyunlar" centered onReset={reset} />
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-success/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Puan</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{oyunYazisi("Puan", "Score")}</div>
             <div className="text-xl font-extrabold text-success">{score}</div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-destructive/30 flex flex-col items-center">
-            <div className="text-[10px] font-bold text-muted-foreground">Can</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{oyunYazisi("Can", "Lives")}</div>
             <div className="flex gap-0.5 mt-0.5">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Heart key={i} className={cn("h-4 w-4", i < lives ? "fill-destructive text-destructive" : "text-muted")} />
+              {Array.from({ length: carpmaHakki(getAge(), zorluk.current.can) }).map((_, i) => (
+                <Heart key={i} data-kalp={i < lives ? "dolu" : "bos"} className={cn("h-4 w-4", i < lives ? "fill-destructive text-destructive" : "text-muted")} />
               ))}
             </div>
           </div>
+          {/* Yöntem HEDEFE göre (`soruModu`): ilk hedef sessiz seçiliyor, oyun
+              başlayana kadar katman hangi kartın sorulacağını bilmiyor. */}
           <button
             onClick={() => ask.tekrar(target)}
-            disabled={!target || ask.mode === "ustte"}
+            disabled={!target || ask.soruModu(target) === "ustte"}
             className="rounded-xl bg-primary text-primary-foreground p-2 shadow-soft border-2 border-primary font-bold flex items-center justify-center gap-1 disabled:opacity-40"
           >
-            {ask.mode === "flash" ? <><Eye className="h-4 w-4" /> Göster</> : <><Volume2 className="h-4 w-4" /> Dinle</>}
+            {ask.soruModu(target) === "flash" ? <><Eye className="h-4 w-4" /> {oyunYazisi("Göster", "Look")}</> : <><Volume2 className="h-4 w-4" /> {oyunYazisi("Dinle", "Listen")}</>}
           </button>
         </div>
 
         <div className="rounded-2xl p-3 mb-3 border-2 bg-warning/15 border-warning/50 text-center min-h-[64px]">
           <p className="text-xs font-bold text-muted-foreground">
-            {ask.yazili ? "🎯 Gördüğün harfin ADINI yut!" : "🎯 Sesi dinle ve doğru harfi yut!"}
+            {ask.yaziliSoru(target) ? oyunYazisi("🎯 Gördüğün harfin ADINI yut!", "🎯 Eat the card with this NAME!") : oyunYazisi("🎯 Sesi dinle ve doğru harfi yut!", "🎯 Listen and eat the right card!")}
           </p>
-          {/* ⚠️ Yazılı modda `subLabel` YAZILMAZ — orada harfin okunuşu var,
-              yani cevabın ta kendisi. Onun yerine GLİF asılır. */}
-          {ask.mode === "ustte"
-            ? ask.tabela(target, { className: "mb-0 mt-1", boy: "text-5xl" })
-            : <p className="text-2xl font-extrabold text-foreground mt-1">{ask.yazili ? "" : (target?.subLabel ?? "—")}</p>}
+          {/* ⚠️ SORU SESTİR — YAZIYLA İPUCU VERİLMEZ. Burada bir dönem
+              `subLabel` yazıyordu; yeni müfredatta o alan ÇEVİRİ ("Kırmızı")
+              ya da örnek kelime ("Apple 🍎") taşıyor, yani okuyabilen çocuğa
+              cevabı doğrudan söylüyor ve ölçüm çöküyor. Tabela modunda glif
+              zaten asılı; öteki modlarda burası boş kalır. */}
+          {ask.tabela(target, { className: "mb-0 mt-1", boy: "text-5xl" })}
         </div>
 
         <div
@@ -443,7 +499,17 @@ const FlappyGame = () => {
               55%  { transform: scale(1.07, 0.95); }
               100% { transform: scale(1, 1); }
             }
-            .kus-carp { display: inline-block; animation: kus-carp 0.22s cubic-bezier(0.34,1.56,0.64,1); }
+            .kus-carp { display: inline-block; line-height: 0; animation: kus-carp 0.22s cubic-bezier(0.34,1.56,0.64,1); }
+            /* Kanat çırpışı: daha da kalkık başlar, İTİŞLE geriye-aşağı iner
+               (kanat yukarı-geri baktığı için aşağı = saat yönünün TERSİ),
+               yerine döner. Hareket azaltmada oynamaz (süs, bilgi taşımaz). */
+            @keyframes kus-kanat {
+              0%   { transform: rotate(12deg); }
+              45%  { transform: rotate(-60deg); }
+              100% { transform: rotate(0deg); }
+            }
+            .kus-kanat { animation: kus-kanat 0.26s ease-out; }
+            @media (prefers-reduced-motion: reduce) { .kus-kanat { animation: none; } }
             /* Puan izi: olayın olduğu yerde yükselip söner. */
             @keyframes kus-puan {
               0%   { transform: translateY(0) scale(0.7); opacity: 0; }
@@ -455,24 +521,35 @@ const FlappyGame = () => {
 
           {/* Bird */}
           <div
-            className="absolute flex items-center justify-center text-4xl drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]"
+            className="absolute drop-shadow-[0_4px_6px_rgba(0,0,0,0.35)]"
             style={{
               left: `${BIRD_X}%`,
               top: `${birdY}%`,
               width: `${HIT_R * 2}%`,
               height: `${HIT_R * 2}%`,
-              // ⚠️ DÖNÜŞ + EZİLME BİRLİKTE: dönüş hızdan gelir (Flappy'nin
-              // imza hareketi), ezilme ise çırpışın KENDİSİNİ gösterir —
-              // `carp` her çırpışta artıyor, `key` animasyonu yeniden
-              // başlatıyor (CSS animasyonu aynı sınıfla tekrar tetiklenmez).
-              transform: `translate3d(-50%, -50%, 0) scaleX(-1) rotate(${Math.max(-30, Math.min(60, -vel * 8))}deg)`,
-              willChange: "transform, top",
+              transform: "translate3d(-50%, -50%, 0)",
+              willChange: "top",
             }}
           >
-            {/* ⚠️ AYRI KATMAN: ezilme dış div'in dönüş transformuna yazılamaz
-                (ikisi çakışır). `key` her çırpışta değişiyor → CSS animasyonu
-                yeniden başlıyor; aynı sınıfı tekrar vermek tetiklemez. */}
-            <span key={carp} className="kus-carp">🐤</span>
+            {/* ⚠️ KUŞ ÇİZİLMİŞ, EMOJİ DEĞİL (`UcanKus`): 🐤'nün ayakları var
+                (kullanıcı istemedi) ve SOLA bakıyordu. Çizim SAĞA bakar, ayna
+                yok. Dönüş eskisiyle AYNI görünür: aynalı emojiye verilen
+                `rotate(θ)` ekranda `rotate(−θ)` idi, yani yükselirken burun
+                yukarı (≈21°), düşerken aşağı (en çok 30°).
+                ⚠️ "+1" izi dönen katmanın DIŞINDA kalır — kuşla dönmesin.
+                ⚠️ DÖNÜŞ + EZİLME AYRI KATMAN: ezilme dönüş transformuna
+                yazılamaz (ikisi çakışır). */}
+            <div
+              className="flex h-full w-full items-center justify-center text-4xl"
+              style={{
+                transform: `rotate(${Math.max(-60, Math.min(30, vel * 8))}deg)`,
+                willChange: "transform",
+              }}
+            >
+              {/* `key` her çırpışta değişiyor → ezilme ve kanat animasyonu
+                  baştan başlıyor; aynı sınıfı tekrar vermek tetiklemez. */}
+              <span key={carp} className="kus-carp"><UcanKus cirpis={carp > 0} /></span>
+            </div>
             {puanPop > 0 && (
               <span
                 key={`p${puanPop}`}
@@ -486,12 +563,13 @@ const FlappyGame = () => {
           {/* Letters */}
           {letters.map((l) => {
             const showRing = l.isTarget && showHintFor(l.item);
+            const yaziliKart = ask.yaziliMi(l.item);
             return (
               <div
                 key={l.uid}
                 className={cn(
                   "absolute flex items-center justify-center font-extrabold border-2 shadow-soft transition-colors",
-                  ask.yazili ? "rounded-2xl px-1 leading-tight" : "rounded-full",
+                  yaziliKart ? "rounded-2xl px-1 leading-tight" : "rounded-full",
                   l.missed
                     ? "bg-destructive text-white border-white ring-4 ring-destructive/40 animate-pulse scale-110 z-20"
                     : showRing
@@ -501,10 +579,10 @@ const FlappyGame = () => {
                 style={{
                   left: `${l.x}%`,
                   top: `${l.y}%`,
-                  width: `${HIT_R * 2 * (ask.yazili ? HIT_X_ESNEK : 1)}%`,
-                  height: `${HIT_R * 2 * (ask.yazili ? 0.72 : 1)}%`,
+                  width: `${HIT_R * 2 * (yaziliKart ? HIT_X_ESNEK : 1)}%`,
+                  height: `${HIT_R * 2 * (yaziliKart ? 0.72 : 1)}%`,
                   transform: "translate3d(-50%, -50%, 0)",
-                  fontSize: ask.yazili ? "min(3.6vw, 15px)" : "min(6vw, 28px)",
+                  fontSize: yaziliKart ? "min(3.6vw, 15px)" : "min(7.5vw, 32px)",
                   willChange: "left",
                 }}
               >
@@ -517,23 +595,23 @@ const FlappyGame = () => {
 
           {/* Game over */}
           {gameOver && (
-            <OyunSonuKarti skor={score} birim="puan" rapor={rapor} onTekrar={reset} />
+            <OyunSonuKarti skor={score} rapor={rapor} onTekrar={reset} />
           )}
 
           {paused && !gameOver && (
             <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
-              <div className="text-5xl mb-2">🐤</div>
-              <div className="text-xl font-extrabold text-info mb-1">Hazır?</div>
-              <div className="text-sm font-bold text-muted-foreground">{ipucu("Zıplamak için ekrana dokun", "Zıplamak için Space · ↑ · W")}</div>
+              <div className="text-5xl mb-2"><UcanKus /></div>
+              <div className="text-xl font-extrabold text-info mb-1">{oyunYazisi("Hazır?", "Ready?")}</div>
+              <div className="text-sm font-bold text-muted-foreground">{ipucu(oyunYazisi("Zıplamak için ekrana dokun", "Tap the screen to jump"), oyunYazisi("Zıplamak için Space · ↑ · W", "Jump with Space · ↑ · W"))}</div>
             </div>
           )}
         </div>
 
         <div className="mt-4 flex justify-center gap-3">
           <button onClick={flap} className="flex-1 max-w-[200px] rounded-2xl bg-primary text-primary-foreground px-6 py-4 font-extrabold shadow-soft active:scale-95">
-            🚀 Zıpla
+            🚀 {oyunYazisi("Zıpla", "Jump")}
           </button>
-          <button onClick={() => setPaused((p) => !p)} className="rounded-2xl bg-muted px-6 py-4 font-extrabold shadow-soft active:scale-95">
+          <button onClick={() => setPaused((p) => !p)} className="w-20 rounded-2xl bg-muted py-4 text-center font-extrabold shadow-soft active:scale-95">
             {paused ? "▶" : "II"}
           </button>
         </div>

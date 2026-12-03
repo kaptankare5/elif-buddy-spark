@@ -16,12 +16,39 @@ export function shuffle<T>(a: T[]): T[] {
 
 const LANG_KEY = "games-lang";
 
-export function getGameLang(): Lang {
+export function getGameLang(): "tr" | "en" {
+  try {
+    // Oyunlar sayfasından açılan öğrenme oturumu dili URL'de taşır.
+    // Böylece çocuk Türkçe seçip oyuna girdiğinde ilk render bile doğru
+    // havuzdan kurulur; useEffect bekleyip bir kare İngilizce göstermez.
+    const q = new URLSearchParams(window.location.search).get("lang");
+    if (q === "en" || q === "tr") return q;
+  } catch { /* SSR/test */ }
   try {
     const v = localStorage.getItem(LANG_KEY);
-    if (v === "en" || v === "tr" || v === "ar") return v;
+    if (v === "en" || v === "tr") return v;
   } catch { /* ignore */ }
   return "tr";
+}
+
+/**
+ * Oyun ekranındaki yazı, oyunun diline göre (`getGameLang`). ⚠️ İngilizce kipte oyun ekranı İngilizcedir
+ * (kullanıcı Dolu & Boş'ta Türkçe "Hepsini boşalt" gördü; kapı klipleri Yarış, Parti, Uçan Kuş ve Kutu Boşalt'ta
+ * da Türkçe yazı gösterdi). Render sırasında çağrılır; kare döngüsünden yazılan metin ANAHTAR tutup render'da çevrilir.
+ * Kavram oyunlarının tablosu ayrıdır (`_kavramMetin.ts`).
+ */
+export function oyunYazisi(tr: string, en: string, dil: Lang = getGameLang()): string {
+  return dil === "en" ? en : tr;
+}
+
+/**
+ * Hem oyun ekranında hem öteki sayfalarda görünen ortak bileşenler için (kutlama, "büyüğüne göster", telafi kartı).
+ * Oyun ekranında (`/oyunlar...`) oyun diline uyar; başka sayfada Türkçe kalır (uygulama arayüzü Türkçedir).
+ */
+export function ekranYazisi(tr: string, en: string): string {
+  let oyunda = false;
+  try { oyunda = window.location.pathname.startsWith("/oyunlar"); } catch { /* SSR/test */ }
+  return oyunda ? oyunYazisi(tr, en) : tr;
 }
 
 export function setGameLang(l: Lang) {

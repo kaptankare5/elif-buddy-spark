@@ -61,7 +61,7 @@ export function AuditCard({ question, onDone }: {
         <ShieldCheck className="h-4 w-4" /> KONTROL SORUSU
       </div>
       <p className="mb-3 text-center text-sm font-bold text-foreground">
-        Bu harfin sesi hangisi?
+        Bu kartın sesi hangisi?
       </p>
       {/* ⚠️ GLİF `EmojiView` İLE ÇİZİLİR, düz metin olarak DEĞİL.
           Bu kart o kuralın dışında kalmıştı ve kullanıcı ekran görüntüsüyle

@@ -12,6 +12,7 @@
 // çalışmaz — bu yüzden varsayılan hâlâ "klasik". Deneyip karar vermek için var.
 import { useEffect, useState } from "react";
 import type { ContentItem } from "@/data/types";
+import { ozelYuzCoz } from "@/lib/kartYuzu";
 
 export type AskMode =
   /** Ses çalar → glif şıklarından seç. (Eski/varsayılan) */
@@ -288,7 +289,18 @@ export function pickNameWrongs(
 ): ContentItem[] {
   const hedefAd = okunurAd(target);
   if (!hedefAd) return [];
-  const adaylar = pool
+  // ⚠️ ŞIKLAR AYNI KONUDAN GELİR (`distractorKey`, bkz. subjects.ts) — yazılı
+  // şıkta da. Bu süzgeç yoktu: 🐕 sorusunun şıkları "Küçük · Köpek · Büyük"
+  // çıkıyordu (ölçüldü, Tabela). Köpek hem büyük hem küçük olabileceği için
+  // sorunun savunulabilir İKİ cevabı vardı; 🐭 (küçük) sorusunda da şıklar
+  // hayvan adıydı, çocuk hiçbiri "fare" olmadığı için eleyerek buluyordu.
+  // Kural `pickDistractors` ile aynı: aday azsa ŞIK AZ olur, konu dışına
+  // yalnız hiç aday yoksa taşılır.
+  const ayniKonu = target.distractorKey
+    ? pool.filter((i) => i.distractorKey === target.distractorKey && i.id !== target.id && !!okunurAd(i))
+    : [];
+  const kaynak = target.distractorKey && ayniKonu.length > 0 ? ayniKonu : pool;
+  const adaylar = kaynak
     .filter((i) => i.id !== target.id)
     .map((i) => ({ it: i, ad: okunurAd(i) }))
     .filter((x): x is { it: ContentItem; ad: string } => !!x.ad && x.ad !== hedefAd);

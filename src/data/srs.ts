@@ -79,8 +79,14 @@ export interface LetterSrsEntry {
 export type TopicSrs = Record<string, LetterSrsEntry>;
 export type SrsState = Record<string, TopicSrs>;
 
-// Aktif kullanıcı kapsamı — farklı hesapların ilerlemesi karışmasın diye
-// localStorage anahtarına user_id ekleniyor.
+// Aktif kullanıcı kimliği — YALNIZ bulut yazımı ve olay yayını için tutulur.
+// ⚠️ **İLERLEME ANAHTARINA GİRMEZ, BİLEREK.** Hemen aşağıdaki "local-first"
+// notu asıl kuraldır: ilerleme CİHAZA bağlıdır, hesaba değil (kullanıcı
+// isteği). Burada bir dönem "farklı hesapların ilerlemesi karışmasın diye
+// anahtara user_id ekleniyor" yazıyordu; o cümle local-first kararından
+// ÖNCEKİ tasarımdan kalmıştı ve kodla çelişiyordu. Bir denetim bu yüzden
+// `KEY()`i "bozuk" sanıp kritik hata olarak raporladı. Aynı cihazda birden
+// çok öğrenci için doğru yol HOCA MODU'dur (`_activeStudent`).
 let _activeUid: string | null = null;
 const EVENT = (ns: Namespace) => `elifba-srs-${ns}-updated`;
 const PROGRESS_EVENT = "elifba-progress-updated";
@@ -97,6 +103,9 @@ export function getActiveSrsUser(): string | null { return _activeUid; }
 
 // Local-first: ilerleme verisi cihaza bağlıdır, hesaba değil. Aynı cihazda
 // giriş yapsan da yapmasan da aynı önbellek kullanılır (kullanıcı isteği).
+// ☁️ Kasım 2026: giriş yapmış velide bu önbellek ayrıca hesaba EŞİTLENİR
+// (`src/lib/bulutIlerleme.ts`, ayrı Play Store uygulamaları arasında köprü).
+// Önbellek yine cihazdadır ve tek doğru kaynaktır; anahtara hesap GİRMEZ.
 //
 // HOCA MODU: cihazda birden çok öğrenci profili tutulabilir. Aktif öğrenci
 // seçiliyken tüm SRS okuma/yazma o öğrencinin anahtarına gider — harf
@@ -157,31 +166,68 @@ export function hasGuestData(): boolean {
   return false;
 }
 
-// Cihazdaki ilerleme verisini siler (bulut etkilenmez).
-// scope: "active" = giriş yapan kullanıcı önbelleği, "guest" = misafir, "all" = ikisi de.
-export function clearLocalProgress(scope: "active" | "guest" | "all") {
+/**
+ * Cihazdaki ilerleme verisini siler. **Yalnız cihaz** — bulut bu işlevde etkilenmez.
+ * ⚠️ Kasım 2026'dan beri giriş yapmış velide ilerleme hesaba da eşitleniyor
+ * (`src/lib/bulutIlerleme.ts`); o durumda yereli silmek TEK BAŞINA yetmez, bir sonraki
+ * eşitleme buluttan geri getirir. Ayarlar bu yüzden önce `bulutIlerlemeyiSil`i çağırır,
+ * başarısızsa yereli de silmez.
+ *
+ * ⚠️ **ESKİ KAPSAMLAR GERÇEĞE UYMUYORDU.** İmza `"active" | "guest" | "all"`
+ * idi ve `"active"` giriş yapan kullanıcının anahtarını silmeye çalışıyordu —
+ * oysa local-first kuralı gereği öyle bir anahtar HİÇ YAZILMIYOR (`KEY()`
+ * yalnız `guest` ya da `student-{id}` üretir). Sonuç ölçüldü: Ayarlar'da
+ * varsayılan kapsam giriş yapmış kullanıcıda `"active"` olduğu için
+ * "Cihazdaki ilerlememi sil" **hiçbir şey silmiyor**, ama kullanıcıya
+ * "silindi" deniyordu. Misafirde ise siliniyor ve "hesabından geri yüklenir"
+ * deniyordu — o da hiç olmuyordu (o zamanki `hydrateSrsFromCloud` bilerek no-op'tu).
+ * ⚠️ Ayrıca HOCA MODU'nda aktif öğrencinin SRS anahtarı hiç silinmiyordu,
+ * yalnız yerleştirme verisi siliniyordu: yarım silinmiş tutarsız bir durum.
+ *
+ * Yeni kapsamlar gerçeği anlatıyor:
+ *  · `"aktif"` — şu an oynayan kapsam (aktif öğrenci varsa o, yoksa misafir).
+ *  · `"hepsi"` — bu cihazdaki HER kapsam (misafir + bütün öğrenciler + eski).
+ *
+ * ⚠️ `"hepsi"` öğrenci listesini `students.ts`'ten OKUMAZ, localStorage'ı
+ * ÖNEKLE tarar: srs → students bağımlılığı döngü üretirdi (aynı gerekçeyle
+ * `placement.ts` de import edilmiyor) ve silinmiş bir profilin artığı da
+ * ancak böyle temizlenir.
+ */
+export function clearLocalProgress(scope: "aktif" | "hepsi") {
   if (typeof window === "undefined") return;
-  const targets: string[] = [];
-  if (scope === "guest" || scope === "all") targets.push("guest");
-  if ((scope === "active" || scope === "all") && _activeUid) targets.push(_activeUid);
+  const sil = (k: string) => { try { localStorage.removeItem(k); } catch { /* */ } };
+  const onekleriTopla = (onek: string) => {
+    const bulunan: string[] = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(onek)) bulunan.push(k);
+      }
+    } catch { /* */ }
+    return bulunan;
+  };
+
   for (const ns of ["quiz", "games"] as Namespace[]) {
-    for (const t of targets) {
-      try { localStorage.removeItem(`elifba-srs-${ns}-${t}-v1`); } catch { /* */ }
-    }
-    // Eski (kullanıcısız) anahtarı da temizle
-    if (scope === "all" || scope === "guest") {
-      try { localStorage.removeItem(`elifba-srs-${ns}-v1`); } catch { /* */ }
+    if (scope === "aktif") {
+      sil(KEY(ns));
+      // Eski (kapsamsız) anahtar yalnız misafirin devamıdır.
+      if (!_activeStudent) sil(`elifba-srs-${ns}-v1`);
+    } else {
+      for (const k of onekleriTopla(`elifba-srs-${ns}-`)) sil(k);
+      sil(`elifba-srs-${ns}-v1`);
     }
     try { window.dispatchEvent(new Event(EVENT(ns))); } catch { /* */ }
   }
-  // Yerleştirme (atlanan konu / ara-kontrol) verisini de temizle — sıfırlanan
-  // çocukta konular hâlâ "atlanmış" görünmesin. (placement.ts import etmeden,
-  // döngüsel bağımlılık olmasın diye anahtar doğrudan silinir.)
-  if (scope === "guest" || scope === "all") {
-    try { localStorage.removeItem("elifba-placement-guest-v1"); } catch { /* */ }
-  }
-  if (_activeStudent) {
-    try { localStorage.removeItem(`elifba-placement-student-${_activeStudent}-v1`); } catch { /* */ }
+
+  // Yerleştirme (atlanan konu / ara-kontrol) verisi de gitmeli — sıfırlanan
+  // çocukta konular hâlâ "atlanmış" görünmesin. (placement.ts import
+  // edilmiyor: döngüsel bağımlılık olmasın diye anahtar doğrudan siliniyor.)
+  if (scope === "aktif") {
+    sil(_activeStudent
+      ? `elifba-placement-student-${_activeStudent}-v1`
+      : "elifba-placement-guest-v1");
+  } else {
+    for (const k of onekleriTopla("elifba-placement-")) sil(k);
   }
   try { window.dispatchEvent(new Event("elifba-placement-updated")); } catch { /* */ }
   try { window.dispatchEvent(new Event(PROGRESS_EVENT)); } catch { /* */ }
@@ -267,12 +313,6 @@ function putCloudRow(state: SrsState, row: CloudLetterRow) {
   if (!prev || next.total > prev.total || (next.total === prev.total && next.lastSeen >= prev.lastSeen)) {
     state[topicId][row.letter_id] = next;
   }
-}
-
-export async function hydrateSrsFromCloud(_uid: string) {
-  // Local-first: bulut verisi yerel önbelleğin üzerine yazılmaz.
-  // Cihazdaki ilerleme tek doğru kaynaktır.
-  return;
 }
 
 function ensureEntry(s: SrsState, topicId: string, letterId: string): LetterSrsEntry {
@@ -1149,3 +1189,11 @@ export function useSrsTick(ns: Namespace) {
 }
 
 export function recordLetterMastery(_letterId: string, _correct: boolean) { /* no-op */ }
+
+/**
+ * Local-first: bulut verisi yerel önbelleğin üzerine yazılmaz; cihazdaki
+ * ilerleme tek doğru kaynaktır. (Elif Ba'nın giriş akışı bu adı çağırıyor.)
+ */
+export async function hydrateSrsFromCloud(_uid: string) {
+  return;
+}

@@ -4,7 +4,7 @@ import { RouteHead } from "@/components/RouteHead";
 import { Switch } from "@/components/ui/switch";
 import { useSettings } from "@/lib/settings";
 import { playFeedback } from "@/lib/audio";
-import { Volume2, Vibrate, GraduationCap, Shield, Trash2, Smartphone } from "lucide-react";
+import { Volume2, GraduationCap, Shield, Trash2, Smartphone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useGameMode, FREE_PLAY_MIN_SEEN } from "@/lib/gameMode";
 import { freePlaySeenCount } from "@/pages/games/_shared";
@@ -93,7 +93,7 @@ const Settings = () => {
   };
 
   const doDeviceDelete = async () => {
-    clearLocalProgress(deviceScope);
+    clearLocalProgress(deviceScope === "all" ? "hepsi" : "aktif");
     if (session?.user.id) await hydrateSrsFromCloud(session.user.id).catch(() => {});
     toast.success("Cihazdaki önbellek silindi; hesap verisi yeniden yüklendi.");
   };
@@ -186,18 +186,6 @@ const Settings = () => {
             <Switch
               checked={s.flashcardSade}
               onCheckedChange={(v) => set({ flashcardSade: v })}
-            />
-          </div>
-
-          <div className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
-            <Vibrate className="h-7 w-7 text-primary" />
-            <div className="flex-1">
-              <h3 className="text-base font-extrabold text-foreground">Titreşim</h3>
-              <p className="text-xs text-muted-foreground">Yanlış cevapta telefon titrer</p>
-            </div>
-            <Switch
-              checked={s.vibrate}
-              onCheckedChange={(v) => { set({ vibrate: v }); if (v) setTimeout(() => playFeedback(false), 100); }}
             />
           </div>
 

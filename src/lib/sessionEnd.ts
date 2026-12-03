@@ -10,6 +10,16 @@ const TEASES = [
   "Her gün biraz çalış, bahçen çiçek açsın 🌷",
 ];
 
-export function gardenTease(): string {
-  return TEASES[Math.floor(Math.random() * TEASES.length)];
+/** Aynı cümlelerin İngilizcesi, aynı sırayla (İngilizce kipte oyun ekranı İngilizcedir). */
+const TEASES_EN = [
+  "New flowers are waiting in your garden 🌸",
+  "Come back tomorrow and grow your garden! 🌳",
+  "Great job! Your garden is proud of you 🌻",
+  "The next flower is so close — continue tomorrow? 🌼",
+  "Practice a little every day and your garden will bloom 🌷",
+];
+
+export function gardenTease(dil: "tr" | "en" = "tr"): string {
+  const i = Math.floor(Math.random() * TEASES.length);
+  return dil === "en" ? TEASES_EN[i] : TEASES[i];
 }

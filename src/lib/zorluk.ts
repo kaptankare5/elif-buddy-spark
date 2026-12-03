@@ -150,3 +150,15 @@ export function sureIcin(tabanSn: number, z: Zorluk = getZorluk()): number {
 export function tahtaBoyu(taban: number, alt: number, ust: number, z: Zorluk = getZorluk()): number {
   return Math.max(alt, Math.min(ust, Math.round(taban * zorlukAyari(z).tahta)));
 }
+
+/**
+ * ENGELE ÇARPMA hakkı, YAŞA göre (kullanıcı kararı, 14 Kasım 2026).
+ *  · 7 yaş ve üstü: İKİ can (tek can ilk çarpmada oyunu bitiriyordu; kullanıcı ikiye çıkardı). Büyük çocukta risk oyunu canlı tutar.
+ *  · 7 yaş altı ve yaşı bilinmeyen: 3-4 kalp (zorluğun canı bu aralığa sıkıştırılır).
+ * ⚠️ Bu hak yalnız BECERİ hatası içindir (trene, bariyere çarpmak). YANLIŞ CEVAP hiçbir yaşta can götürmez:
+ * yalnız yavaşlatır (bilgi hatası cezalandırılmaz).
+ */
+export function carpmaHakki(yas: number | null | undefined, zorlukCani: number): number {
+  if (yas != null && yas >= 7) return 2;
+  return Math.min(4, Math.max(3, Math.round(zorlukCani)));
+}

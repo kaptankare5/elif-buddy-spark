@@ -1,10 +1,12 @@
+import { currentGameTitle } from "./gameCopy";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { useSecenekTuslari, usePcMi } from "@/lib/klavye";
 import { PageHeader } from "@/components/PageHeader";
 import { playItem, playFeedback } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { useSarsinti } from "@/lib/gameFeel";
-import { gamePool, getGameLang, pickCluster, shuffle } from "./_shared";
+import { gamePool, getGameLang, oyunYazisi, pickCluster, shuffle } from "./_shared";
 import { useAskLayer } from "./_askUI";
 import { recordLetterMastery } from "@/data/srs";
 import { useGameMode } from "@/lib/gameMode";
@@ -55,6 +57,7 @@ function buildBox(
 }
 
 const SorterGame = () => {
+  const oturum = useOyunOturumu();
   const [mode] = useGameMode();
   const isSuper = mode === "super";
   // ⚠️ Kullanıcı şartı: bu oyunda yön TERS kurulur — üstte GLİF asılı durur,
@@ -125,7 +128,7 @@ const SorterGame = () => {
       const next = remainingTypes[Math.floor(Math.random() * remainingTypes.length)];
       setTarget(next);
       setProgress(0);
-      setTimeout(() => { void askRef.current.sor(next); }, 300);
+      oturum.zamanla(() => { void askRef.current.sor(next); }, 300);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won, target, busy, remainingTypes.length]);
@@ -140,7 +143,7 @@ const SorterGame = () => {
     tahtaRef.current = yeniTahta;
     setTahta(yeniTahta);
     setRapor(oyunBitti("sorter", yeniTahta, { yon: "yuksek", birim: "tahta" }));
-    const t = setTimeout(() => {
+    const t = oturum.zamanla(() => {
       setBoard(buildBox(ask.ayriAdlar));
       setTarget(null);
       setProgress(0);
@@ -156,6 +159,7 @@ const SorterGame = () => {
   }, [ask.ayriAdlar]);
 
   const reset = () => {
+    oturum.yeniOturum();
     setBoard(buildBox(ask.ayriAdlar)); setScore(0); setBusy(false); setTarget(null);
     setProgress(0); setLevel(1);
     tahtaRef.current = 0; setTahta(0); setRapor(null);
@@ -165,6 +169,7 @@ const SorterGame = () => {
   const pc = usePcMi();
   useSecenekTuslari(board.cells.length, (i) => { const c = board.cells[i]; if (c && !c.cleared) tap(c); });
   const tap = async (c: Cell) => {
+    const oturumJetonu = oturum.jeton();
     if (busy || c.cleared || !target) return;
     // ⚠️ SES ŞIKLARI: ilk dokunuş DİNLETİR, ikincisi seçer (bkz. _askUI).
     if (!ask.onayla(c.item)) return;
@@ -190,9 +195,12 @@ const SorterGame = () => {
         recordLetterMastery(completed.id, true);
         recordGameAnswer(completed, true);
         setScore((s) => s + 1);
-        setTimeout(() => {
+        oturum.zamanla(() => {
           setBoard((b) => {
-            const newCells = b.cells.filter((x) => x.item.id !== completed.id);
+            // ⚠️ Biten türün kutuları tahtadan SİLİNMEZ, boş yer olarak kalır (hepsi zaten `cleared`):
+            // silinince ızgara akıp kalan kartlar parmağın altından kayıyordu; son tür bitince de tahta
+            // boşalıp `won` geri düşüyor ve yeni tahtayı kuran zamanlayıcı iptal ediliyordu.
+            const newCells = b.cells;
             const leftMap: Record<string, ContentItem> = {};
             newCells.forEach((x) => { if (!x.cleared) leftMap[x.item.id] = x.item; });
             const left = Object.values(leftMap);
@@ -200,7 +208,7 @@ const SorterGame = () => {
               const next = left[Math.floor(Math.random() * left.length)];
               setTarget(next);
               setProgress(0);
-              setTimeout(() => { void askRef.current.sor(next); }, 250);
+              oturum.zamanla(() => { void askRef.current.sor(next); }, 250);
             }
             return { ...b, cells: newCells };
           });
@@ -215,8 +223,9 @@ const SorterGame = () => {
       titre("hata");
       sars();
       await playFeedback(false);
+      if (!oturum.gecerli(oturumJetonu)) return;
       setBoard((b) => ({ ...b, cells: b.cells.map((x) => x.uid === c.uid ? { ...x, wrong: true } : x) }));
-      setTimeout(() => {
+      oturum.zamanla(() => {
         setBoard((b) => ({ ...b, cells: b.cells.map((x) => x.uid === c.uid ? { ...x, wrong: false } : x) }));
         setBusy(false);
       }, 500);
@@ -226,23 +235,23 @@ const SorterGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-success/15 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="📦 Kutu Boşalt" backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`📦 ${currentGameTitle("sorter", "Kutu Boşalt")}`} backTo="/oyunlar" centered onReset={reset} />
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-primary/30">
             <div className="text-[10px] font-bold text-muted-foreground">
-              {tahta > 0 ? "Boşalan kutu" : "Seviye"}
+              {tahta > 0 ? oyunYazisi("Boşalan kutu", "Boxes emptied") : oyunYazisi("Seviye", "Level")}
             </div>
             <div className="text-xl font-extrabold text-primary tabular-nums">
               {tahta > 0 ? <>🔥 {tahta}</> : level}
             </div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-warning/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Temizlenen</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{oyunYazisi("Temizlenen", "Cleared")}</div>
             <div className="text-xl font-extrabold text-warning">{score}</div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-success/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Kalan</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{oyunYazisi("Kalan", "Left")}</div>
             <div className="text-xl font-extrabold text-success">{board.cells.filter((c) => !c.cleared).length}</div>
           </div>
         </div>
@@ -260,17 +269,26 @@ const SorterGame = () => {
           )}>
             {!target ? (
               <div className="flex-1 text-center text-base font-extrabold text-success">
-                ✅ Aferin! Sıradaki harf geliyor…
+                ✅ {oyunYazisi("Aferin! Sıradaki harf geliyor…", "Well done! Next card…")}
               </div>
             ) : (
             <>
             <div className="flex-1">
-              <div className="text-[11px] font-bold text-muted-foreground">Hedef harf</div>
-              {ask.yazili ? (
+              <div className="text-[11px] font-bold text-muted-foreground">{oyunYazisi("Hedef harf", "Target card")}</div>
+              {/* ⚠️ Yöntem HEDEFE göre (`soruModu`): hedef state'i ses çalınmadan
+                  ~300 ms önce değişiyor; o arada bir önceki sorunun yönergesi
+                  kalmasın. */}
+              {ask.yaziliSoru(target) ? (
                 // ⚠️ Yazılı modda ADI YAZMA: cevabı vermek olur. Glif konur.
-                <div className="text-base font-extrabold">Bu harfin adını bul</div>
+                <div className="text-base font-extrabold">{oyunYazisi("Bu harfin adını bul", "Find this card's name")}</div>
               ) : (
-                <div className="text-base font-extrabold">"{target.label}" harfini bul</div>
+                // ⚠️ KLASİKTE DE KARTIN ADI YAZILMAZ (Macera ve Koşu'daki
+                // kullanıcı kararı: ad okuyabilen çocuğa CEVABI verir, soru zaten
+                // SESLE soruluyor). Burada `"{target.label}" harfini bul`
+                // yazıyordu; alfabe ve sayı kartlarında ad ile yüz AYNI ("A",
+                // "3") — çocuk sesi dinlemeden yazıyı kutuyla eşleştiriyor,
+                // süper modda bu SRS'e "biliyor" diye yazılıyordu.
+                <div className="text-base font-extrabold">🔊 {oyunYazisi("Sesi dinle, harfi bul", "Listen, find the card")}</div>
               )}
               <div className="mt-1 flex gap-1">
                 {Array.from({ length: PER_TYPE }).map((_, i) => (
@@ -281,14 +299,14 @@ const SorterGame = () => {
                 ))}
               </div>
             </div>
-            {ask.mode === "ustte" ? (
+            {ask.soruModu(target) === "ustte" ? (
               ask.tabela(target, { className: "mb-0 shrink-0", boy: "text-5xl" })
             ) : (
               <button
                 onClick={() => ask.tekrar(target)}
                 className="shrink-0 rounded-full bg-primary text-primary-foreground px-4 py-2 font-bold shadow-soft text-sm"
               >
-                {ask.mode === "flash" ? "👁️ Göster" : "🔊 Dinle"}
+                {ask.soruModu(target) === "flash" ? `👁️ ${oyunYazisi("Göster", "Look")}` : `🔊 ${oyunYazisi("Dinle", "Listen")}`}
               </button>
             )}
             </>
@@ -299,15 +317,15 @@ const SorterGame = () => {
         {won ? (
           <div className="rounded-3xl bg-card p-6 text-center shadow-card border-4 border-success/40 animate-bounce-in">
             <div className="text-6xl mb-2">🎉</div>
-            <p className="text-xl font-extrabold">Kutu boşaldı!</p>
+            <p className="text-xl font-extrabold">{oyunYazisi("Kutu boşaldı!", "Box emptied!")}</p>
             <p className="mt-1 text-sm font-bold text-muted-foreground">
-              🔥 {tahta}. kutuyu boşalttın
-              {rapor?.rekor && <span className="ml-1 text-warning">· 🏆 rekor!</span>}
+              🔥 {oyunYazisi(`${tahta}. kutuyu boşalttın`, `You emptied box ${tahta}`)}
+              {rapor?.rekor && <span className="ml-1 text-warning">· 🏆 {oyunYazisi("rekor!", "record!")}</span>}
               {!rapor?.rekor && rapor?.oncekiEnIyi != null && (
-                <span className="ml-1">· rekorun {rapor.oncekiEnIyi}</span>
+                <span className="ml-1">· {oyunYazisi("rekorun", "your record")} {rapor.oncekiEnIyi}</span>
               )}
             </p>
-            <button onClick={reset} className="mt-3 rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground">Tekrar Oyna</button>
+            <button onClick={reset} className="mt-3 rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground">{oyunYazisi("Tekrar Oyna", "Play again")}</button>
           </div>
         ) : (
           <div className="rounded-3xl bg-gradient-to-br from-warning/30 to-warning/10 border-8 border-warning/60 shadow-card p-3">
@@ -321,7 +339,11 @@ const SorterGame = () => {
                     disabled={c.cleared}
                     className={cn(
                       "relative aspect-square rounded-2xl flex items-center justify-center shadow-soft border-4 transition-bouncy",
-                      ask.yazili ? "text-base px-1" : "text-4xl",
+                      // Kart kutunun ~yarısı: 36px'lik (text-4xl) kart 110px'lik
+                      // kutunun köşesinde kayboluyordu; 3-8 yaşta hedef İRİ olmalı.
+                      // Boyut KUTU BAŞINA: yazılı modda adı olmayan kart
+                      // (sayı, harf) glif olarak çizilir, iri kalmalı.
+                      ask.yaziliMi(c.item) ? "text-base px-1" : "text-5xl",
                       // ⚠️ BOŞALAN KUTU ARTIK KÜÇÜLEREK PATLIYOR: eskiden
                       // `opacity-0` ile bir anda yok oluyordu — oyunun
                       // AMACI olan an (kutuyu boşaltmak) hiç kutlanmıyordu.

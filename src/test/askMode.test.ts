@@ -39,10 +39,25 @@ describe("yazılı şık çeldiricileri", () => {
     }
   });
 
-  it("⚠️ ÇELDİRİCİ ADLARI RASTGELEDEN BELİRGİN BİÇİMDE DAHA BENZER", () => {
+  it("⚠️ yazılı çeldirici AYNI KONUDAN gelir (distractorKey)", () => {
+    // Tarayıcıda görüldü (Tabela, Hızlı Quiz): 🐕 sorusunun şıkları
+    // "Küçük · Köpek · Büyük" idi — köpek hem büyük hem küçük olabileceği
+    // için sorunun savunulabilir İKİ cevabı vardı. Kural klasik şıklarla
+    // aynı (`pickDistractors`): şıklar hedefin konusundan gelir.
+    for (const hedef of havuz) {
+      for (const w of pickNameWrongs(havuz, hedef, 2)) {
+        expect(w.distractorKey, `${hedef.id} → ${w.id}`).toBe(hedef.distractorKey);
+      }
+    }
+  });
+
+  it("⚠️ ÇELDİRİCİ ADLARI AYNI KONUDAN RASTGELE SEÇİMDEN DAHA BENZER", () => {
     // Kısayol testi: seçilen çeldiricilerin ortalama düzenleme mesafesi,
-    // havuzdan rastgele seçilenlerinkinden küçük olmalı. Değilse çocuk
-    // kelimeyi okumadan ilk harfe bakıp seçebilir.
+    // AYNI KONUDAN rastgele seçilenlerinkinden küçük olmalı. Değilse çocuk
+    // kelimeyi okumadan ilk harfe bakıp seçebilir. ⚠️ Kıyas konu İÇİNDE:
+    // çeldirici artık konu dışından seçilemiyor, konu dışı rastgele bir
+    // taban haksız bir kıyas olurdu (Elifbâ'da tek havuzda 443 ad vardı;
+    // burada konular 5-12 kartlık). Ölçüldü: oran ~0.89.
     const mesafe = (a: string, b: string) => {
       const x = a.toLocaleLowerCase("tr"), y = b.toLocaleLowerCase("tr");
       const dp: number[][] = Array.from({ length: x.length + 1 }, (_, i) =>
@@ -56,8 +71,10 @@ describe("yazılı şık çeldiricileri", () => {
     let secilen = 0, secilenN = 0, rast = 0, rastN = 0;
     for (const hedef of havuz) {
       const ad = okunurAd(hedef)!;
-      for (const w of pickNameWrongs(havuz, hedef, 2)) {
-        secilen += mesafe(okunurAd(w)!, ad); secilenN++;
+      for (let k = 0; k < 4; k++) {
+        for (const w of pickNameWrongs(havuz, hedef, 2)) {
+          secilen += mesafe(okunurAd(w)!, ad); secilenN++;
+        }
       }
       for (const o of havuz) {
         if (o.id === hedef.id) continue;
@@ -66,8 +83,8 @@ describe("yazılı şık çeldiricileri", () => {
     }
     const secilenOrt = secilen / secilenN;
     const rastOrt = rast / rastN;
-    expect(secilenOrt, `seçilen ${secilenOrt.toFixed(2)} vs rastgele ${rastOrt.toFixed(2)}`)
-      .toBeLessThan(rastOrt * 0.8);
+    expect(secilenOrt, `seçilen ${secilenOrt.toFixed(2)} vs aynı konudan rastgele ${rastOrt.toFixed(2)}`)
+      .toBeLessThan(rastOrt * 0.95);
   });
 
   it("adı olmayan öğede çeldirici üretilmez (klasiğe düşülecek)", () => {

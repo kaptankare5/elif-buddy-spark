@@ -13,6 +13,7 @@
 // yön oyunla birlikte saklanır, yoksa Hafıza'da "en iyi 40 hamle" gibi ters
 // bir rekor çıkıyor.
 import { useEffect, useRef, useState } from "react";
+import { huni } from "@/lib/huni";
 
 const KEY = "elifba-oyun-sonuc-v1";
 export const OYUN_SONUC_EVENT = "elifba-oyun-sonuc-updated";
@@ -86,6 +87,8 @@ export function oyunBitti(
 ): SonucRaporu {
   const yon = opts?.yon ?? "yuksek";
   const birim = opts?.birim ?? "puan";
+  // Pazarlama hunisi: "bir oyunu bitirdi" adımı (anonim, src/lib/huni.ts).
+  huni("oyun_bitti", { oyun: oyunId });
   const hepsi = oku();
   const eski = hepsi[oyunId];
   /**
@@ -170,12 +173,20 @@ export function useOyunSonu(
   oyunId: string,
   bitti: boolean,
   skor: number,
-  opts?: { yon?: SkorYonu; birim?: string },
+  opts?: { yon?: SkorYonu; birim?: string; cikistaYaz?: boolean },
 ): SonucRaporu | null {
   const [rapor, setRapor] = useState<SonucRaporu | null>(null);
   const skorRef = useRef(skor); skorRef.current = skor;
   const optRef = useRef(opts); optRef.current = opts;
   const yazildi = useRef(false);
+
+  // `cikistaYaz`: oyun bitmeden sayfa sökülürse (geri tuşu, çıkış) skor > 0 ise sonuç BİR KEZ yazılır.
+  // Oyun bittiyse `yazildi` zaten doludur, tekrar yazılmaz. StrictMode'un sahte sökülmesinde skor 0'dır.
+  useEffect(() => () => {
+    if (!optRef.current?.cikistaYaz || yazildi.current || skorRef.current <= 0) return;
+    yazildi.current = true;
+    oyunBitti(oyunId, skorRef.current, optRef.current);
+  }, [oyunId]);
 
   useEffect(() => {
     if (!bitti) { yazildi.current = false; setRapor(null); return; }

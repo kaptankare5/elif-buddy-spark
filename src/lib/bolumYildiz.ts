@@ -8,6 +8,7 @@
 //
 // ⚠️ YILDIZ PERFORMANSA BAKAR, TAMAMLAMAYA DEĞİL — yoksa yine tek bit olur.
 import { useEffect, useState } from "react";
+import { huni } from "@/lib/huni";
 
 const KEY = "elifba-bolum-yildiz-v1";
 const EVENT = "elifba-bolum-yildiz-updated";
@@ -43,6 +44,8 @@ export function setYildiz(oyun: string, bolum: number, yildiz: number) {
   // Macera oynayan çocuğun serisi HİÇ ilerlemiyordu — uygulamanın tek günlük
   // geri dönüş kancası, çocuğun en çok vakit geçirdiği yerde ölüydü.
   // ⚠️ Erken dönüşten ÖNCE: bölümü daha kötü bitirmek de "bugün oynadım"dır.
+  // Pazarlama hunisi de buradan: Macera/Parti/Yarış `oyunBitti` çağırmıyor.
+  huni("oyun_bitti", { oyun, bolum });
   try {
     void import("@/lib/streak").then((m) => m.recordStreakActivity()).catch(() => {});
   } catch { /* ignore */ }
@@ -78,4 +81,14 @@ export function useYildizlar(): Kayit {
 /** Üç yıldızlık rozet — bölüm seçme ekranlarında. */
 export function yildizMetni(y: number): string {
   return "⭐".repeat(y) + "·".repeat(Math.max(0, 3 - y));
+}
+
+/**
+ * 3B yarışlarda (Parti, Yarış) dereceye göre yıldız: birinci 3, ilk üç 2,
+ * sonrası 1 — bitirmek her zaman bir yıldızdır (sonuncu da olsa devam eder).
+ * ⚠️ TEK KURAL: hem kayıt (`setYildiz`) hem bitiş ekranındaki gösterim bunu
+ * kullanır; iki kopya olsaydı ekranda 3 yıldız gösterilip 2 kaydedilebilirdi.
+ */
+export function dereceYildizi(sira: number): number {
+  return sira === 1 ? 3 : sira <= 3 ? 2 : 1;
 }

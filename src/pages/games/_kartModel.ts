@@ -1,0 +1,164 @@
+// 🏎️ KELİME YARIŞI — BLOK KART + SÜRÜCÜ (oyuncak figür).
+//
+// Görsel dil: Minecraft'ın kutu gövdesi + Zelda EoW'un oyuncak figürü.
+//  · Her parça bir KUTU (eğri yok); tek bir 32×16 atlas: solda "oyuncak
+//    tuğla" pahı (her yüzün kenarında açık/koyu piksel çerçeve), sağda yüz.
+//  · Renkler VERTEX RENGİ: kart başına bir geometri, tek malzeme → yarışçı
+//    başına TEK çizim çağrısı (eski kart ~25 ayrı Mesh'ti, 6 yarışçı ≈ 150
+//    çağrı). Tekerlekler bütün yarışçılar için ortak InstancedMesh.
+//  · Malzeme IŞIKLI ve PARLAK plastik (pürüzlülük 0.38 + oda ortam
+//    yansıması + kenar ışığı): araştırma "plastik oyuncak hissi parlak
+//    vurgudan ve kenar ışığından gelir" diyor. Dünya ışıksız (pişmiş);
+//    kartların hareket eden parlaklığı onları dünyadan ayırır.
+//  · Kafa gövdeye göre İRİ (figür boyunun ~%50'si): "küçük gövdede büyük
+//    kafa sevimli okunur" (Minecraft oranları + EoW figürleri).
+import * as THREE from "three";
+
+const PX = 16;
+
+/** Sol yarı: pahlı oyuncak yüzeyi; sağ yarı: sürücünün yüzü. */
+export function karakterAtlasi(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = PX * 2; c.height = PX;
+  const g = c.getContext("2d")!;
+  // pah
+  g.fillStyle = "#ececec"; g.fillRect(0, 0, PX, PX);
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, PX, 1); g.fillRect(0, 0, 1, PX);
+  g.fillStyle = "#f6f6f6"; g.fillRect(1, 1, PX - 2, 1); g.fillRect(1, 1, 1, PX - 2);
+  g.fillStyle = "#c4c4c4"; g.fillRect(0, PX - 1, PX, 1); g.fillRect(PX - 1, 0, 1, PX);
+  g.fillStyle = "#d8d8d8"; g.fillRect(1, PX - 2, PX - 2, 1); g.fillRect(PX - 2, 1, 1, PX - 2);
+  // yüz (16×16) — ten, iri parlak gözler, yanak, gülüş
+  const ox = PX;
+  const p = (x: number, y: number, r: string) => { g.fillStyle = r; g.fillRect(ox + x, y, 1, 1); };
+  g.fillStyle = "#ffdcbc"; g.fillRect(ox, 0, PX, PX);
+  g.fillStyle = "#f3c9a6"; g.fillRect(ox, PX - 1, PX, 1); g.fillRect(ox + PX - 1, 0, 1, PX);
+  for (const gx of [3, 10]) {
+    g.fillStyle = "#2b2440"; g.fillRect(ox + gx, 6, 3, 4);
+    p(gx, 6, "#ffffff"); p(gx + 1, 6, "#ffffff"); p(gx + 2, 9, "#4b3f74");
+  }
+  g.fillStyle = "#ff9fb2"; g.fillRect(ox + 1, 10, 2, 2); g.fillRect(ox + 13, 10, 2, 2);
+  for (const [x, y] of [[6, 11], [7, 12], [8, 12], [9, 11]]) p(x, y, "#b5465c");
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestMipmapLinearFilter;
+  return t;
+}
+
+/** Işıklı kutu geometrisi yapıcısı (düz normaller, atlas UV, vertex rengi). */
+class KutuYapici {
+  pos: number[] = []; nor: number[] = []; uv: number[] = []; renk: number[] = []; idx: number[] = [];
+  n = 0;
+  private yuz(
+    a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, c: THREE.Vector3Tuple, d: THREE.Vector3Tuple,
+    nrm: THREE.Vector3Tuple, u0: number, u1: number, renk: THREE.Color,
+  ) {
+    this.pos.push(...a, ...b, ...c, ...d);
+    for (let i = 0; i < 4; i++) { this.nor.push(...nrm); this.renk.push(renk.r, renk.g, renk.b); }
+    this.uv.push(u0, 0, u0, 1, u1, 1, u1, 0);
+    const n = this.n;
+    this.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    this.n += 4;
+  }
+  /**
+   * Merkez (x,y,z) ve boyut (w,h,d) ile kutu. `on`: +Z yüzü YÜZ dokusuna
+   * gider (sürücünün kafası). Model +Z'ye bakar (lookAt kuralı).
+   */
+  kutu(x: number, y: number, z: number, w: number, h: number, d: number, renk: THREE.Color, o: { on?: boolean; altYok?: boolean } = {}) {
+    const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = z - d / 2, z1 = z + d / 2;
+    const P0 = 0, P1 = 0.5, F0 = 0.5, F1 = 1;
+    const beyaz = new THREE.Color(1, 1, 1);
+    // Her yüz: a=alt, b=üst (aynı u), c=üst, d=alt; dışarıdan bakınca saat
+    // yönünün TERSİ (ön yüz). Sarım yanlış olursa yüz görünmez olur.
+    this.yuz([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], P0, P1, renk);
+    this.yuz([x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], [1, 0, 0], P0, P1, renk);
+    this.yuz([x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0], [-1, 0, 0], P0, P1, renk);
+    // +Z: bakan için sağ = +X → yüz dokusu aynalanmasın diye u ters verilir.
+    if (o.on) this.yuz([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], [0, 0, 1], F1, F0, beyaz);
+    else this.yuz([x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [x0, y0, z1], [0, 0, 1], P1, P0, renk);
+    this.yuz([x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [0, 0, -1], P0, P1, renk);
+    if (!o.altYok) this.yuz([x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y0, z0], [0, -1, 0], P0, P1, renk);
+  }
+  geometri(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(this.renk, 3));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+const SAC = [0x7a4a2e, 0xf2c14e, 0x3b2f4f, 0xc0562f, 0x5a3825, 0xe8a87c, 0x2b2b38, 0x9a5b2e];
+
+/**
+ * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon hariç).
+ * Ön = +Z (bkz. KartGame: `Object3D.lookAt` yerel +Z'yi hedefe çevirir).
+ * Sürücünün oturduğu yükseklik ve direksiyonun yeri döner.
+ */
+export function kartKabugu(renkHex: number, no: number): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
+  const Y = new KutuYapici();
+  const govde = new THREE.Color(renkHex);
+  const acik = govde.clone().lerp(new THREE.Color(1, 1, 1), 0.42);
+  const koyu = new THREE.Color(0x4b4660);
+  const metal = new THREE.Color(0xb9bccb);
+  const ten = new THREE.Color(0xffdcbc);
+  const sac = new THREE.Color(SAC[no % SAC.length]);
+  // ── kart ──
+  Y.kutu(0, 0.62, -0.05, 2.0, 0.45, 3.4, govde);                 // taban
+  Y.kutu(0, 0.72, 1.85, 1.5, 0.55, 1.0, govde);                  // burun
+  Y.kutu(0, 0.5, 2.38, 2.1, 0.3, 0.32, koyu);                    // tampon
+  for (const sx of [-1, 1]) Y.kutu(sx * 1.08, 0.78, 0.0, 0.5, 0.55, 1.5, acik);   // yan dubalar
+  Y.kutu(0, 1.0, -1.5, 1.3, 0.6, 0.7, metal);                    // motor
+  for (const sx of [-0.35, 0.35]) Y.kutu(sx, 0.95, -1.95, 0.22, 0.22, 0.4, koyu);  // egzoz
+  Y.kutu(0, 1.32, -0.88, 1.2, 1.0, 0.3, koyu);                   // koltuk sırtı
+  Y.kutu(0, 1.78, -1.86, 2.4, 0.2, 0.7, govde);                  // kanat
+  for (const sx of [-0.8, 0.8]) Y.kutu(sx, 1.42, -1.86, 0.15, 0.6, 0.15, koyu);
+  // ── sürücü (iri kafalı figür) ──
+  Y.kutu(0, 1.42, -0.3, 0.95, 0.85, 0.7, acik);                  // gövde (tulum)
+  for (const sx of [-1, 1]) {
+    Y.kutu(sx * 0.55, 1.58, 0.05, 0.28, 0.28, 0.75, acik);       // kol
+    Y.kutu(sx * 0.42, 1.48, 0.5, 0.3, 0.3, 0.3, ten);            // el
+  }
+  Y.kutu(0, 2.45, -0.25, 1.2, 1.2, 1.2, sac, { on: true });      // kafa (ön yüz = yüz)
+  Y.kutu(0, 2.86, -0.3, 1.32, 0.56, 1.24, govde);                 // kask (tepe)
+  Y.kutu(0, 2.62, -0.92, 1.32, 0.5, 0.2, govde);                  // kask (ense)
+  Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon
+  for (const sx of [-1, 1]) Y.kutu(sx * 0.66, 2.42, -0.25, 0.14, 0.42, 0.42, new THREE.Color(0xfff7ed));  // kulaklık
+  return { geo: Y.geometri(), direksiyon: new THREE.Vector3(0, 1.56, 0.62) };
+}
+
+/**
+ * Plastik oyuncak malzemesi + KENAR IŞIĞI (Fresnel). Araştırma tarifi:
+ * `opaque_fragment`'tan hemen önce eklenir (r160'ta doğrulandı).
+ */
+export function plastik(o: THREE.MeshStandardMaterialParameters & { kenar?: number }): THREE.MeshStandardMaterial {
+  const { kenar = 0.28, ...p } = o;
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0, ...p });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.kenarRenk = { value: new THREE.Color(0xfff2d0) };
+    s.uniforms.kenarGuc = { value: kenar };
+    s.fragmentShader = "uniform vec3 kenarRenk; uniform float kenarGuc;\n" + s.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      "outgoingLight += kenarRenk * kenarGuc * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);\n#include <opaque_fragment>",
+    );
+  };
+  return m;
+}
+
+/** Sekizgen teker (blok dünyada yuvarlak silindir yabancı durur). */
+export function tekerGeometrileri(): { lastik: THREE.BufferGeometry; jant: THREE.BufferGeometry } {
+  return {
+    lastik: new THREE.CylinderGeometry(0.62, 0.62, 0.55, 8, 1),
+    jant: new THREE.CylinderGeometry(0.34, 0.34, 0.58, 8, 1),
+  };
+}
+
+/** Direksiyon simidi (sekizgen halka yerine ince sekizgen disk). */
+export function direksiyonGeo(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.3, 0.3, 0.08, 8, 1);
+  g.rotateX(Math.PI / 2);
+  return g;
+}

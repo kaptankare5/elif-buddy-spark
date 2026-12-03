@@ -14,6 +14,7 @@ import { markTopicSkipped } from "@/lib/placement";
 import { pickDistractors } from "@/lib/confusion";
 import { cn } from "@/lib/utils";
 import { Volume2, X } from "lucide-react";
+import { EmojiView } from "@/components/EmojiView";
 
 function shuffle<T>(a: T[]): T[] {
   const r = [...a];
@@ -143,7 +144,7 @@ export function SkipTest({ topic, onClose, onPass }: {
                       "font-arabic text-5xl leading-[1.5]",
                       (isCorrect || isWrong) ? "text-white" : "text-emerald-800",
                     )}>
-                      {opt.emoji}
+                      <EmojiView value={opt.emoji} />
                     </span>
                   </button>
                 );

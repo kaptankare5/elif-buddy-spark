@@ -26,8 +26,11 @@ describe("zorluk kapsamı", () => {
 
   it.each(dosyalar)("%s zorluk ayarını okur", (dosya) => {
     const kaynak = readFileSync(join(OYUN_DIZINI, dosya), "utf8");
+    // ⚠️ KAVRAM OYUNLARI ZORLUĞU `_kavram.ts` → `kavramZorluk()` ÜZERİNDEN
+    // alır; o da doğrudan `zorlukAyari()`yi sarmalıyor. Kalıp eklenmeseydi
+    // 13 kavram oyunu "zorluğa bağlı değil" diye kırmızı yanacaktı.
     expect(kaynak, `${dosya} @/lib/zorluk'tan hiçbir şey almıyor`)
-      .toMatch(/from "@\/lib\/zorluk"/);
+      .toMatch(/from "@\/lib\/zorluk"|\bkavramZorluk\s*\(/);
   });
 });
 

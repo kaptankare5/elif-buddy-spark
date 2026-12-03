@@ -17,6 +17,7 @@
 // saniye sürerdi — kullanıcı şartı "geçmek zorda olmasın".
 import { useCallback, useState } from "react";
 import { UnlockCelebration } from "@/components/UnlockCelebration";
+import { oyunYazisi } from "./_shared";
 
 export interface BolumKutlamaBilgi {
   /** Bitirilen bölüm numarası. */
@@ -35,12 +36,14 @@ export function useBolumKutlama() {
 
   const katman = bilgi ? (
     <UnlockCelebration
-      title={bilgi.sonBolum ? "🏆 Hepsini bitirdin!" : `🎉 ${bilgi.bolum}. ${bilgi.ad ?? "Bölüm"} tamam!`}
+      title={bilgi.sonBolum
+        ? oyunYazisi("🏆 Hepsini bitirdin!", "🏆 You finished them all!")
+        : oyunYazisi(`🎉 ${bilgi.bolum}. ${bilgi.ad ?? "Bölüm"} tamam!`, `🎉 ${bilgi.ad ?? "Level"} ${bilgi.bolum} complete!`)}
       subtitle={
         bilgi.yeniAcilan
-          ? `🔓 ${bilgi.yeniAcilan}. ${bilgi.ad ?? "Bölüm"} açıldı`
+          ? oyunYazisi(`🔓 ${bilgi.yeniAcilan}. ${bilgi.ad ?? "Bölüm"} açıldı`, `🔓 ${bilgi.ad ?? "Level"} ${bilgi.yeniAcilan} unlocked`)
           : bilgi.sonBolum
-            ? "Son bölümü de geçtin, aferin!"
+            ? oyunYazisi("Son bölümü de geçtin, aferin!", "You beat the last level too, well done!")
             : undefined
       }
       kilitSesi={!!bilgi.yeniAcilan}

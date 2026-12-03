@@ -1,5 +1,5 @@
-// 3B oyunların paylaştığı doku üretimi: Arapça harf panosu, isim etiketi,
-// karakter yüzü ve emoji ikonu.
+// 3B oyunların paylaştığı doku üretimi: kart panosu (harf/sayı/emoji/özel
+// yüz), isim etiketi, karakter yüzü ve emoji ikonu.
 //
 // Neden ortak: Elifbâ Partisi ve Elifbâ Yarışı aynı işleri yapıyordu. Harfin
 // panoya SIĞDIRILMASI (ölçüp ölçekleme) önemsiz bir detay değil — derin
@@ -7,8 +7,13 @@
 // (ا) panonun ortasında kayboluyor. Tek yerde durması ikisinin de bozulmasını
 // engeller; aynısı sevimli yüz için de geçerli.
 import * as THREE from "three";
+import { KART_TUVAL_AGIRLIK, KART_TUVAL_FONT, kartFontuHazir, kartFontunuYukle, ozelYuzCiz, ozelYuzCoz } from "@/lib/kartYuzu";
 
-const FONT_STACK = '"Amiri Quran", "Scheherazade New", "Traditional Arabic", serif';
+// ⚠️ Arayüzdeki kart yazı tipiyle AYNI (bkz. `KART_TUVAL_FONT` notu).
+const FONT_STACK = KART_TUVAL_FONT;
+// ⚠️ Modül yüklenirken (oyunun seçme ekranı) fontu ÖNDEN indir: ilk kapının
+// panoları çizilirken hazır olsun (bkz. `kartFontunuYukle`).
+void kartFontunuYukle();
 const cache = new Map<string, THREE.CanvasTexture>();
 
 /** Beyaz zeminli, ortalanmış Arapça harf panosu dokusu. */
@@ -23,17 +28,25 @@ export function letterTexture(text: string, opts?: { bg?: string; fg?: string })
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
   const g = c.getContext("2d")!;
-  // RTL şart: harfler tatweel ile sarılı gelebiliyor, doğru bitişik şekli
-  // (init/med/fin) fontun kendi Arapça biçimlendirmesi seçsin.
-  g.direction = "rtl";
   g.fillStyle = bg;
   g.fillRect(0, 0, S, S);
+
+  // ⚠️ ÖZEL YÜZ (11-20 sayıları, dikdörtgen, altıgen) METİN DEĞİL — işareti
+  // fillText'e vermek panoya "num:17:#ec4899" yazıyordu (bkz. kartYuzu.ts).
+  const ozel = ozelYuzCoz(text);
+  if (ozel) {
+    ozelYuzCiz(g, ozel, S / 2, S / 2, S * 0.66);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    cache.set(key, t);
+    return t;
+  }
 
   // 1) ölçüm turu
   const base = 320;
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
-  g.font = `${base}px ${FONT_STACK}`;
+  g.font = `${KART_TUVAL_AGIRLIK} ${base}px ${FONT_STACK}`;
   const m = g.measureText(text);
   const asc = m.actualBoundingBoxAscent || base * 0.75;
   const desc = m.actualBoundingBoxDescent || base * 0.25;
@@ -42,7 +55,7 @@ export function letterTexture(text: string, opts?: { bg?: string; fg?: string })
   const pad = 60;
   const scale = Math.min((S - pad * 2) / (asc + desc), (S - pad * 2) / w, 1.6);
   const size = Math.floor(base * scale);
-  g.font = `${size}px ${FONT_STACK}`;
+  g.font = `${KART_TUVAL_AGIRLIK} ${size}px ${FONT_STACK}`;
   const m2 = g.measureText(text);
   const asc2 = m2.actualBoundingBoxAscent || size * 0.75;
   const desc2 = m2.actualBoundingBoxDescent || size * 0.25;
@@ -52,7 +65,8 @@ export function letterTexture(text: string, opts?: { bg?: string; fg?: string })
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  cache.set(key, t);
+  // Font yüklenmeden çizildiyse önbelleğe alma — yedek fontla kalıcı olurdu.
+  if (kartFontuHazir()) cache.set(key, t);
   return t;
 }
 
@@ -160,7 +174,7 @@ export function nameTexture(name: string, color: string): THREE.CanvasTexture {
  * Crossing mantığında: BÜYÜK parlak gözler, küçük ağız, belirgin yanak allığı.
  */
 export function faceTexture(): THREE.CanvasTexture {
-  const key = "F:cute";
+  const key = "F:kedi";
   const hit = cache.get(key);
   if (hit) return hit;
 
@@ -183,13 +197,30 @@ export function faceTexture(): THREE.CanvasTexture {
     g.beginPath(); g.arc(ex + 9, 126, 4, 0, Math.PI * 2); g.fill();
   }
 
-  // gülümseme
+  // ⚠️ YÜZ KEDİ YÜZÜ (burun + iki yaylı ağız + bıyık). Karakter kediye
+  // dönüşünce (bkz. `_kavram3d.ts` → `yapKarakter`) kulak takılıp yüz insan
+  // yüzü kalsaydı melez bir şey çıkardı; kedinin imzası kulaktan çok BURUN
+  // ÜÇGENİ ile BIYIKTIR.
+  g.fillStyle = "#e8907f";
+  g.beginPath();
+  g.moveTo(116, 146); g.lineTo(140, 146); g.lineTo(128, 158);
+  g.closePath(); g.fill();
+
   g.strokeStyle = "#241f1c";
   g.lineWidth = 7;
   g.lineCap = "round";
-  g.beginPath();
-  g.arc(128, 156, 24, 0.2 * Math.PI, 0.8 * Math.PI);
-  g.stroke();
+  g.beginPath(); g.moveTo(128, 158); g.lineTo(128, 168); g.stroke();
+  g.beginPath(); g.arc(107, 168, 21, 1.75 * Math.PI, 0.5 * Math.PI); g.stroke();
+  g.beginPath(); g.arc(149, 168, 21, 0.5 * Math.PI, 1.25 * Math.PI); g.stroke();
+
+  // bıyıklar — ince, hafif saydam
+  g.lineWidth = 4;
+  g.globalAlpha = 0.7;
+  for (const [y1, y2] of [[150, 142], [162, 162]] as const) {
+    g.beginPath(); g.moveTo(96, y1); g.lineTo(38, y2); g.stroke();
+    g.beginPath(); g.moveTo(160, y1); g.lineTo(218, y2); g.stroke();
+  }
+  g.globalAlpha = 1;
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -271,10 +302,15 @@ export function emojiTexture(emoji: string, size = 256): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = size; c.height = size;
   const g = c.getContext("2d")!;
-  g.font = `${Math.round(size * 0.78)}px serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(emoji, size / 2, size * 0.54);
+  const ozel = ozelYuzCoz(emoji);
+  if (ozel) {
+    ozelYuzCiz(g, ozel, size / 2, size / 2, size * 0.8);
+  } else {
+    g.font = `${Math.round(size * 0.78)}px serif`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(emoji, size / 2, size * 0.54);
+  }
 
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

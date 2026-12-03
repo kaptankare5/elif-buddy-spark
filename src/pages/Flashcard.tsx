@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Navigate, Link } from "react-router-dom";
-import { getTopic, findItem } from "@/data/subjects";
+import { getTopic, getTopicById, findItem, subjectOfTopic } from "@/data/subjects";
 import { PageHeader } from "@/components/PageHeader";
 import { RouteHead } from "@/components/RouteHead";
 import { playItem, playFeedback } from "@/lib/audio";
@@ -26,6 +26,11 @@ import { AuditCard } from "@/components/AuditCard";
 import { pickAuditQuestion, type AuditQuestion } from "@/lib/auditQuestion";
 import { auditDue, noteQuestion, recordAudit } from "@/lib/audit";
 import type { ContentItem, SubjectId } from "@/data/types";
+import { EmojiView } from "@/components/EmojiView";
+import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
+import { useSubscription } from "@/hooks/useSubscription";
+import { isTopicFree } from "@/lib/premium";
+import { oyunSorusuCevaplandi } from "@/lib/soruTemposu";
 
 const NS = "quiz" as const;
 
@@ -33,6 +38,7 @@ const Flashcard = () => {
   const { subjectId, topicId } = useParams<{ subjectId: string; topicId: string }>();
   const topic = getTopic((subjectId as SubjectId) || "elifba", topicId || "");
   const tick = useSrsTick(NS);
+  const { isPremium, loading: aboneYukleniyor } = useSubscription();
 
   // Flashcard da test gibi YALNIZ açık (kilitli olmayan) harfleri sorar.
   const items = useMemo(
@@ -162,6 +168,8 @@ const Flashcard = () => {
     setBusy(true);
     const responseMs = Date.now() - startRef.current;
     const recTopic = reviewTopicRef.current ?? topic!.id;
+    // 🧠 Soru temposu: kart da günün soru yüküne girer (kısılmaz, yalnız sayılır).
+    oyunSorusuCevaplandi();
     // selfReport → "üretim kanıtı" (tam puan). Şık yok, yani ŞANSLA tutturma
     // yok; ama DOĞRULAMA da yok — çocuk cevabı gördükten sonra beyan ediyor.
     // Bu yüzden puan, 20 kartta bir gelen denetim kartının ölçtüğü GÜVEN
@@ -202,8 +210,12 @@ const Flashcard = () => {
     const h = (e: KeyboardEvent) => {
       if (denetim) return;   // denetim kartında kart kısayolları kapalı
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
-      else if (e.key === "ArrowRight") answer(true);
-      else if (e.key === "ArrowLeft") answer(false);
+      // ⚠️ YALNIZ ÇEVRİLMİŞ KARTTA: dokunmatikte düğmeler ve kaydırma ancak
+      // cevap görününce var. Klavye bu kurala uymuyordu — kart çevrilmeden
+      // → tuşu "Biliyorum" (üretim kanıtı, tam puan) yazıyordu (tarayıcıda
+      // ölçüldü).
+      else if (e.key === "ArrowRight") { if (flipped) answer(true); }
+      else if (e.key === "ArrowLeft") { if (flipped) answer(false); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -234,7 +246,28 @@ const Flashcard = () => {
     flip();
   };
 
-  const curTopicId = reviewTopicRef.current ?? topic!.id;
+  /**
+   * ⚠️ KAPILAR HESAPLAMALARDAN ÖNCE. `topic!.id` aşağıda okunuyordu ve
+   * geçersiz bir adreste (`/konu/yok/yok/flashcard`, eski yer imi) sayfa
+   * `undefined.id` ile ÇÖKÜYORDU — tarayıcıda bembeyaz ekran kaldı.
+   */
+  const ders = topic ? subjectOfTopic(topic.id) : undefined;
+  if (!topic || !ders) return <Navigate to="/" replace />;
+  if (!isTopicUnlocked(topic.id)) return <Navigate to={`/ders/${ders.id}`} replace />;
+  /**
+   * ⚠️ PRO KAPISI BURADA DA — konu sayfasıyla aynı kural. Konu sayfası kilitli
+   * konuyu "büyüğüne göster"e çeviriyordu ama Flashcard adresi kilidi
+   * deliyordu: ücretsiz kullanıcı Pro konunun kartlarını adresle açabiliyordu
+   * (tarayıcıda ölçüldü). Abonelik okunurken GERİ ÇEVİRMEZ: o sırada
+   * `isPremium` false görünür, Pro velinin çocuğu yenilemede atılırdı.
+   */
+  if (!isTopicFree(ders.id, topic.id)) {
+    if (aboneYukleniyor && !isPremium) return <SayfaYukleniyor />;
+    if (!isPremium) return <Navigate to={`/ders/${ders.id}?kilitli=${topic.id}`} replace />;
+  }
+  if (topic.noPractice) return <Navigate to={`/konu/${subjectId}/${topic.id}`} replace />;
+
+  const curTopicId = reviewTopicRef.current ?? topic.id;
   const level = current ? (getTopicSrs(NS, curTopicId)[skillOf(current)]?.level || 1) as Level : 1;
   const dragOpacity = Math.min(Math.abs(drag) / 120, 1);
 
@@ -316,7 +349,7 @@ const Flashcard = () => {
                   "relative w-full h-full transform-3d transition-transform duration-500 cursor-pointer",
                   flipped && "rotate-y-180",
                 )}
-                aria-label="Kartı çevir"
+                aria-label="Harfi çevir"
               >
                 {/* Ön yüz */}
                 <div className="absolute inset-0 backface-hidden rounded-3xl bg-card border-4 border-primary/25 shadow-elegant flex flex-col overflow-hidden">

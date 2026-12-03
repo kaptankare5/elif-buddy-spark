@@ -6,20 +6,27 @@
 // ilerler ve ileride beliren 3 büyük harf panosundan doğrusunun içinden geçer.
 // Doğru: puan + seri + bazen güç (jetpack / 2x / mıknatıs). Yanlış: kalp ve
 // puan kaybı + doğru cevap gösterilir. Cevaplar SRS ilerlemesine işlenir.
+import { kosuMetni as K } from "./_kosuMetin";
+import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { UyarlanirDpr } from "./_perf";
+import { AKSIYON_TEMPOSU, UyarlanirDpr, mobilKalite } from "./_perf";
 import * as THREE from "three";
+import { KART_TUVAL_AGIRLIK, KART_TUVAL_FONT, kartFontuHazir, kartFontunuYukle, ozelYuzCiz, ozelYuzCoz } from "@/lib/kartYuzu";
 import { PageHeader } from "@/components/PageHeader";
 import { playItem, playFeedback, gurultuDongusu, type SurekliSes } from "@/lib/audio";
-import { gamePool, pickWrongs, shuffle } from "./_shared";
+import { gamePool, getGameLang, pickWrongs, shuffle } from "./_shared";
 import { useAskLayer } from "./_askUI";
+import { acikSeritler, guvenliSeritler, hedefSeritSec, korunanKoridorda } from "./_kosuKoridor";
+import { isitmaCizimi, parcaParcaDerle } from "./_sahneHazirlik";
 import { okunurAd } from "@/lib/askMode";
 import { useRemedyOnGameOver } from "@/lib/remedial";
 import { recordLetterMastery } from "@/data/srs";
 import { enqueueRetryItem, getGameItemLevel, pickNextGameItem, recordGameAnswer } from "@/lib/gameProgress";
 import { useGameMode } from "@/lib/gameMode";
-import { zorlukAyari } from "@/lib/zorluk";
+import { zorlukAyari, carpmaHakki } from "@/lib/zorluk";
+import { EmojiView } from "@/components/EmojiView";
+import { getAge } from "@/lib/age";
 import { hareketKatsayisi, GUC_UYARI, nefesSaydamligi } from "@/lib/gameFeel";
 import { sfx, titre } from "@/lib/juice";
 import { gorevIlerlet, useGorevler, gorevMetni } from "@/lib/gorevler";
@@ -28,6 +35,12 @@ import { cn } from "@/lib/utils";
 import { Volume2, Heart, Pause, Play } from "lucide-react";
 import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
+import { AyarDugmesi } from "@/components/AyarDugmesi";
+import { ayarDinle, ayarPaneliAcik } from "@/lib/ayarPaneli";
+import { kosuHisiKur, kosuHizi, KOSU_KAMERA } from "./_kosuAyar";
+import {
+  GATE_Z, BASE_SPEED, MAX_SPEED, TRAIN_TOP,
+} from "./_kosuSabit";
 
 // ---- sabitler ----
 // Panolar büyütülünce (özellikle boy) şeritler de genişlemeli — yoksa komşu
@@ -53,30 +66,40 @@ const HIZ_CIZGILERI = [
   { x: 97, h: 26, d: 0.2, s: 0.52 }, { x: 90, h: 16, d: 0.52, s: 0.4 },
 ] as const;
 const WSCALE = LANE_GAP / OLD_LANE_GAP;
-const GATE_Z = -70;        // pano dalgasının doğduğu yerel z
+// (GATE_Z: `_kosuSabit.ts`.)
 const OBST_Z = -78;        // engel sırasının doğduğu yerel z
 const DESPAWN_Z = 16;
-const BASE_SPEED = 13;
-const MAX_SPEED = 24;
+// (BASE_SPEED: `_kosuSabit.ts`.)
+// (MAX_SPEED: `_kosuSabit.ts`.)
 // Görüş açısı: durunca 64°, tam hızda 73°. 9°'lik aralık ölçülü — daha
 // fazlası küçük ekranda harfleri kenara itip okunmaz yapıyor.
-const FOV_TABAN = 64, FOV_ARALIK = 9;
+// (Sayılar `KOSU_KAMERA.FOV_TABAN` / `FOV_ARALIK`ta, `_kosuAyar.ts`; 🎚️ ayar paneli.)
 // FOV ölçeğinin doyduğu hız — zorluk kademesi tavanı değiştirse de
 // görüntü aynı yerde doysun (Kolay'da da hızlanma hissedilsin).
 const SPEED_MAX_FOV = MAX_SPEED;
 
 // Tavan hıza kaç DOĞRU cevapta ulaşılsın (skor değil — bkz. hız rampası).
-const SPEED_FULL = 40;
+// (SPEED_FULL: `_kosuSabit.ts`.)
 const DT_MAX = 0.05;       // sekme arkaplandan dönünce ışınlanmayı önler
-const GRAVITY = -30;
-const JUMP_V = 11.6;       // tepe ≈ 2.24 — tren üstüne (1.7) rahat çıkar
-const TRAIN_TOP = 1.7;     // tren üstü koşu yüzeyi
+// (GRAVITY: `_kosuSabit.ts`.)
+// (JUMP_V: `_kosuSabit.ts`.)
+// (TRAIN_TOP: `_kosuSabit.ts`.)
 const RAMP_LEN = 3.4;
 const SLIDE_TIME = 0.8;
 const GHOST_TIME = 1.4;    // tökezleme sonrası hayalet süresi
 const JET_TIME = 4.5;
 const X2_TIME = 12;
 const MAG_TIME = 10;
+/** Şeride çekilme hızı (1/sn): `s.x += (hedef − x) · min(1, dt · k)`, ~0,23 sn'de %90. */
+// (SERIT_CEKIM: `_kosuSabit.ts`.)
+/**
+ * 🎚️ AYAR PANELİ (`_kosuAyar.ts`): oyun hızı, rampayı, şerit geçişini ve zıplamayı bu nesneden OKUR; panel
+ * sürgüsü nesnenin alanına yazar. Varsayılanlar `_kosuSabit.ts`tedir. Kamera sayıları `KOSU_KAMERA`da.
+ * (FOV ve hız çizgilerinin ölçeği `BASE_SPEED`/`SPEED_MAX_FOV` sabitlerinde kalır: hızı MUTLAK ölçer.)
+ * ARGÜMANSIZ çağrılır: varsayılanlar yalnız `_kosuSabit.ts`ten gelir (oyunda yerel kopya sabit panele
+ * sızamaz; bekçi `ayarOyunlar.test.ts` oyun modülünü yükleyip kayıtlı varsayılanları `_kosuSabit.ts` ile kıyaslar).
+ */
+const KH = kosuHisiKur();
 
 /**
  * GÜÇ SÜRESİ GÖSTERGESİ.
@@ -112,6 +135,8 @@ const RAIL_OFFSET = 0.55 * WSCALE;
 
 interface Sim {
   running: boolean;
+  /** Oyun akıyor mu (duraklatma ve bitiş); `running` = akis ve ayar paneli kapalı (🎚️, her karede). */
+  akis: boolean;
   speed: number;
   D: number;          // toplam alınan yol — dünya grubu bu kadar kayar
   lane: number;
@@ -167,7 +192,9 @@ function nearestLane(x: number): number {
 // Böylece derin çanaklı harfler (ج ح خ ع غ…) kesilmez, ufak harfler de
 // panoyu olabildiğince doldurur (uzaktan okunurluk).
 let MAX_ANISO = 4; // Canvas onCreated'da gerçek donanım değeriyle güncellenir
-const FONT_STACK = '"Amiri Quran", "Scheherazade New", "Traditional Arabic", serif';
+// ⚠️ Arayüzdeki kart yazı tipiyle AYNI (bkz. `KART_TUVAL_FONT` notu):
+// Arapça harfler yığındaki "Amiri Quran" ile, Latin yazılar Fredoka ile çizilir.
+const FONT_STACK = KART_TUVAL_FONT;
 const texCache = new Map<string, THREE.CanvasTexture>();
 function boardTexture(text: string, yazili = false): THREE.CanvasTexture {
   // ⚠️ Yazılı ve glif sürümleri AYRI önbelleklenir: aynı metin iki farklı
@@ -181,11 +208,11 @@ function boardTexture(text: string, yazili = false): THREE.CanvasTexture {
   const cH = Math.round(cW * (BOARD_H / BOARD_W));
   const c = document.createElement("canvas");
   c.width = cW; c.height = cH;
-  const g = c.getContext("2d")!;
-  // RTL yönü şart: harfler artık tatweel (ـ) ile sarılı geliyor, doğru
-  // bitişik şekli (init/med/fin) fontun kendi Arapça biçimlendirmesi
-  // seçsin diye — LTR'de tatweel bağlamı doğru kurulmuyor.
-  g.direction = "rtl";
+  // ⚠️ CPU'da çizilen tuval (`willReadFrequently`). Ölçüldü (Kasım 2026,
+  // `tools/perf/baslangic3b.cjs OYUN=subway YAZILIM=1 DENEY=tuvalcpu`): GPU'da
+  // rasterlanan tuvalde ~300 px'lik kart yazısı, doku ilk yüklenirken GPU sürecini
+  // bekletiyordu — yeni kapının geldiği kare 230-345 ms; CPU tuvalinde bu kare kalktı.
+  const g = c.getContext("2d", { willReadFrequently: true })!;
   // beyaz yuvarlak köşeli pano
   g.clearRect(0, 0, cW, cH);
   const r = 56;
@@ -201,10 +228,20 @@ function boardTexture(text: string, yazili = false): THREE.CanvasTexture {
   g.lineWidth = 18;
   g.strokeStyle = "#0f766e";
   g.stroke();
+  // ⚠️ ÖZEL YÜZ (11-20 sayıları, dikdörtgen, altıgen) metin değil çizim
+  // talimatı — fillText'e verilince panoda "num:17:#ec4899" yazıyordu.
+  const ozel = yazili ? null : ozelYuzCoz(text);
+  if (ozel) {
+    ozelYuzCiz(g, ozel, cW / 2, cH / 2, Math.min(cW, cH) - 52 * 2);
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = Math.min(16, MAX_ANISO);
+    texCache.set(key, t);
+    return t;
+  }
   // 1) ölçüm turu
   const base = 300;
   const fontOf = (px: number) =>
-    yazili ? `bold ${px}px system-ui, sans-serif` : `${px}px ${FONT_STACK}`;
+    yazili ? `bold ${px}px system-ui, sans-serif` : `${KART_TUVAL_AGIRLIK} ${px}px ${FONT_STACK}`;
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
   g.font = fontOf(base);
@@ -229,7 +266,8 @@ function boardTexture(text: string, yazili = false): THREE.CanvasTexture {
   g.fillText(text, cW / 2, y);
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = Math.min(16, MAX_ANISO);
-  texCache.set(key, t);
+  // Font yüklenmeden çizildiyse önbelleğe alma — yedek fontla kalıcı olurdu.
+  if (yazili || kartFontuHazir()) texCache.set(key, t);
   return t;
 }
 
@@ -282,9 +320,39 @@ function Sleepers({ sim }: { sim: React.MutableRefObject<Sim> }) {
 
 const BUILDING_COLORS = ["#f9a8d4", "#93c5fd", "#fcd34d", "#86efac", "#c4b5fd", "#fdba74"];
 
+/**
+ * Bina cephesi: beyaz zemin üstünde sıra sıra pencere (bir kısmı ışıklı).
+ * Doku BEYAZ çizilir, malzeme rengiyle ÇARPILIR — tek doku, her renk bina.
+ * ⚠️ Binalar düz renkli kutulardı (ekran taramasında "kutu şehir"); pencere
+ * "burası bir sokak" dedirtir ve kayan cephe hız hissini güçlendirir.
+ */
+let _pencereDoku: THREE.CanvasTexture | null = null;
+function pencereDokusu(): THREE.CanvasTexture {
+  if (_pencereDoku) return _pencereDoku;
+  const c = document.createElement("canvas");
+  c.width = 64; c.height = 64;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 64, 64);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
+    const isikli = (x + y * 3) % 3 === 0;
+    g.fillStyle = isikli ? "#fde68a" : "#94a3b8";
+    g.fillRect(8 + x * 30, 8 + y * 30, 18, 20);
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.fillRect(8 + x * 30, 8 + y * 30, 18, 4);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 3);
+  t.colorSpace = THREE.SRGBColorSpace;
+  _pencereDoku = t;
+  return t;
+}
+const CATI_RENK = ["#ef4444", "#f97316", "#0ea5e9", "#8b5cf6", "#64748b"];
+
 function Scenery({ sim }: { sim: React.MutableRefObject<Sim> }) {
+  const pencere = useMemo(() => pencereDokusu(), []);
   const defs = useMemo(() => {
-    const arr: { x: number; z: number; w: number; h: number; c: string; tree: boolean }[] = [];
+    const arr: { x: number; z: number; w: number; h: number; c: string; tree: boolean; cati: string; yaprak: string }[] = [];
     for (let i = 0; i < 9; i++) {
       for (const side of [-1, 1]) {
         arr.push({
@@ -293,7 +361,9 @@ function Scenery({ sim }: { sim: React.MutableRefObject<Sim> }) {
           w: 2.2 + Math.random() * 1.8,
           h: 2 + Math.random() * 4.5,
           c: BUILDING_COLORS[Math.floor(Math.random() * BUILDING_COLORS.length)],
-          tree: Math.random() < 0.3,
+          tree: Math.random() < 0.35,
+          cati: CATI_RENK[Math.floor(Math.random() * CATI_RENK.length)],
+          yaprak: Math.random() < 0.5 ? "#4cae5b" : "#3f9d4f",
         });
       }
     }
@@ -321,18 +391,22 @@ function Scenery({ sim }: { sim: React.MutableRefObject<Sim> }) {
               </mesh>
               <mesh position={[0, 1.9, 0]}>
                 <sphereGeometry args={[0.95, 12, 10]} />
-                <meshLambertMaterial color="#4cae5b" />
+                <meshLambertMaterial color={b.yaprak} />
+              </mesh>
+              <mesh position={[0.35, 2.45, 0.1]}>
+                <sphereGeometry args={[0.6, 10, 8]} />
+                <meshLambertMaterial color="#6cc56f" />
               </mesh>
             </>
           ) : (
             <>
               <mesh position={[0, b.h / 2, 0]}>
                 <boxGeometry args={[b.w, b.h, b.w]} />
-                <meshLambertMaterial color={b.c} />
+                <meshLambertMaterial color={b.c} map={pencere} />
               </mesh>
               <mesh position={[0, b.h + 0.12, 0]}>
                 <boxGeometry args={[b.w + 0.3, 0.24, b.w + 0.3]} />
-                <meshLambertMaterial color="#64748b" />
+                <meshLambertMaterial color={b.cati} />
               </mesh>
             </>
           )}
@@ -393,6 +467,15 @@ function Ground() {
         <planeGeometry args={[side, 150]} />
         <meshLambertMaterial color="#b7e3a6" />
       </mesh>
+      {/* Kaldırım bordürü: yol ile çimi ayıran açık şerit. ⚠️ Zemin KAYMAZ
+          (yalnız traversler kayar); bu yüzden zemine yalnız hareket YÖNÜNE
+          PARALEL süs konur — enine desen sabit durup "kayıyor" hissini bozar. */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} rotation-x={-Math.PI / 2} position={[s * (GROUND_HALF + 0.35), 0.0, -30]}>
+          <planeGeometry args={[0.7, 150]} />
+          <meshLambertMaterial color="#f1f5f9" />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -430,7 +513,7 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
   useFrame((st, dRaw) => {
     const s = sim.current;
     const d = Math.min(dRaw, DT_MAX);
-    s.x += (LANE_X[s.lane] - s.x) * Math.min(1, d * 10);
+    s.x += (LANE_X[s.lane] - s.x) * Math.min(1, d * KH.SERIT_CEKIM);
     const t = st.clock.elapsedTime;
     const running = s.running && s.grounded && s.jetT <= 0 && s.slideT <= 0;
     const bob = running ? Math.abs(Math.sin(t * 9)) * 0.09 : 0;
@@ -818,6 +901,35 @@ function GateBoard({ item, lane, y, elevated, showHint, resolution, fontTick, ya
   );
 }
 
+/**
+ * KAPI PROGRAMLARININ KALICI ÖRNEĞİ — kameranın ARKASINDA, hiç çizilmeyen bir pano
+ * (ipucu parlaması ve çözüm zemini dahil). Ölçüldü (Kasım 2026, `tools/perf/baslangic3b.cjs
+ * OYUN=subway PROG=1`): her kapı kendi malzemelerini kurup sökülürken siliyordu; son kapı
+ * gidince program da SİLİNİYOR, sıradaki kapı (yeni soru) onu yarış ortasında senkron yeniden
+ * derliyordu (~90 ms masaüstünde, yazılım GPU'sunda çok daha uzun). Bu örnek programları
+ * canlı tutar; menüdeyken (Başla'dan önce) karelere bölünerek derlenir ve ısıtılır.
+ * (İlk kapıdaki ~300 ms'lik yazılım-GPU karesi programdan değil kart tuvalinden: `boardTexture`.)
+ * Oynanışa hiçbir etkisi yok: çarpışmasız, simülasyona bağlı değil.
+ */
+const ORNEK_KART = { id: "__kosu-ornek", emoji: "?" } as unknown as ContentItem;
+function KapiOrnegi() {
+  const kok = useRef<THREE.Group>(null!);
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let bitti = false;
+    parcaParcaDerle(gl, [{ kok: kok.current, kamera: camera, sahne: scene, hedef: null }], () => bitti)
+      .then(() => { if (!bitti) isitmaCizimi(gl, scene, () => gl.render(scene, camera)); });
+    return () => { bitti = true; };
+  }, [gl, scene, camera]);
+  return (
+    // Kamera z=8.6'da −Z'ye bakar: +40 tamamen arkasında kalır (kadraj elemesi çizmez).
+    <group ref={kok} position={[0, 0, 40]}>
+      <GateBoard item={ORNEK_KART} lane={1} y={BOARD_GAP + BOARD_H / 2} elevated={false} showHint
+        resolution={{ lane: 1, correct: true }} fontTick={0} yazili={false} />
+    </group>
+  );
+}
+
 // ================= simülasyon (tek döngü) =================
 
 interface DirectorProps {
@@ -825,7 +937,8 @@ interface DirectorProps {
   entsRef: React.MutableRefObject<Ent[]>;
   worldRef: React.MutableRefObject<THREE.Group | null>;
   gateActive: React.MutableRefObject<boolean>;
-  onSpawnGate: () => void;
+  /** Doğru cevabın konabileceği şeritler — bkz. `_kosuKoridor.ts`. */
+  onSpawnGate: (guvenli: number[]) => void;
   onSpawnRow: (localZ: number) => void;
   onAirCoins: () => void;
   onGateCross: (id: number) => void;
@@ -847,7 +960,7 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
    * savrulur, beyin "hızlanıyorum" der. Çarpınca ters yönde kısa bir darbe
    * (içeri büzülme) vuruşun ağırlığını taşır.
    */
-  const fovRef = useRef(FOV_TABAN);
+  const fovRef = useRef(KOSU_KAMERA.FOV_TABAN);
   const cleanupT = useRef(0.5);
   // ⚠️ PerspectiveCamera olarak daraltılıyor: R3F'in `camera` tipi ortografik
   // de olabiliyor, `fov` orada yok. Sahne perspektif kamerayla kuruluyor.
@@ -855,6 +968,9 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
 
   useFrame((st, dRaw) => {
     const s = sim.current;
+    // 🎚️ Ayar paneli açıkken (yalnız yönetici / test araçları) dünya DURUR; kamera aşağıda yine yazılır
+    // (kamera sürgüsü duran sahnede görünsün).
+    s.running = s.akis && !ayarPaneliAcik();
     const d = Math.min(dRaw, DT_MAX);
 
     // kamera — şeritler genişlediği için biraz geride ve yukarıda durur
@@ -884,8 +1000,9 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
      * hız çizgileriyle. Kamera yalnız ÇARPMADA sarsılıyor — o an gerçek bir
      * olay olduğu için beklenen bir hareket, kullanıcı da onu beğendi.
      */
-    camera.position.set(shakeX, 4.7 + s.y * 0.3 + shakeY, 8.6);
-    camera.lookAt(0, 1.5 + s.y * 0.25, -10);
+    // Sayılar `KOSU_KAMERA`dan (🎚️; varsayılanlar eski satır içi 4.7 / 8.6 / 1.5 / -10).
+    camera.position.set(shakeX, KOSU_KAMERA.Y + s.y * 0.3 + shakeY, KOSU_KAMERA.Z);
+    camera.lookAt(0, KOSU_KAMERA.BAKIS_Y + s.y * 0.25, KOSU_KAMERA.BAKIS_Z);
     camera.rotation.z = 0;   // ufuk DÜZ — yatış yok
     // Hıza bağlı görüş açısı + çarpma darbesi.
     // ⚠️ DARBE AYRI BİR SAYAÇ DEĞİL, `s.shake`ten TÜRETİLİR: sarsıntı üç ayrı
@@ -896,7 +1013,7 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
     // ⚠️ FOV oynaması baş dönmesinin bilinen tetikleyicisi (Xbox erişilebilirlik
     // kılavuzu FOV ayarını doğrudan sayıyor) — hareket azaltmada kısılır.
     const hK = hareketKatsayisi();
-    const hedefFov = FOV_TABAN + (FOV_ARALIK * hizK - tr * 7) * hK;
+    const hedefFov = KOSU_KAMERA.FOV_TABAN + (KOSU_KAMERA.FOV_ARALIK * hizK - tr * 7) * hK;
     fovRef.current += (hedefFov - fovRef.current) * Math.min(1, d * 6);
     if (Math.abs(camera.fov - fovRef.current) > 0.01) {
       camera.fov = fovRef.current;
@@ -962,7 +1079,7 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
       if (wasGrounded && support > s.y && support - s.y < 0.6) {
         s.y = support; // rampada yürüyerek tırman
       }
-      s.vy += GRAVITY * d;
+      s.vy -= KH.YERCEKIMI * d;
       s.y += s.vy * d;
       if (s.y <= support) { s.y = support; s.vy = 0; s.grounded = true; }
       else s.grounded = false;
@@ -1003,7 +1120,8 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
     if (!gateActive.current && s.jetT <= 0) {
       gateCool.current -= d;
       if (gateCool.current <= 0) {
-        // panonun önü açık mı? (yerel -72..-54 bandı boş olmalı)
+        // (1) panonun ÖNÜ açık mı? (yerel -74..-52 bandı boş olmalı) — üç şık
+        // da okunabilir ve girilebilir olsun.
         let blocked = false;
         for (const e of ents) {
           if (e.kind === "gate" || e.kind === "coins") continue;
@@ -1011,10 +1129,16 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
           const back = wz - (e.len ?? 0);
           if (back < -52 && wz > -74) { blocked = true; break; }
         }
-        if (!blocked) {
+        // (2) ⚠️ PANONUN ARKASI da hesaba katılır: doğru cevabı verebilmek
+        // için çocuk o şeride GİRMEK zorunda, kapının hemen ardındaki tren de
+        // o yüzden kaçınılmaz olur (kullanıcı bildirdi: "tam o şıktan tren
+        // çıktı"). Yönetmen hangi şeritlerin sonuna kadar temiz olduğunu
+        // ölçer; hiçbiri değilse kapı beklesin, panonun arkası boşalsın.
+        const guvenli = blocked ? [] : guvenliSeritler(ents, s.D, GATE_Z, s.speed);
+        if (guvenli.length) {
           gateActive.current = true;
           gateCool.current = 1.6;
-          onSpawnGate();
+          onSpawnGate(guvenli);
         } else {
           gateCool.current = 0.35;
         }
@@ -1062,11 +1186,38 @@ const SubwayGame = () => {
   const isSuper = mode === "super";
 
   const sim = useRef<Sim>({
-    running: false, speed: BASE_SPEED, D: 0, lane: 1, x: 0, y: 0, vy: 0,
+    running: false, akis: false, speed: KH.BASE_SPEED, D: 0, lane: 1, x: 0, y: 0, vy: 0,
     grounded: true, slideT: 0, ghostT: 0, slowT: 0, jetT: 0, x2T: 0, magT: 0, shake: 0,
   });
   const worldRef = useRef<THREE.Group | null>(null);
   const gateActive = useRef(false);
+  /**
+   * DOĞRU CEVABIN ŞERİDİ — engel serpilirken korunan şerit. İki hâli var:
+   *   `localZ: null` → kapı HENÜZ DOĞMADI, şerit ÖNDEN REZERVE edildi.
+   *   `localZ: sayı` → kapı doğdu, koruma artık onun koridoruyla sınırlı.
+   *
+   * ⚠️ REZERVE ŞART. Yalnız kapı doğarken denetim yapsaydık, üç şeridi birden
+   * dolduran dizilişlerde kapı sürekli beklerdi: ölçüldü (kosuKapi.mts, Zor)
+   * kapı/dk 4.7 → 2.8, yani çocuk dakikada ÜÇTE BİR daha az soru görüyordu —
+   * adaletin bedelini öğrenme ödemiş olurdu. Şerit önceden ayrılınca kapı
+   * beklemiyor; engeller öteki şeritlere KAYDIĞI için (atlanmıyor) oyun da
+   * kolaylaşmıyor (7.1 engel/100 birim aynı) ve kapı/dk 5.3'e çıkıyor.
+   *
+   * ⚠️ Rezerve YALNIZ TRENDEN korur; bariyerler korunan şeride de girer.
+   * Hepsini kapatsaydık o şerit boş bir otoban olur, çocuk soruyu dinlemeden
+   * "açık şeride gir" diye oynardı (bkz. `acikSeritler`).
+   *
+   * ⚠️ `entsRef` render sonrası güncellendiği için (bir kare gecikme) kapıyı
+   * listeden aramak yetmez: kapının doğduğu karede serpilen engel korumasız
+   * kalırdı. Bu ref `spawnGate` içinde EŞ ZAMANLI yazılır.
+   */
+  const kapiKoruma = useRef<{ lane: number; localZ: number | null } | null>(
+    { lane: Math.floor(Math.random() * 3), localZ: null },
+  );
+  /** Sıradaki kapı için rastgele bir şerit ayır (kapı kapanır kapanmaz). */
+  const rezerveEt = useCallback(() => {
+    kapiKoruma.current = { lane: Math.floor(Math.random() * 3), localZ: null };
+  }, []);
   // ⚠️ Şimşek plakası oyun alanının ÜSTÜNE değil, BAŞLIK şeridine konur —
   // kullanıcı şartı: "yolu kapatmasın, görsün". Kapı panolarında yazılı ad,
   // glif ise yol ŞERİDİNİN ÜSTÜNDEKİ tabelada durur.
@@ -1083,7 +1234,7 @@ const SubwayGame = () => {
   const [correctCount, setCorrectCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const zorluk = useRef(zorlukAyari());
-  const [lives, setLives] = useState(zorluk.current.can);
+  const [lives, setLives] = useState(() => carpmaHakki(getAge(), zorluk.current.can));
   const [paused, setPaused] = useState(true);
   const [started, setStarted] = useState(false);
   const [gameOver, setGameOver] = useState(false);
@@ -1102,7 +1253,7 @@ const SubwayGame = () => {
   // Oyun bitince (öldü) bekleyen telafi açılır — oyunun ortasında asla.
   useRemedyOnGameOver(gameOver);
   const [question, setQuestion] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{ text: string; tone: "good" | "bad" | "power" } | null>(null);
+  const [banner, setBanner] = useState<{ text: string; tone: "good" | "bad" | "power"; kart?: ContentItem } | null>(null);
   const [pu, setPu] = useState<{ jet: number; x2: number; mag: number }>({ jet: 0, x2: 0, mag: 0 });
   /** Hız çizgisi katmanı — şeffaflığı doğrudan DOM'a yazılır (bkz. aralık). */
   const hizRef = useRef<HTMLDivElement>(null);
@@ -1112,7 +1263,10 @@ const SubwayGame = () => {
 
   useEffect(() => { entsRef.current = ents; }, [ents]);
   useEffect(() => { streakRef.current = streak; }, [streak]);
-  useEffect(() => { sim.current.running = !paused && !gameOver; }, [paused, gameOver]);
+  useEffect(() => {
+    sim.current.akis = !paused && !gameOver;
+    sim.current.running = sim.current.akis && !ayarPaneliAcik();
+  }, [paused, gameOver]);
   // HIZ RAMPASI — kullanıcı şartı: "doğru yaptıkça hemen çok hızlanmasın".
   // Eskiden `BASE + score * 0.05` idi: doğru cevap 10-20 puan (2X ile 40)
   // getirdiği için çocuk 6-11 doğruda tavan hıza çıkıyordu, oyun bir anda
@@ -1123,19 +1277,19 @@ const SubwayGame = () => {
   // ⚠️ ZORLUK BANDI RAMPANIN ÜSTÜNE BİNER, onun YERİNE geçmez: buradaki t²
   // eğrisi kullanıcı şartıydı ("hemen çok hızlanmasın"), zorluk yalnız bandın
   // iki ucunu (başlangıç ve tavan) ve tavana varış mesafesini kaydırır.
-  useEffect(() => {
-    const z = zorluk.current;
-    const t = Math.min(1, correctCount / (SPEED_FULL * (z.tavanDogru / 25)));
-    const tabanHiz = BASE_SPEED * z.baslangic;
-    const tavanHiz = MAX_SPEED * (z.tavan / 1.8);
-    sim.current.speed = tabanHiz + (tavanHiz - tabanHiz) * (t * t * 0.45 + t * 0.55);
-  }, [correctCount]);
+  // Formül `kosuHizi`te (`_kosuAyar.ts`; değişmedi). 🎚️ Hız sürgüsü kımıldayınca da yeniden hesaplanır.
+  const dogruRef = useRef(0);
+  const hizUygula = useCallback(() => {
+    sim.current.speed = kosuHizi(KH, zorluk.current, dogruRef.current);
+  }, []);
+  useEffect(() => { dogruRef.current = correctCount; hizUygula(); }, [correctCount, hizUygula]);
+  useEffect(() => ayarDinle(hizUygula), [hizUygula]);
 
-  // Arapça font geç yüklendiyse pano dokularını tazele
+  // Kart fontu geç yüklendiyse pano dokularını tazele
   useEffect(() => {
     let alive = true;
     try {
-      document.fonts.load('330px "Amiri Quran"', "بَ").then(() => {
+      kartFontunuYukle().then(() => {
         if (alive) { texCache.clear(); setFontTick((t) => t + 1); }
       });
     } catch { /* ignore */ }
@@ -1178,9 +1332,11 @@ const SubwayGame = () => {
     return () => { clearInterval(id); ruzgar?.dur(); };
   }, []);
 
-  const showBanner = useCallback((text: string, tone: "good" | "bad" | "power", ms = 1600) => {
+  // `kart`: yanlış kapıda doğru cevabın YÜZÜ. Bu oyunda yazılı şık yoktur; "Doğrusu: Dog" yazısı okuyamayan çocuğa
+  // bir şey söylemiyordu (kapı klibi, 14 Kasım 2026). Kural `oyun-3b.md`.
+  const showBanner = useCallback((text: string, tone: "good" | "bad" | "power", ms = 1600, kart?: ContentItem) => {
     if (bannerTimer.current) clearTimeout(bannerTimer.current);
-    setBanner({ text, tone });
+    setBanner({ text, tone, kart });
     bannerTimer.current = setTimeout(() => setBanner(null), ms);
   }, []);
 
@@ -1190,22 +1346,33 @@ const SubwayGame = () => {
     setEnts((prev) => [...prev, ...items]);
   }, []);
 
-  const spawnGate = useCallback(() => {
+  const spawnGate = useCallback((guvenli: number[]) => {
     const pool = gamePool();
-    if (pool.length < 3) { gateActive.current = false; return; }
+    if (pool.length < 3) { gateActive.current = false; rezerveEt(); return; }
     // "Öğret" modu: kapılar İKİŞERLİ — önce ÖĞRETME kapısı (üç panoda da aynı
     // harf, geçerken adını söyler), hemen ardından AYNI harfin sınama kapısı.
     const target = pickNextGameItem(pool) || pool[0];
     const a = askRef.current;
     // Yazılı modda çeldirici ADA göre seçilir ve aynı adı taşıyan elenir
     // (ثَ ile سَ ikisi de "se" — ikisi birden panoda olursa iki doğru cevap).
-    const wrongs = a.yazili
+    // ⚠️ Karar HEDEFE göre (`yaziliSoru`): yazılı modda adı olmayan kart
+    // (sayı, harf) klasik soruya düşer — önceki sorunun modu burada okunmaz.
+    const wrongs = a.yaziliSoru(target)
       ? a.ayriAdlar(a.celdiriciler(pool, target, 2), 2)
       : pickWrongs(pool, target, 2, { distinctEmoji: true });
-    if (wrongs.length < 2) { gateActive.current = false; return; }
+    if (wrongs.length < 2) { gateActive.current = false; rezerveEt(); return; }
     const items = shuffle([target, ...wrongs]);
-    const targetLane = items.findIndex((i) => i.id === target.id);
     const s = sim.current;
+    // ⚠️ DOĞRU CEVAP RASTGELE ŞERİDE DEĞİL, GÜVENLİ ŞERİDE DURUR. Yönetmen
+    // kapıdan sonrası da temiz olan şeritleri ölçüp veriyor; hedef onlardan
+    // birine TAŞINIR (yanlışla yer değiştirir), sıra yine karışık kalır.
+    // Doğru cevap = açık yol; engel yalnız yanlış şeritlerde olabilir ve
+    // çocuk oraya mecbur değil, kendi gidiyor.
+    const secim = guvenli.length ? guvenli : [0, 1, 2];
+    const acik = acikSeritler(entsRef.current, s.D, GATE_Z, s.speed);
+    const targetLane = hedefSeritSec(secim, acik, kapiKoruma.current?.lane ?? null);
+    const suanki = items.findIndex((i) => i.id === target.id);
+    [items[suanki], items[targetLane]] = [items[targetLane], items[suanki]];
     const localZ = GATE_Z - s.D;
     const noOncoming = !entsRef.current.some((e) => e.kind === "oncoming");
     const lanesOk = [0, 1, 2].every((l) => localZ + 13 <= laneEnd.current[l] - 10);
@@ -1229,10 +1396,11 @@ const SubwayGame = () => {
       }
     }
     batch.push({ id: UID++, kind: "gate", localZ, target, items, targetLane, elevated, crossed: false, resolution: null });
+    kapiKoruma.current = { lane: targetLane, localZ };   // koruma artık koridorla sınırlı
     addEnts(batch);
     setQuestion(target.translit || target.label);
     void askRef.current.sor(target);
-  }, [score, addEnts]);
+  }, [score, addEnts, rezerveEt]);
 
   const spawnRow = useCallback((localZ: number) => {
     const batch: Ent[] = [];
@@ -1242,7 +1410,25 @@ const SubwayGame = () => {
     const oncomingLanes = new Set(
       entsRef.current.filter((e) => e.kind === "oncoming").map((e) => e.lane!),
     );
-    const lanes = shuffle([0, 1, 2]);
+    // ⚠️ AÇIK KAPININ DOĞRU ŞERİDİ KORUNUR. Kapı kurulurken o şerit sonuna
+    // kadar temizdi; sonradan oraya engel serpersek aynı haksızlık geri gelir
+    // (çocuk doğru cevaba girip trene çarpar), yalnız sırası değişmiş olur.
+    const koruma = kapiKoruma.current;
+    const rowWz = sim.current.D + localZ;
+    const korunuyor = (l: number, len: number, tip: "sert" | "yumusak") => {
+      if (!koruma || l !== koruma.lane) return false;
+      // rezerve (kapı doğmadı): yalnız TRENDEN koru — bariyer girebilir
+      if (koruma.localZ === null) return tip === "sert";
+      return korunanKoridorda(sim.current.D + koruma.localZ, rowWz, len, tip, sim.current.speed);
+    };
+    // ⚠️ KORUNAN ŞERİT ATLANMAZ, ELENİR. `continue` deseydik o sırada bir
+    // engel eksik doğardı ve oyun kendiliğinden kolaylaşırdı; şeridi listeden
+    // çıkarınca engel yine doğar, yalnız başka şeride kayar. Ölçüm bunu
+    // doğruluyor: engel yoğunluğu 7.1/100 birim, düzeltmeden önceki 7.3 ile
+    // aynı (`tools/perf/kosuKapi.mts`). Uzunluk olarak en uzun treni (12)
+    // veriyoruz — koridor denetimi kötümser tarafta kalsın.
+    const serbestSeritler = [0, 1, 2].filter((l) => !korunuyor(l, 12, "sert"));
+    const lanes = shuffle(serbestSeritler.length ? serbestSeritler : [0, 1, 2]);
     const kind = Math.random();
 
     if (kind < 0.34) {
@@ -1262,10 +1448,15 @@ const SubwayGame = () => {
           batch.push({ id: UID++, kind: "coins", lane: l, localZ: localZ - len + 2, count: c, y: TRAIN_TOP + 0.7, taken: Array.from({ length: c }, () => false) });
         }
       }
-    } else if (kind < 0.48 && oncomingLanes.size === 0 && score >= 10) {
+    } else if (kind < 0.48 && oncomingLanes.size === 0 && koruma?.localZ == null && score >= 10) {
       // Karşıdan gelen tren (aynı anda en fazla 1). İleri doğru tüm sahayı
       // kat edeceği için şeridinde HİÇ park treni olmamalı — yoksa içinden
       // geçip üstteki oyuncuya haksız çarpar.
+      // ⚠️ EKRANDA KAPI VARKEN HİÇ DOĞMAZ: dünyadan 9 birim/sn hızlı gittiği
+      // için hangi şeritte doğarsa doğsun kapının koridorunu süpürür; "şu an
+      // başka şeritte" demek bir işe yaramaz (bkz. `karsiTrenSupuruyor`).
+      // Kapı henüz doğmadıysa serbest — o zaman da kapı, karşı tren geçene
+      // kadar bekler, ikisi sırayla gelir.
       const l = lanes.find((cand) =>
         laneClear(cand, 5) &&
         !entsRef.current.some((e) => e.kind === "train" && e.lane === cand),
@@ -1275,19 +1466,23 @@ const SubwayGame = () => {
         usedLanes.add(l);
       }
     } else if (kind < 0.74) {
-      // alçak bariyer (zıpla) — 1-2 şerit
+      // alçak bariyer (zıpla) — 1-2 şerit. Bariyer şerit değiştirmeyi
+      // GEREKTİRMEDİĞİ için korunan şeride de girebilir; yalnız doğmuş
+      // kapının koridoru (kısa yumuşak pay) dışarıda tutulur.
       const n = Math.random() < 0.4 ? 2 : 1;
-      for (let i = 0; i < n; i++) {
-        const l = lanes[i];
+      const bar = shuffle([0, 1, 2]).filter((l) => !korunuyor(l, 0, "yumusak"));
+      for (let i = 0; i < n && i < bar.length; i++) {
+        const l = bar[i];
         if (!laneClear(l)) continue;
         batch.push({ id: UID++, kind: "low", lane: l, localZ });
         usedLanes.add(l);
       }
     } else {
-      // üst tabela (kay) — 1-2 şerit
+      // üst tabela (kay) — 1-2 şerit (bariyerle aynı gerekçe)
       const n = Math.random() < 0.4 ? 2 : 1;
-      for (let i = 0; i < n; i++) {
-        const l = lanes[i];
+      const bar = shuffle([0, 1, 2]).filter((l) => !korunuyor(l, 0, "yumusak"));
+      for (let i = 0; i < n && i < bar.length; i++) {
+        const l = bar[i];
         if (!laneClear(l)) continue;
         batch.push({ id: UID++, kind: "overhead", lane: l, localZ });
         usedLanes.add(l);
@@ -1315,7 +1510,7 @@ const SubwayGame = () => {
     const gate = entsRef.current.find((e) => e.id === gateId);
     if (!gate || gate.resolution) return;
     const s = sim.current;
-    if (s.jetT > 0) { gateActive.current = false; return; } // uçarken pas
+    if (s.jetT > 0) { gateActive.current = false; rezerveEt(); return; } // uçarken pas
     const lane = nearestLane(s.x);
     const correct = lane === gate.targetLane;
     recordLetterMastery(gate.target!.id, correct);
@@ -1325,6 +1520,7 @@ const SubwayGame = () => {
     });
     setEnts((prev) => prev.map((e) => (e.id === gateId ? { ...e, resolution: { lane, correct } } : e)));
     gateActive.current = false;
+    rezerveEt();   // sıradaki kapının şeridini hemen ayır (bkz. kapiKoruma)
 
     if (correct) {
       playFeedback(true);
@@ -1341,26 +1537,24 @@ const SubwayGame = () => {
       setScore((sc) => sc + (10 + Math.min(streakRef.current, 5) * 2) * (s.x2T > 0 ? 2 : 1));
       if (s.jetT <= 0 && s.x2T <= 0 && s.magT <= 0) {
         const r = Math.random();
-        if (r < 0.15) { s.jetT = JET_TIME; sfx("guc"); titre("basari"); showBanner("🚀 JETPACK! Altınları topla!", "power", 1800); }
-        else if (r < 0.28) { s.x2T = X2_TIME; sfx("guc"); titre("basari"); showBanner("⭐ 2X PUAN!", "power"); }
-        else if (r < 0.42) { s.magT = MAG_TIME; sfx("guc"); titre("basari"); showBanner("🧲 MIKNATIS!", "power"); }
+        if (r < 0.15) { s.jetT = JET_TIME; sfx("guc"); titre("basari"); showBanner(K("jetpack"), "power", 1800); }
+        else if (r < 0.28) { s.x2T = X2_TIME; sfx("guc"); titre("basari"); showBanner(K("puan2x"), "power"); }
+        else if (r < 0.42) { s.magT = MAG_TIME; sfx("guc"); titre("basari"); showBanner(K("miknatis"), "power"); }
       }
     } else {
       playFeedback(false);
       titre("hata");
       setStreak(0);
-      setScore((sc) => Math.max(0, sc - 5));
+      // Puan GERİ GİTMEZ (yanlış cevap ceza getirmez): eskiden burada 5 puan siliniyordu.
       s.shake = 0.5;   // sarsıntı + görüş açısı darbesi (Scene türetiyor)
       // Yanlış cevaplanan harf, moddan bağımsız olarak tekrar sorulsun.
       enqueueRetryItem(gate.target!);
-      showBanner(`Doğrusu: ${gate.target!.translit || gate.target!.label}`, "bad", 1800);
-      setLives((l) => {
-        const nl = l - 1;
-        if (nl <= 0) setGameOver(true);
-        return nl;
-      });
+      showBanner("", "bad", 1900, gate.target!);
+      // ⚠️ Yanlış cevap CAN GÖTÜRMEZ (kullanıcı kararı): bilgi hatası cezalandırılmaz, karakter yalnız yavaşlar.
+      // Can yalnız engele çarpınca gider (`stumble`, `carpmaHakki`).
+      s.slowT = 1.2;
     }
-  }, [showBanner, isSuper]);
+  }, [showBanner, isSuper, rezerveEt]);
 
   const stumble = useCallback(() => {
     sfx("carp");
@@ -1420,7 +1614,7 @@ const SubwayGame = () => {
   const jump = useCallback(() => {
     const s = sim.current;
     if (!s.running || s.jetT > 0) return;
-    if (s.grounded) { s.vy = JUMP_V; s.grounded = false; s.slideT = 0; sfx("zipla"); }
+    if (s.grounded) { s.vy = KH.JUMP_V; s.grounded = false; s.slideT = 0; sfx("zipla"); }
   }, []);
   const slide = useCallback(() => {
     const s = sim.current;
@@ -1439,21 +1633,24 @@ const SubwayGame = () => {
 
   const reset = useCallback(() => {
     zorluk.current = zorlukAyari();
-    setEnts([]); setScore(0); setStreak(0); setLives(zorluk.current.can); setCorrectCount(0);
+    setEnts([]); setScore(0); setStreak(0); setLives(carpmaHakki(getAge(), zorluk.current.can)); setCorrectCount(0);
     setGameOver(false); setPaused(true); setStarted(false);
     setQuestion(null); setBanner(null); setPu({ jet: 0, x2: 0, mag: 0 });
     gateActive.current = false;
+    rezerveEt();
     laneEnd.current = [99, 99, 99];
     sim.current = {
-      running: false, speed: BASE_SPEED, D: 0, lane: 1, x: 0, y: 0, vy: 0,
+      running: false, akis: false, speed: KH.BASE_SPEED, D: 0, lane: 1, x: 0, y: 0, vy: 0,
       grounded: true, slideT: 0, ghostT: 0, slowT: 0, jetT: 0, x2T: 0, magT: 0, shake: 0,
     };
     if (worldRef.current) worldRef.current.position.z = 0;
-  }, []);
+  }, [rezerveEt]);
 
   // klavye
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
+      // 🎚️ Ayar paneli açıkken tuş oyuna gitmez (odaktaki sürgüde ok tuşu şerit değiştirmesin).
+      if (ayarPaneliAcik()) return;
       if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); move(-1); }
       else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); move(1); }
       else if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") {
@@ -1470,11 +1667,14 @@ const SubwayGame = () => {
   // dokunma: 4 yönlü kaydırma + kenar dokunuşu
   const ptr = useRef<{ x: number; y: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
+    // 🎚️ Panel açıkken dokunuş oyuna gitmez (başlatma, şerit, soru tekrarı yok).
+    if (ayarPaneliAcik()) { ptr.current = null; return; }
     ptr.current = { x: e.clientX, y: e.clientY };
   };
   const onPointerUp = (e: React.PointerEvent) => {
     const p = ptr.current;
     ptr.current = null;
+    if (ayarPaneliAcik()) return;
     if (paused && !gameOver) { start(); return; }
     if (!p) return;
     const dx = e.clientX - p.x;
@@ -1501,23 +1701,27 @@ const SubwayGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="🏃 ElifBa Koşusu" backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🏃 ${currentGameTitle("subway", "ElifBa Koşusu")}`} backTo="/oyunlar" centered onReset={reset} />
+        {/* 🎚️ Ayar paneli düğmesi — yalnız yönetici / test araçları; oyun alanının DIŞINDA (alanın parmak
+            olayları kaydırma ve kenar dokunuşu sayılır, düğmeye basmak şerit değiştirmesin). */}
+        <AyarDugmesi oyun="subway" konum="left-2 top-[92%]" />
 
         <div className="mb-2 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-success/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Puan</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{K("puan")}</div>
             <div className="text-xl font-extrabold text-success">{score}</div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-destructive/30 flex flex-col items-center">
-            <div className="text-[10px] font-bold text-muted-foreground">Can</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{K("can")}</div>
             <div className="flex gap-0.5 mt-0.5">
-              {Array.from({ length: 3 }).map((_, i) => (
+              {/* Kalp sayısı HAKTAN gelir (yaşa göre 1 ya da 3-4); eskiden hep 3 çiziliyordu. */}
+              {Array.from({ length: carpmaHakki(getAge(), zorluk.current.can) }).map((_, i) => (
                 <Heart key={i} className={cn("h-4 w-4", i < lives ? "fill-destructive text-destructive" : "text-muted")} />
               ))}
             </div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-warning/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Seri</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{K("seri")}</div>
             <div className="text-xl font-extrabold text-warning">🔥{streak}</div>
           </div>
         </div>
@@ -1539,7 +1743,7 @@ const SubwayGame = () => {
               className="flex items-center gap-3 rounded-2xl bg-card border-2 border-primary/40 px-5 py-2 shadow-card active:scale-95"
             >
               <span className="text-xs font-bold text-muted-foreground">
-                {ask.yazili ? "👁️ Harfin adını seç:" : "🎯 Sesi dinle, doğru raya geç:"}
+                {ask.yazili ? K("kartinAdiniSec") : K("sesiDinleGec")}
               </span>
               {/* ⚠️ HARFİN ADI YAZILMAZ. `question` = harfin Türkçe okunuşu
                   ("Fe"); okuyabilen çocuk için sorunun CEVABI. Klasik modda
@@ -1560,11 +1764,21 @@ const SubwayGame = () => {
         >
           <Canvas
             dpr={[1, 1.75]}
-            gl={{ antialias: true, powerPreference: "high-performance" }}
-            camera={{ fov: 64, near: 0.1, far: 115, position: [0, 4.7, 8.6] }}
-            onCreated={({ gl }) => { MAX_ANISO = gl.capabilities.getMaxAnisotropy(); }}
+            gl={{ antialias: mobilKalite().antialias, powerPreference: "high-performance" }}
+            camera={{ fov: KOSU_KAMERA.FOV_TABAN, near: 0.1, far: 115, position: [0, KOSU_KAMERA.Y, KOSU_KAMERA.Z] }}
+            onCreated={({ gl }) => {
+              MAX_ANISO = gl.capabilities.getMaxAnisotropy();
+              // 🧪 YALNIZ GELİŞTİRMEDE: takılma ölçümü (`tools/perf/baslangic3b.cjs`, OYUN=subway).
+              if (import.meta.env.DEV) {
+                (window as unknown as { __kosu?: unknown }).__kosu = {
+                  renderer: gl,
+                  get ctrl() { return sim.current; },
+                  get gates() { return entsRef.current.filter((e) => e.kind === "gate"); },
+                };
+              }
+            }}
           >
-            <UyarlanirDpr min={1} max={1.75} />
+            <UyarlanirDpr min={1} max={1.75} ayar={AKSIYON_TEMPOSU} />
             <color attach="background" args={["#bfe4f7"]} />
             <fog attach="fog" args={["#bfe4f7", 40, 95]} />
             <ambientLight intensity={0.85} />
@@ -1575,6 +1789,7 @@ const SubwayGame = () => {
             <Scenery sim={sim} />
             <Clouds sim={sim} />
             <Player sim={sim} />
+            <KapiOrnegi />
             <group ref={worldRef}>
               {ents.map((e) => {
                 switch (e.kind) {
@@ -1583,7 +1798,7 @@ const SubwayGame = () => {
                   case "low": return <LowBarrierEnt key={e.id} e={e} />;
                   case "overhead": return <OverheadEnt key={e.id} e={e} />;
                   case "coins": return <CoinsEnt key={e.id} e={e} />;
-                  case "gate": return <GateEnt key={e.id} e={e} hintLane={hintLaneOf(e)} fontTick={fontTick} yazili={ask.yazili} />;
+                  case "gate": return <GateEnt key={e.id} e={e} hintLane={hintLaneOf(e)} fontTick={fontTick} yazili={ask.yaziliSoru(e.target)} />;
                   default: return null;
                 }
               })}
@@ -1685,7 +1900,7 @@ const SubwayGame = () => {
           {!paused && !gameOver && (
             <button
               onClick={() => setPaused(true)}
-              aria-label="Duraklat"
+              aria-label={K("duraklat")}
               className="absolute top-2 left-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-foreground shadow-soft"
             >
               <Pause className="h-4 w-4" />
@@ -1702,7 +1917,14 @@ const SubwayGame = () => {
                 banner.tone === "power" && "bg-gradient-to-r from-indigo-500 to-fuchsia-500",
               )}
             >
-              {banner.text}
+              {banner.kart?.emoji ? (
+                <span data-dogru-kart className="flex items-center gap-2">
+                  <span aria-hidden>✅</span>
+                  <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-white text-3xl text-foreground">
+                    <EmojiView value={banner.kart.emoji} fit />
+                  </span>
+                </span>
+              ) : banner.text}
             </div>
           )}
 
@@ -1722,11 +1944,11 @@ const SubwayGame = () => {
                   (`bg-card`): perdenin saydamlığı üstüne binmesin. */}
               {gorevler.length > 0 && (
                 <div className="shrink-0 rounded-2xl border-2 border-warning/60 bg-card p-2.5 shadow-card">
-                  <div className="mb-1 text-[11px] font-extrabold text-warning">🎯 BUGÜNÜN GÖREVLERİ</div>
+                  <div className="mb-1 text-[11px] font-extrabold text-warning">{K("gorevler")}</div>
                   <div className="flex flex-col gap-1">
                     {gorevler.map((g) => (
                       <div key={g.tur} className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                        <span className={cn(g.bitti ? "text-success line-through" : "text-foreground")}>{gorevMetni(g)}</span>
+                        <span className={cn(g.bitti ? "text-success line-through" : "text-foreground")}>{gorevMetni(g, getGameLang())}</span>
                         <span className={cn("tabular-nums", g.bitti ? "text-success" : "text-muted-foreground")}>
                           {g.bitti ? "✓" : `${g.ilerleme}/${g.hedef}`}
                         </span>
@@ -1737,12 +1959,12 @@ const SubwayGame = () => {
               )}
               <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
                 <div className="text-5xl mb-2">🚄</div>
-                <div className="text-xl font-extrabold text-info mb-1">Hazır mısın?</div>
+                <div className="text-xl font-extrabold text-info mb-1">{K("hazirMisin")}</div>
                 <div className="text-sm font-bold text-muted-foreground text-center px-3 leading-relaxed">
-                  Sesi dinle, doğru harfin panosundan geç!<br />
-                  ⬅➡ şerit • ⬆ zıpla • ⬇ kay<br />
-                  Trenlerin üstünde koşabilirsin 🚋<br />
-                  <span className="text-info">Başlamak için dokun</span>
+                  {K("talimat1")}<br />
+                  {K("talimat2")}<br />
+                  {K("talimat3")}<br />
+                  <span className="text-info">{K("baslamakIcin")}</span>
                 </div>
               </div>
             </div>
@@ -1752,20 +1974,20 @@ const SubwayGame = () => {
           {paused && started && !gameOver && (
             <div className="absolute inset-0 z-30 flex items-center justify-center">
               <div className="rounded-2xl bg-background/90 px-6 py-4 text-center shadow-card border-2 border-border">
-                <div className="text-lg font-extrabold text-foreground mb-1">⏸ Duraklatıldı</div>
-                <div className="text-xs font-bold text-muted-foreground">Devam için dokun</div>
+                <div className="text-lg font-extrabold text-foreground mb-1">{K("duraklatildi")}</div>
+                <div className="text-xs font-bold text-muted-foreground">{K("devamIcinDokun")}</div>
               </div>
             </div>
           )}
 
           {/* oyun bitti */}
           {gameOver && (
-            <OyunSonuKarti skor={score} birim="puan" rapor={rapor} onTekrar={reset} ek={<>{correctCount} harf bildin</>} />
+            <OyunSonuKarti skor={score} birim={K("puanBirimi")} rapor={rapor} onTekrar={reset} ek={<>{K(correctCount === 1 ? "kartBildinBir" : "kartBildin", { n: correctCount })}</>} />
           )}
         </div>
 
         <p className="mt-2 text-center text-[11px] font-bold text-muted-foreground">
-          Kaydır: ⬅➡ şerit, ⬆ zıpla, ⬇ kay • Trenlere zıpla, üstünde koş, altın topla!
+          {K("altTalimat")}
         </p>
 
         {/* ⚠️ EKRANDAKİ YÖN TUŞLARI KALDIRILDI (kullanıcı şartı). Bütün
@@ -1781,7 +2003,7 @@ const SubwayGame = () => {
               onClick={start}
               className="inline-flex items-center gap-2 rounded-full bg-success text-success-foreground px-6 py-2.5 font-extrabold shadow-soft active:scale-95"
             >
-              <Play className="h-5 w-5" /> {started ? "Devam Et" : "Başla"}
+              <Play className="h-5 w-5" /> {started ? K("devamEt") : K("basla")}
             </button>
           </div>
         )}

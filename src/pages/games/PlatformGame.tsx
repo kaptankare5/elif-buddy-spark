@@ -1,8 +1,8 @@
-// 🕌 "Elif Ba Macerası" — 2D yandan kaydırmalı platform macera oyunu.
+// 🏰 "Elif Ba Macerası" — 2D yandan kaydırmalı platform macera oyunu.
 //
 // 10 BÖLÜM: her bölüm farklı temalı (çayır, orman, sahil, çöl, gün batımı,
 // kar, gece, şeker, uzay, gökkuşağı), soldan sağa koşulur ve bölüm sonundaki
-// CAMİYE ulaşınca biter (kubbe + minareler + kutlama). Bölüm ilerledikçe
+// ŞATOYA ulaşınca biter (kuleler + bayraklar + kutlama). Bölüm ilerledikçe
 // çukur/canavar artar; zıplama yayı, hareketli platform, merdiven eklenir.
 // İlerleme localStorage'da tutulur; bir bölümü bitirince sonraki açılır.
 //
@@ -10,22 +10,25 @@
 // 4 tür: yürüyen kestane, zıplayan kurbağa, dikey süzülen baloncuk, uçan kuş.
 // Yok etme/öldürme YOK: üstüne basmak zarar vermez (oyuncu seker, canavar
 // kısa süre sersemler); yandan dokunursan can gidersin. Doğru cevap ödülü
-// "NUR" aktifken dokunduğun canavar GÜVERCİNE DÖNÜŞÜP özgürce uçar gider —
+// "IŞIK" açıkken dokunduğun canavar KUŞA DÖNÜŞÜP özgürce uçar gider —
 // kimse zarar görmez, çocuk yine de güçlü hisseder.
 //
 // Para/altın yerine HARF toplanır: sesli + yazılı soru hedef harfi verir,
 // yolda 3 harf bloğu belirir; doğru bloğa dokununca puan + seri + ÖDÜL
-// (+1 can / Nur / mıknatıs / 2X puan / harf yağmuru) — soruları cazip kılar.
+// (+1 can / Işık / mıknatıs / 2X puan / kart yağmuru) — soruları cazip kılar.
 // Yanlışta CAN GİTMEZ (öğrenme hatası oyunu bitirmez): puan düşer, doğru
 // blok yeşil gösterilir ve harf tekrar sorulur. Sorular bloklar GÖRÜNÜRKEN
 // SRS'ten seçilir; cevaplar recordGameAnswer'dan geçer (süper modda hepsi,
 // normal modda 3'te 1); ipucu halkası süper modda yalnız seviye 1'de.
 // Mobil (Capacitor) öncelikli: büyük basılı-tut butonları, pointer olayları,
 // dpr'a duyarlı tek <canvas>, arka planda otomatik durur, DT_MAX kelepçesi.
+import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { playFeedback, playItem, playSfx } from "@/lib/audio";
+import { sfx } from "@/lib/juice";
 import { gamePool, pickWrongs, shuffle } from "./_shared";
+import { maceraMetni as M, temaAdi } from "./_maceraMetin";
 import { useAskLayer } from "./_askUI";
 import { okunurAd } from "@/lib/askMode";
 import { useRemedyOnGameOver } from "@/lib/remedial";
@@ -33,30 +36,54 @@ import { enqueueRetryItem, getGameItemLevel, pickNextGameItem, recordGameAnswer,
 import { gameMusic } from "@/lib/gameMusic";
 import { isTestUnlockActive, isDebugActive } from "@/lib/testUnlock";
 import { createSarsinti, createHitstop, ezilmeUzama, damp, HIS } from "@/lib/gameFeel";
+import { AyarDugmesi } from "@/components/AyarDugmesi";
+import { ayarPaneliAcik } from "@/lib/ayarPaneli";
+import { maceraHisiKur, maceraAyarYeri } from "./_maceraAyar";
+import { MAX_FALL } from "./_maceraSabit";
 import { useGameMode } from "@/lib/gameMode";
 import { zorlukAyari } from "@/lib/zorluk";
 import { setYildiz, useYildizlar } from "@/lib/bolumYildiz";
+import { useSubscription } from "@/hooks/useSubscription";
+import { bolumProMu, oynanabilirBolum } from "@/lib/oyunKilidi";
+import { BuyugunuCagir } from "@/components/BuyugunuCagir";
+import { PRO_ADI } from "@/lib/premium";
 import { useBolumKutlama } from "./_bolumKutlama";
 import type { ContentItem } from "@/data/types";
 import { cn } from "@/lib/utils";
 import { Heart, Volume2, ArrowLeft, ArrowRight, ArrowUp, Pause, Play } from "lucide-react";
+import { KART_TUVAL_AGIRLIK, KART_TUVAL_FONT, kartFontunuYukle, ozelYuzCiz, ozelYuzCoz } from "@/lib/kartYuzu";
+import {
+  ARENA_W, BULUT_CAN, BULUT_H, BULUT_W, bulutAdim, bulutDogru, bulutUyandir, bulutYanlis, bulutZararli,
+  fazIcin, savasta, soruAcik, tehlikeAdim, tehlikeZararli, yeniBulut,
+  bulutSoruSesiBasladi, bulutSoruSesiBitti, kabarcikDokunusu, KABARCIK_CIKIS,
+  type Arena, type Bulut, type BossOlay, type Tehlike,
+} from "./_bulutBoss";
+import { bulutCiz, golgeCiz, gokkusagiCiz, isikTopuCiz, kabarcikCiz, tehlikeCiz } from "./_bulutCizim";
 
 // ---- sabitler (mantıksal piksel; görünüm yüksekliği VH'ye ölçeklenir) ----
 const VH = 360;               // mantıksal görünüm yüksekliği
 const GROUND_Y = 300;         // zemin üst yüzeyi
-const GRAVITY = 1900;
-const JUMP_V = -660;          // zıplama tepe ≈ 115px — 138'lik bloklara yetişir
-const JUMP_CUT = -220;        // tuş erken bırakılınca kısa zıplama
+// (GRAVITY: `_maceraSabit.ts`.)
+// (JUMP_V: `_maceraSabit.ts`.)
+// (JUMP_CUT: `_maceraSabit.ts`.)
 const SPRING_V = -1000;       // zıplama yayı ≈ 263px fırlatır
-const MAX_FALL = 950;
-const RUN_SPEED = 200;
-const WALKER_SPEED = 55;
-const FLYER_SPEED = 70;
+// (MAX_FALL: `_maceraSabit.ts`.)
+// (RUN_SPEED: `_maceraSabit.ts`.)
+// (WALKER_SPEED: `_maceraSabit.ts`.)
+// (FLYER_SPEED: `_maceraSabit.ts`.)
+// (HOPPER_SPEED: `_maceraSabit.ts`.)
 // ⚠️ Canavar hızı zorlukla ölçeklenir ama KOŞU hızı (RUN_SPEED) ölçeklenmez:
 // çocuğun kendi hareketi her kademede aynı hissetmeli, değişen tehdit olmalı.
 const DT_MAX = 0.05;          // sekme arkaplandan dönünce ışınlanmayı önler
 const PW = 26, PH = 36;       // oyuncu çarpışma kutusu
-const COYOTE = 0.1, JUMP_BUFFER = 0.12;
+// (COYOTE, JUMP_BUFFER: `_maceraSabit.ts`.)
+/**
+ * 🎚️ AYAR PANELİ (`_maceraAyar.ts`): oyun adımı (`step`) koşu, zıplama, affedicilik ve canavar hızlarını
+ * her karede bu nesneden OKUR; panel sürgüsü nesnenin alanına yazar. Varsayılanlar `_maceraSabit.ts`tedir.
+ * ARGÜMANSIZ çağrılır: varsayılanlar yalnız `_maceraSabit.ts`ten gelir (oyunda yerel kopya sabit panele
+ * sızamaz; bekçi `ayarOyunlar.test.ts` oyun modülünü yükleyip kayıtlı varsayılanları `_maceraSabit.ts` ile kıyaslar).
+ */
+const MACERA_HIS = maceraHisiKur();
 // ⚠️ ZIPLAMA ARTIK SİMETRİK DEĞİL (Mario/Celeste ölçüsü, bkz. gameFeel.ts):
 // çıkışta normal yerçekimi, TEPEDE azaltılmış (asılı kalma — havada nişan
 // almayı kolaylaştırır), İNİŞTE 2×. Simetrik zıplama "uçuyor" gibiydi.
@@ -74,35 +101,33 @@ const COIN_R = 13;
 const PLAT_H = 16;
 const LEVEL_COUNT = 10;
 const MAX_LIVES = 5;          // sorulardan +1 can kazanılabilir
-const NUR_TIME = 10;          // ✨ Nur: canavarlar güvercine dönüşür
+const ISIK_TIME = 10;          // ✨ Işık: canavarlar kuşa dönüşür
 const MAG_TIME = 10;          // 🧲 mıknatıs: harf paraları oyuncuya akar
 const X2_TIME = 12;           // ⭐ 2X puan
-const FREED_DUR = 1.0;        // güvercine dönüşüp uçma animasyonu
+const FREED_DUR = 1.0;        // kuşa dönüşüp uçma animasyonu
 
-// ✨ NUR IŞIĞI (atış) — "silah" değil, ışık. Mario'daki ateş topunun yerini
-// tutar ama hiçbir şeyi yok etmez: değdiği canavar tıpkı Nur'a dokunmuş gibi
-// GÜVERCİNE dönüşüp uçar. Elifbâ öğreten bir oyunda silah/öldürme olmasın
+// ✨ IŞIK GÜCÜ (atış) — "silah" değil, ışık. Mario'daki ateş topunun yerini
+// tutar ama hiçbir şeyi yok etmez: değdiği canavar tıpkı Işık'a dokunmuş gibi
+// KUŞA dönüşüp uçar. çocuklara kelime öğreten bir oyunda silah/öldürme olmasın
 // diye bilinçli tercih (oyunun şiddetsiz canavar tasarımıyla aynı çizgi).
 const SHOT_SPEED = 460;
 const SHOT_CD = 0.32;         // atışlar arası bekleme
 const SHOT_LIFE = 1.5;
 const SHOT_R = 9;
 
-// 🌑 BÖLÜM SONU: "Karanlık Bulut" — son bölümde (10) caminin önünü kapatan
-// dev bulut. Öldürülmez, AYDINLATILIR: 5 nur ışığı değince dağılıp içinden
-// yuttuğu harfler ve bir güvercin sürüsü çıkar, yol açılır. Saldırısı da
-// şiddet değil: yavaş "gölge damlaları" gönderir, çocuk onlardan kaçar.
-const BOSS_HP = 5;
-const BOSS_W = 132, BOSS_H = 96;
-const BOSS_SHOT_CD = 1.6;
-const BOSS_DIE_DUR = 2.2;
+// 🌩️ BÖLÜM SONU: "Somurtkan Bulut" — mantık `_bulutBoss.ts`, çizim
+// `_bulutCizim.ts`. Eski "Karanlık Bulut" yerinde süzülen bir hedef
+// tahtasıydı (arenada ışık sonsuz, çocuk durup ✨'a basıyordu); yerine
+// desenli, uyarılı, fazlı klasik bir boss geldi (kullanıcı isteği).
 
 // canavar çarpışma kutuları (tür bazlı)
 type MonsterKind = "walker" | "hopper" | "floater" | "flyer";
 const MW: Record<MonsterKind, number> = { walker: 30, hopper: 26, floater: 26, flyer: 26 };
 const MH: Record<MonsterKind, number> = { walker: 24, hopper: 22, floater: 26, flyer: 20 };
 
-const FONT_STACK = '"Amiri Quran", "Scheherazade New", "Traditional Arabic", serif';
+// ⚠️ Arayüzdeki kart yazı tipiyle AYNI (bkz. `KART_TUVAL_FONT` notu):
+// Arapça harfler yığındaki "Amiri Quran" ile, Latin yazılar Fredoka ile çizilir.
+const FONT_STACK = KART_TUVAL_FONT;
 const CONFETTI = ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"];
 
 // ---- bölüm temaları ----
@@ -137,7 +162,7 @@ const THEMES: Theme[] = [
   { name: "Çöl", emoji: "🌵", skyTop: "#f7b267", skyBottom: "#ffe8c7", hillA: "#e8c07d", hillB: "#f2d49b", soil: "#c9945a", pit: "#5f3f1e", grassA: "#eec97f", grassB: "#d9a95f", tree: "cactus", treeLeaf: "#3f9d45", trunk: "#3f9d45", celestial: "sun", cloud: "#fff7ed", flower1: "#f87171", flower2: "#fbbf24", birds: true },
   { name: "Gün Batımı", emoji: "🌇", skyTop: "#8b5cf6", skyBottom: "#fb923c", hillA: "#6d28d9", hillB: "#8b5cf6", soil: "#7c4a24", pit: "#35200f", grassA: "#4d9e57", grassB: "#3b7f44", tree: "tree", treeLeaf: "#2f6b4f", trunk: "#573418", celestial: "sun", cloud: "#ffe4e6", flower1: "#fb7185", flower2: "#fdba74", birds: true },
   { name: "Kar", emoji: "❄️", skyTop: "#b8def5", skyBottom: "#f0faff", hillA: "#e6f3fb", hillB: "#ffffff", soil: "#8fa5ba", pit: "#3d4f63", grassA: "#ffffff", grassB: "#dcedf8", tree: "snowtree", treeLeaf: "#2f855a", trunk: "#6b4226", celestial: "sun", cloud: "#ffffff", flower1: "#93c5fd", flower2: "#e0f2fe", snow: true },
-  { name: "Gece", emoji: "🌙", skyTop: "#1e293b", skyBottom: "#3b5578", hillA: "#14532d", hillB: "#166534", soil: "#5e3d1d", pit: "#1c1206", grassA: "#3f7d4a", grassB: "#2f5e38", tree: "tree", treeLeaf: "#1f7a44", trunk: "#3f2a14", celestial: "moon", cloud: "rgba(148,163,184,0.55)", flower1: "#a78bfa", flower2: "#f0abfc", stars: true, fireflies: true },
+  { name: "Gece", emoji: "🌕", skyTop: "#1e293b", skyBottom: "#3b5578", hillA: "#14532d", hillB: "#166534", soil: "#5e3d1d", pit: "#1c1206", grassA: "#3f7d4a", grassB: "#2f5e38", tree: "tree", treeLeaf: "#1f7a44", trunk: "#3f2a14", celestial: "moon", cloud: "rgba(148,163,184,0.55)", flower1: "#a78bfa", flower2: "#f0abfc", stars: true, fireflies: true },
   { name: "Şeker", emoji: "🍭", skyTop: "#fbc7e4", skyBottom: "#fff0f7", hillA: "#f9a8d4", hillB: "#fbcfe8", soil: "#8d5b41", pit: "#41241a", grassA: "#7fe3c3", grassB: "#4cc9a6", tree: "candy", treeLeaf: "#f472b6", trunk: "#fefce8", celestial: "none", cloud: "#ffffff", flower1: "#f472b6", flower2: "#38bdf8", birds: true },
   { name: "Uzay", emoji: "🪐", skyTop: "#241b4d", skyBottom: "#4c3a8c", hillA: "#5b4a9e", hillB: "#7263b8", soil: "#565073", pit: "#241f38", grassA: "#9d94c4", grassB: "#7a71a8", tree: "none", treeLeaf: "#67e8f9", trunk: "#67e8f9", celestial: "planet", cloud: null, flower1: "#67e8f9", flower2: "#c084fc", stars: true },
   { name: "Gökkuşağı", emoji: "🌈", skyTop: "#7ec3f0", skyBottom: "#eaf8ff", hillA: "#86efac", hillB: "#fde68a", soil: "#c07a35", pit: "#4a2c12", grassA: "#5ec46a", grassB: "#3f9d45", tree: "tree", treeLeaf: "#4cae5b", trunk: "#8a5a34", celestial: "rainbow", cloud: "#ffffff", flower1: "#f43f5e", flower2: "#facc15", birds: true },
@@ -196,11 +221,15 @@ interface MonsterEnt {
   hopT: number;       // hopper: bir sonraki zıplamaya kalan süre
   groundY: number;    // üzerinde durduğu zeminin üst yüzeyi (teraslar için)
   calmT: number;      // üstüne basılınca sersemleme (zarar yok)
-  freedT: number;     // Nur ile güvercine dönüşüp uçma (yok etme değil)
-  golden?: boolean;   // 🌟 nadir ALTIN güvercin (~%3) — kozmetik sürpriz, bonus puan
+  freedT: number;     // Işık ile kuşa dönüşüp uçma (yok etme değil)
+  golden?: boolean;   // 🌟 nadir ALTIN kuş (~%3) — kozmetik sürpriz, bonus puan
 }
 interface SpringEnt { id: number; x: number; y: number; t: number }
-interface BlockEnt { x: number; y: number; item: ContentItem | null; isTarget: boolean; state?: "good" | "bad" | "fade" }
+interface BlockEnt {
+  x: number; y: number; item: ContentItem | null; isTarget: boolean; state?: "good" | "bad" | "fade";
+  /** 🌩️ Boss kabarcığı: çocuk bir önceki karede İÇİNDE miydi (cevap GİRİŞTE sayılır). */
+  icinde?: boolean;
+}
 interface TrioEnt {
   id: number;
   target: ContentItem | null;   // announce anında SRS'ten seçilir (retry kuyruğu işlesin)
@@ -211,16 +240,12 @@ interface TrioEnt {
   hint: boolean;
   resolved: null | { correct: boolean; missed?: boolean };
   doneT: number;
+  /** 🌩️ Boss'un cevap kabarcıkları (yorgunken çıkar; yanından geçme kuralı yok). */
+  boss?: boolean;
 }
 interface CoinEnt { id: number; x: number; y: number; glyph: string; taken: boolean; heart?: boolean }
-/** Uçan ışık (oyuncunun nuru) ya da bulutun gölge damlası */
-interface ShotEnt { id: number; x: number; y: number; vx: number; vy: number; t: number; dark: boolean }
-interface BossEnt {
-  x: number; baseY: number; y: number; t: number;
-  hp: number; hitT: number; deadT: number; shotCd: number;
-  /** oyuncu arenaya girdi mi (girmeden uyumaya devam eder) */
-  woke: boolean;
-}
+/** Uçan ışık (oyuncunun attığı). */
+interface ShotEnt { id: number; x: number; y: number; vx: number; vy: number; t: number }
 interface Pop { x: number; y: number; vx: number; vy: number; t: number; life: number; color: string; text?: string; grav?: boolean }
 interface World {
   solids: SolidEnt[];
@@ -230,7 +255,6 @@ interface World {
   coins: CoinEnt[];
   pops: Pop[];
   shots: ShotEnt[];
-  boss: BossEnt | null;
   cliffs: { x: number; w: number }[];   // geniş uçurumlar (görsel kaya duvarı + tabela)
   genX: number;
 }
@@ -265,8 +289,6 @@ function glyphSprite(glyph: string, kind: "block" | "coin" | "mystery"): HTMLCan
   const c = document.createElement("canvas");
   c.width = px; c.height = px;
   const g = c.getContext("2d")!;
-  // RTL şart: tatweel'le sarılı harflerde doğru bitişik biçim seçilsin
-  g.direction = "rtl";
   if (kind === "block") {
     rr(g, 3, 3, px - 6, px - 6, 18);
     g.fillStyle = "#ffffff";
@@ -299,11 +321,20 @@ function glyphSprite(glyph: string, kind: "block" | "coin" | "mystery"): HTMLCan
     g.strokeStyle = "#f59e0b";
     g.stroke();
   }
-  const useArabic = kind !== "mystery";
+  // ⚠️ ÖZEL YÜZ (11-20 sayıları, dikdörtgen, altıgen) metin değil çizim
+  // talimatı — fillText'e verilince blokta "num:17:#ec4899" yazıyordu.
+  const ozel = ozelYuzCoz(glyph);
+  if (ozel) {
+    const pay = kind === "coin" ? px * 0.2 : px * 0.14;
+    ozelYuzCiz(g, ozel, px / 2, px / 2, px - pay * 2);
+    spriteCache.set(key, c);
+    return c;
+  }
+  const kartFontu = kind !== "mystery";
   const base = px * 0.62;
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
-  const fontOf = (sz: number) => useArabic ? `${sz}px ${FONT_STACK}` : `bold ${sz}px system-ui, sans-serif`;
+  const fontOf = (sz: number) => kartFontu ? `${KART_TUVAL_AGIRLIK} ${sz}px ${FONT_STACK}` : `bold ${sz}px system-ui, sans-serif`;
   g.font = fontOf(base);
   const m = g.measureText(glyph);
   const asc = m.actualBoundingBoxAscent || base * 0.75;
@@ -724,27 +755,12 @@ function drawSpring(g: CanvasRenderingContext2D, sp: SpringEnt) {
 
 // ---- canavarlar (sevimli, şiddetsiz) ----
 
-// Nur ile dönüşen güvercin — yukarı süzülüp kaybolur (kimse zarar görmez).
-// golden=true: nadir ALTIN güvercin — altın tüyler + parıltı izi (kozmetik).
-/** ✨ Nur ışığı — parlayan altın küre + hâle. Silah değil, ışık. */
-function drawNurShot(g: CanvasRenderingContext2D, sh: ShotEnt, time: number) {
+// Işık ile dönüşen kuş — yukarı süzülüp kaybolur (kimse zarar görmez).
+// golden=true: nadir ALTIN kuş — altın tüyler + parıltı izi (kozmetik).
+/** ✨ Işık gücü — parlayan altın küre + hâle. Silah değil, ışık. */
+function drawIşıkShot(g: CanvasRenderingContext2D, sh: ShotEnt, time: number) {
   g.save();
   g.translate(sh.x, sh.y);
-  if (sh.dark) {
-    // 🌑 gölge damlası — kaçılacak engel
-    g.globalAlpha = 0.85;
-    g.fillStyle = "#312e5b";
-    g.beginPath();
-    g.arc(0, 0, SHOT_R, 0, Math.PI * 2);
-    g.fill();
-    g.globalAlpha = 0.35;
-    g.fillStyle = "#6d28d9";
-    g.beginPath();
-    g.arc(0, 0, SHOT_R + 4 + Math.sin(time * 9) * 1.5, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-    return;
-  }
   const pulse = 1 + Math.sin(time * 14) * 0.12;
   g.globalAlpha = 0.32;
   g.fillStyle = "#fde68a";
@@ -763,57 +779,7 @@ function drawNurShot(g: CanvasRenderingContext2D, sh: ShotEnt, time: number) {
   g.restore();
 }
 
-/** 🌑 Karanlık Bulut — öldürülmez, aydınlatılır. Işık aldıkça açılır. */
-function drawBoss(g: CanvasRenderingContext2D, b: BossEnt, time: number) {
-  const dying = b.deadT > 0;
-  const k = dying ? b.deadT / BOSS_DIE_DUR : 1;          // 1 → 0 dağılma
-  const lit = 1 - b.hp / BOSS_HP;                         // aydınlanma oranı
-  g.save();
-  g.translate(b.x + BOSS_W / 2, b.y + BOSS_H / 2);
-  if (dying) g.scale(0.6 + k * 0.4, 0.6 + k * 0.4);
-  g.globalAlpha = dying ? k : 1;
-  // vurulunca beyaz parlar
-  const flash = b.hitT > 0 ? b.hitT / 0.35 : 0;
-  // gövde: üst üste binen kabarcıklar
-  const puffs: [number, number, number][] = [
-    [-46, 6, 34], [-16, -12, 42], [20, -6, 38], [48, 10, 30], [0, 18, 36],
-  ];
-  for (const [px, py, pr] of puffs) {
-    const wob = Math.sin(time * 1.6 + px * 0.05) * 3;
-    const gr = g.createRadialGradient(px, py + wob, 4, px, py + wob, pr);
-    // aydınlandıkça morlaşan gri → açık leylak
-    gr.addColorStop(0, flash > 0 ? "#ffffff" : `rgb(${70 + lit * 90}, ${64 + lit * 80}, ${110 + lit * 90})`);
-    gr.addColorStop(1, flash > 0 ? "#e9d5ff" : `rgb(${40 + lit * 70}, ${36 + lit * 60}, ${72 + lit * 80})`);
-    g.fillStyle = gr;
-    g.beginPath();
-    g.arc(px, py + wob, pr, 0, Math.PI * 2);
-    g.fill();
-  }
-  // gözler — çizgi göz, korkutucu değil
-  g.globalAlpha = dying ? k * 0.9 : 0.9;
-  g.strokeStyle = "#fde68a";
-  g.lineWidth = 4;
-  g.lineCap = "round";
-  const eo = Math.sin(time * 2) * 2;
-  g.beginPath();
-  g.moveTo(-24, -8 + eo); g.lineTo(-10, -8 + eo);
-  g.moveTo(12, -8 + eo);  g.lineTo(26, -8 + eo);
-  g.stroke();
-  // yuttuğu harfler içinde parıldar
-  g.globalAlpha = (dying ? k : 0.5 + lit * 0.4) * 0.9;
-  g.fillStyle = "#fef3c7";
-  g.font = "700 20px 'Amiri Quran', serif";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  const glyphs = ["ا", "ب", "ج", "م", "ن"];
-  for (let i = 0; i < glyphs.length; i++) {
-    const a = time * 0.9 + i * 1.25;
-    g.fillText(glyphs[i], Math.cos(a) * 44, Math.sin(a * 1.3) * 22 + 4);
-  }
-  g.restore();
-}
-
-/** Işık perdesi — bulut dağılmadan camiye geçilemez. */
+/** Işık perdesi — boss odasının kapıları (bulut gülümsemeden açılmaz). */
 function drawLightGate(g: CanvasRenderingContext2D, x: number, time: number) {
   g.save();
   g.globalAlpha = 0.42 + Math.sin(time * 3) * 0.12;
@@ -834,7 +800,7 @@ function drawLightGate(g: CanvasRenderingContext2D, x: number, time: number) {
   g.restore();
 }
 
-function drawDove(g: CanvasRenderingContext2D, x: number, y: number, dir: number, k: number, time: number, golden = false) {
+function drawBird(g: CanvasRenderingContext2D, x: number, y: number, dir: number, k: number, time: number, golden = false) {
   const dx = x + k * 46 * dir;
   const dy = y - k * 82;
   g.save();
@@ -848,7 +814,7 @@ function drawDove(g: CanvasRenderingContext2D, x: number, y: number, dir: number
     g.beginPath(); g.arc(0, 0, (golden ? 26 : 20) * (1 - k), 0, Math.PI * 2); g.fill();
     g.globalAlpha = Math.max(0, 1 - k * 0.85);
   }
-  // altın güvercin: arkasında süzülen parıltı izi
+  // altın kuş: arkasında süzülen parıltı izi
   if (golden) {
     g.fillStyle = "#fde047";
     for (let i = 1; i <= 4; i++) {
@@ -907,7 +873,7 @@ function drawDizzyStars(g: CanvasRenderingContext2D, cx: number, cy: number, tim
 
 function drawMonster(g: CanvasRenderingContext2D, m: MonsterEnt, time: number) {
   if (m.freedT > 0) {
-    drawDove(g, m.x + MW[m.kind] / 2, m.y + MH[m.kind] / 2, m.dir, 1 - m.freedT / FREED_DUR, time, m.golden);
+    drawBird(g, m.x + MW[m.kind] / 2, m.y + MH[m.kind] / 2, m.dir, 1 - m.freedT / FREED_DUR, time, m.golden);
     return;
   }
   const w = MW[m.kind], h = MH[m.kind];
@@ -1384,11 +1350,11 @@ function drawStartSign(g: CanvasRenderingContext2D, x: number) {
 function drawPlayerChar(
   g: CanvasRenderingContext2D,
   x: number, y: number, facing: 1 | -1, anim: number,
-  grounded: boolean, ghostT: number, nurT: number, time: number,
+  grounded: boolean, ghostT: number, isikT: number, time: number,
   sx = 1, sy = 1,
 ) {
-  // Nur halesi — altın ışık (dokunulan canavarlar güvercine dönüşür)
-  if (nurT > 0) {
+  // Işık halesi — altın ışık (dokunulan canavarlar kuşa dönüşür)
+  if (isikT > 0) {
     const cx = x + PW / 2, cy = y + PH / 2;
     const pr = 30 + Math.sin(time * 6) * 3;
     const grad = g.createRadialGradient(cx, cy, 6, cx, cy, pr);
@@ -1475,10 +1441,10 @@ function drawPlayerChar(
   g.beginPath();
   g.arc(4, -37.5, 1.8, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = "#7c2d12";
-  g.lineWidth = 1.4;
+  g.strokeStyle = "#f472b6";
+  g.lineWidth = 1.1;
   g.beginPath();
-  g.arc(3, -33.5, 3.2, 0.15, Math.PI * 0.75);
+  g.arc(1.6, -33.6, 2.1, 0.2, Math.PI * 0.78);
   g.stroke();
   g.fillStyle = "rgba(244,114,182,0.5)";
   g.beginPath();
@@ -1498,13 +1464,27 @@ const PlatformGame = () => {
   useEffect(() => { isSuperRef.current = isSuper; }, [isSuper]);
 
   const boxRef = useRef<HTMLDivElement | null>(null);
+  /** 🎚️ Ayar düğmesinin yeri bu üçünden hesaplanır (`maceraAyarYeri`). */
+  const sayfaRef = useRef<HTMLElement | null>(null);
+  const ipucuRef = useRef<HTMLParagraphElement | null>(null);
+  const kontrolRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controls = useRef({ moveDir: 0 as -1 | 0 | 1, jumpQueued: false, jumpHeld: false, shootQueued: false, paused: true, over: false });
   const trioRef = useRef<TrioEnt | null>(null); // aktif soru — ses tekrarı için
+  /** 🌩️ Boss sorusunun sesini izleyen işlev (oyun efektinin içinde kurulur). */
+  const bossSesRef = useRef<((soz: Promise<void> | null) => void) | null>(null);
   const levelRef = useRef(1);
 
   const [level, setLevel] = useState(1);
   const [unlocked, setUnlocked] = useState(() => getUnlockedLevel());
+
+  // ⚠️ PRO BÖLÜM SINIRI (`oyunKilidi.ts`): kilidi oyunu başlatan TEK
+  // fonksiyon uygular — karo, "sonraki", "tekrar" hiçbiri atlayamaz. Pencere
+  // yalnız seçme/bitiş ekranında dokunuşla açılır, oyunun ORTASINDA asla.
+  const { isPremium } = useSubscription();
+  const premiumRef = useRef(isPremium);
+  useEffect(() => { premiumRef.current = isPremium; }, [isPremium]);
+  const [proBolum, setProBolum] = useState<number | null>(null);
   /**
    * ⚠️ OYUN DÖNGÜSÜ REF ÜZERİNDEN ÇAĞIRIR. Macera'nın `step`'i uzun ömürlü
    * bir efektin içinde yaşıyor; oradan doğrudan `kutla`yı yakalamak, ileride
@@ -1533,16 +1513,21 @@ const PlatformGame = () => {
   // Oyun alanı 16/10 dar bir şerit — şimşek glifi küçük olmalı.
   const ask = useAskLayer({ flashBoy: "min(3.6rem, 15vw)", sesliDestek: false });
   const askRef = useRef(ask); askRef.current = ask;
-  const yaziliRef = useRef(ask.yazili); yaziliRef.current = ask.yazili;
   const [hedefGlif, setHedefGlif] = useState<ContentItem | null>(null);
   const [banner, setBanner] = useState<{ text: string; tone: "good" | "bad" | "power" } | null>(null);
-  const [pu, setPu] = useState<{ nur: number; mag: number; x2: number }>({ nur: 0, mag: 0, x2: 0 });
-  // 🌑 Karanlık Bulut canı (0 = yok/dağıldı) — HUD'da kalan ışık sayısı
+  const [pu, setPu] = useState<{ isik: number; mag: number; x2: number }>({ isik: 0, mag: 0, x2: 0 });
+  // 🌩️ Somurtkan Bulut canı (0 = savaş yok ya da gülümsedi) — can çubuğu
   const [bossHp, setBossHp] = useState(0);
+  // ⚠️ KAYIT NOKTASI: bu koşuda bulut uyandıysa "oyun bitti"de BAŞTAN değil
+  // arenanın önünden devam edilebilir. 10. bölüm uzun; boss'ta ölen çocuğu
+  // bütün bölümü yeniden koşturmak klasik oyunların en çok şikâyet edilen
+  // yanı (modern platform oyunları boss önüne kayıt koyar).
+  const [bossNoktasi, setBossNoktasi] = useState(false);
+  const bulutBaslaRef = useRef(false);
   const [flash, setFlash] = useState(false); // normal modda doğru cevapta ışık
   const [resetTick, setResetTick] = useState(0);
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 🌟 Bu koşuda bulunan altın güvercinler (kozmetik sürpriz)
+  // 🌟 Bu koşuda bulunan altın kuşler (kozmetik sürpriz)
   const goldenRef = useRef(0);
   const [goldenRun, setGoldenRun] = useState(0);
   // 🎵 Ambiyans müziği aç/kapa (kalıcı tercih)
@@ -1567,10 +1552,10 @@ const PlatformGame = () => {
     controls.current.over = gameOver || won;
   }, [paused, gameOver, won]);
 
-  // Arapça font geç yüklenirse harf sprite'larını tazele
+  // Kart fontu geç yüklenirse harf sprite'larını tazele
   useEffect(() => {
     try {
-      document.fonts.load('64px "Amiri Quran"', "بَ").then(() => spriteCache.clear());
+      kartFontunuYukle().then(() => spriteCache.clear());
     } catch { /* ignore */ }
   }, []);
 
@@ -1589,7 +1574,11 @@ const PlatformGame = () => {
 
   const replay = useCallback(() => {
     const t = trioRef.current;
-    if (t && t.announced && !t.resolved && t.target) playItem(t.target);
+    if (!t || !t.announced || t.resolved || !t.target) return;
+    const soz = playItem(t.target);
+    // 🌩️ Boss sorusunda "dinle" de izlenir: yoksa kestiği ilk çalış "bitti"
+    // sayılır ve kabarcıklar tekrar çalarken açılır (bkz. `bulutSoruSesiBasladi`).
+    if (t.boss) bossSesRef.current?.(soz);
   }, []);
 
   const start = useCallback(() => {
@@ -1598,14 +1587,17 @@ const PlatformGame = () => {
   }, [gameOver, won, started]);
 
   // Bölüm başlat (bölüm seçiminden veya tekrar/sonraki düğmelerinden)
-  const startLevel = useCallback((lv: number) => {
+  const startLevel = useCallback((lv: number, buluttan = false) => {
+    if (bolumProMu("platform", lv, premiumRef.current)) { setProBolum(lv); return; }
+    bulutBaslaRef.current = buluttan && lv >= LEVEL_COUNT;
+    setBossNoktasi(false);
     levelRef.current = lv;
     setLevel(lv);
     zorluk.current = zorlukAyari();   // bölüm başında ayarı tazele
     setScore(0); setStreak(0); setLives(zorluk.current.can);
     setGameOver(false); setWon(false); setBossHp(0);
     setQuestion(null); setBanner(null); setFlash(false); setProgress(0);
-    setPu({ nur: 0, mag: 0, x2: 0 });
+    setPu({ isik: 0, mag: 0, x2: 0 });
     goldenRef.current = 0; setGoldenRun(0);
     controls.current = { moveDir: 0, jumpQueued: false, jumpHeld: false, shootQueued: false, paused: false, over: false };
     trioRef.current = null;
@@ -1615,9 +1607,10 @@ const PlatformGame = () => {
   }, []);
 
   const toPicker = useCallback(() => {
+    bulutBaslaRef.current = false;
     setStarted(false); setPaused(true); setGameOver(false); setWon(false);
     setQuestion(null); setBanner(null); setProgress(0);
-    setPu({ nur: 0, mag: 0, x2: 0 });
+    setPu({ isik: 0, mag: 0, x2: 0 });
     controls.current = { moveDir: 0, jumpQueued: false, jumpHeld: false, shootQueued: false, paused: true, over: false };
     trioRef.current = null;
     setResetTick((t) => t + 1);
@@ -1637,7 +1630,7 @@ const PlatformGame = () => {
     const s = {
       x: 80, y: GROUND_Y - PH, vy: 0, grounded: true, facing: 1 as 1 | -1,
       coyote: 0, jumpBuf: 0, ghostT: 0, camX: 0, safeX: 80, anim: 0, time: 0,
-      nurT: 0, magT: 0, x2T: 0, shootCd: 0,
+      isikT: 0, magT: 0, x2T: 0, shootCd: 0,
       // GÖRSEL HİS: inişten bu yana geçen süre (ezilme), kameranın gittiği
       // yöne doğru kayması (bakış payı).
       landT: 99, camLook: 0,
@@ -1649,7 +1642,7 @@ const PlatformGame = () => {
     const hitstop = createHitstop();
     const w: World = {
       solids: [{ x: -240, y: GROUND_Y, w: 1040, oneWay: false }],
-      monsters: [], springs: [], trios: [], coins: [], pops: [], shots: [], boss: null, cliffs: [],
+      monsters: [], springs: [], trios: [], coins: [], pops: [], shots: [], cliffs: [],
       genX: 800,
     };
     // ⚠️ CAN İKİ YERDE: React state (kalp göstergesi) ve döngü içindeki
@@ -1658,7 +1651,7 @@ const PlatformGame = () => {
     let score = 0, streak = 0, lives = zorluk.current.can, over = false;
     let winning = false, winT = 0, winBurst = 0;
     /**
-     * ⚠️ KUTLAMA, OYUN İÇİ KAZANMA ANİMASYONUNDAN SONRA AÇILIR. Cami kapısına
+     * ⚠️ KUTLAMA, OYUN İÇİ KAZANMA ANİMASYONUNDAN SONRA AÇILIR. Şato kapısına
      * değince 1.15 sn'lik bir konfeti gösterisi oynuyor; kutlama kutusunu o
      * anda açmak tam da bu gösterinin ÜSTÜNÜ örtüyordu. Bilgi burada
      * hazırlanır, `winT` bitince (setWon ile aynı karede) gösterilir.
@@ -1932,7 +1925,7 @@ const PlatformGame = () => {
       }
       bx = ground(bx, cw);
     }
-    // final: kutlama merdiveni (paralı basamaklar) → cami avlusuna atla
+    // final: kutlama merdiveni (paralı basamaklar) → şato avlusuna atla
     bx = ground(bx, 120);
     bx = ground(bx, 90, GROUND_Y - 44);
     addCoinRow(bx - 45, GROUND_Y - 44 - 26, 2);
@@ -1940,36 +1933,41 @@ const PlatformGame = () => {
     addCoinRow(bx - 45, GROUND_Y - 88 - 26, 3);
     bx = ground(bx, 110, GROUND_Y - 132);
     addCoinRow(bx - 55, GROUND_Y - 132 - 28, 3);
+
+    // 🌩️ SON BÖLÜM: merdivenden inince BOSS ODASI (düz arena, iki ışık
+    // kapısı), şato odanın ARKASINDA. Oda tek ekrana sığar (`ARENA_W` 520,
+    // görünür dünya ≥ 576) — kamera içeride kilitlenir.
+    const isBossLevel = lv >= LEVEL_COUNT;
+    let arena: Arena | null = null;
+    if (isBossLevel) {
+      bx = ground(bx, 170);                       // yaklaşma düzlüğü (kayıt noktası burada)
+      const sol = bx;
+      bx = ground(bx, ARENA_W);
+      arena = { sol, sag: bx, zemin: GROUND_Y };
+    }
     w.genX = bx;
     w.solids.push({ x: w.genX, y: GROUND_Y, w: 860, oneWay: false });
-    const mosqueX = w.genX + 300;          // cami sol kenarı
-    const finishX = mosqueX + 85;          // cami kapısı — hedef
+    const satoX = w.genX + 300;          // şato sol kenarı
+    const finishX = satoX + 85;          // şato kapısı — hedef
     w.genX += 860;
 
-    // 🌑 SON BÖLÜM: caminin önünde Karanlık Bulut. Dağılmadan kapıya
-    // geçilemez (ışık perdesi tutar). Arenaya girince KANDİL yanar ve nur
-    // kalıcı olur — çocuk bol bol ışık atabilsin.
-    const isBossLevel = lv >= LEVEL_COUNT;
-    // Sıra ÖNEMLİ: çocuk soldan gelir → önce IŞIK PERDESİ durdurur, bulut
-    // perdenin SAĞINDA süzülür. Böylece çocuk buluta bakarak ışık atar.
-    // (Bulut perdenin solunda kalırsa çocuk yanından geçip arkasında kalıyor.)
-    const bossGateX = isBossLevel ? mosqueX - 430 : null;
-    const arenaX = isBossLevel ? mosqueX - 660 : null;
-    if (isBossLevel) {
-      w.boss = {
-        // Alçak süzülür ki yerden atılan ışık da değsin (çocuk zıplamak
-        // zorunda kalmasın); yine de üstünden geçilemeyecek kadar büyük.
-        x: mosqueX - 326, baseY: GROUND_Y - 132, y: GROUND_Y - 132,
-        t: 0, hp: BOSS_HP, hitT: 0, deadT: 0, shotCd: BOSS_SHOT_CD, woke: false,
-      };
-      // arenada canavar olmasın — sahne bulutun olsun
-      w.monsters = w.monsters.filter((m) => m.maxX < mosqueX - 700);
+    const bulut: Bulut | null = arena ? yeniBulut(arena) : null;
+    const tehlikeler: Tehlike[] = [];
+    /** Kapılar: sağ kapı bulut gülümseyene dek kapalı, sol kapı savaşta kapanır. */
+    let bossYenildi = false;
+    let gokkusagiT = 0;
+    /** Bu sorunun kabarcıkları "hazır" haberini verdi mi (bir kez parıltı + yazı). */
+    let bossHazirGosterildi = false;
+    if (arena) {
+      // odada canavar olmasın — sahne bulutun
+      const sol = arena.sol;
+      w.monsters = w.monsters.filter((m) => m.maxX < sol - 60);
     }
 
     // GİZLİ KAPI + bonus bahçe (2, 5 ve 8. bölümlerde): kapı bir çalının
-    // arkasında saklıdır; giren çocuk cami arkasındaki gizli bahçeye ışınlanır
+    // arkasında saklıdır; giren çocuk şato arkasındaki gizli bahçeye ışınlanır
     // (bol harf parası + can kalbi), çıkış kapısıyla kaldığı yere döner.
-    const bonusX = mosqueX + 520;
+    const bonusX = satoX + 520;
     const bonusExitX = bonusX + 660;
     let doorX: number | null = null;
     if (lv % 3 === 2) {
@@ -1989,6 +1987,26 @@ const PlatformGame = () => {
     let bonusActive = false;
     let doorCd = 0;
     let doorStandT = 0; // kapı önünde durma süresi — gizli kapı böyle açılır
+
+    // ⚠️ KAYIT NOKTASI ("Buluttan devam"): çocuk boss odasının önünde doğar.
+    // Arkada kalan sorular AYIKLANIR — kalsalardı kameranın gerisinde
+    // oldukları için hepsi aynı karede "duyurulur" ve soru sesleri üst üste
+    // çalardı.
+    if (arena && bulutBaslaRef.current) {
+      s.x = arena.sol - 120;
+      s.y = GROUND_Y - PH;
+      s.safeX = s.x;
+      s.camX = Math.max(0, s.x - view.w * 0.38);
+      const ox = s.x;
+      w.trios = w.trios.filter((t) => t.left > ox);
+      w.monsters = w.monsters.filter((m) => m.minX > ox);
+      w.coins = w.coins.filter((cn) => cn.x > ox);
+      w.springs = w.springs.filter((sp) => sp.x > ox);
+    }
+    // ⚠️ Bayrak BURADA SIFIRLANMAZ: geliştirmede React efektleri iki kez
+    // çalıştırır (StrictMode) — ilk çalıştırma bayrağı yiyip ikincisine boş
+    // bırakıyordu ve "Buluttan devam" bölümün BAŞINDAN açılıyordu. Bayrağın
+    // sahibi `startLevel` (her başlangıçta yazar) ve `toPicker`.
 
     // --- olay yardımcıları ---
 
@@ -2032,11 +2050,12 @@ const PlatformGame = () => {
       }
     };
 
-    const spawnSparkles = (x: number, y: number) => {
+    /** Parıltı; `r` verilirse o yarıçaplı halkanın ÜSTÜNDEN dışarı saçılır. */
+    const spawnSparkles = (x: number, y: number, r = 0) => {
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         w.pops.push({
-          x, y,
+          x: x + Math.cos(a) * r, y: y + Math.sin(a) * r,
           vx: Math.cos(a) * 90, vy: Math.sin(a) * 90 - 40,
           t: 0, life: 0.55, color: "#fde047",
         });
@@ -2058,17 +2077,18 @@ const PlatformGame = () => {
     };
 
     // Soru harfleri bloklar görünür olurken SRS'ten seçilir
-    const announceTrio = (t: TrioEnt) => {
+    const announceTrio = (t: TrioEnt): Promise<void> | null => {
       t.announced = true;
       const pool = gamePool();
       const target = pool.length >= 3 ? (pickNextGameItem(pool) || pool[0]) : null;
-      const wrongs = askRef.current.yazili
+      // Karar HEDEFE göre: yazılı modda adı olmayan kart klasik soruya düşer.
+      const wrongs = target && askRef.current.yaziliSoru(target)
         ? askRef.current.celdiriciler(pool, target, 2)
         : pickWrongs(pool, target, 2, { distinctEmoji: true });
       if (!target || wrongs.length < 2) {
         t.resolved = { correct: false, missed: true };
         for (const b of t.blocks) b.state = "fade";
-        return;
+        return null;
       }
       const items = shuffle([target, ...wrongs]);
       t.blocks.forEach((b, i) => {
@@ -2081,7 +2101,9 @@ const PlatformGame = () => {
       trioRef.current = t;
       setQuestion(target.translit || target.label);
       setHedefGlif(target);
-      void askRef.current.sor(target);
+      // Soru sesinin BİTTİĞİ an gerekiyor: boss kabarcıkları ancak ondan
+      // sonra cevaba açılır (bkz. `kabarcikHazir`).
+      return askRef.current.sor(target);
     };
 
     const hurt = () => {
@@ -2097,14 +2119,14 @@ const PlatformGame = () => {
     };
 
     // Doğru cevap ödülü — DEĞİŞKEN ORANLI (variable-ratio): her doğruda DEĞİL,
-    // ortalama ~her 3-4 doğruda bir SÜRPRİZ büyük ödül (kalp / Nur / mıknatıs /
+    // ortalama ~her 3-4 doğruda bir SÜRPRİZ büyük ödül (kalp / Işık / mıknatıs /
     // 2X). Tahmin edilemezlik dopamini canlı tutar; her seferinde ödül vermek
     // dopamini köreltir (Skinner değişken oran). Sürpriz olmayan doğrular küçük
-    // ama tatmin edici harf yağmuru alır (banner yok — büyük ödül değerli kalsın).
+    // ama tatmin edici kart yağmuru alır (banner yok — büyük ödül değerli kalsın).
     // Seri ısındıkça sürpriz şansı hafif artar → "alev aldın" hissi (kararlılığı
     // ödüllendirir). Yanlış cevap CAN GÖTÜRMEZ.
     const grantReward = (target: ContentItem) => {
-      const anyPower = s.nurT > 0 || s.magT > 0 || s.x2T > 0;
+      const anyPower = s.isikT > 0 || s.magT > 0 || s.x2T > 0;
       const bigChance = Math.min(0.5, 0.25 + Math.max(0, streak - 3) * 0.05);
       if (anyPower || Math.random() >= bigChance) {
         spawnCoinTrail(target, anyPower ? 6 : 3); // küçük ödül, sessiz
@@ -2114,18 +2136,18 @@ const PlatformGame = () => {
       if (lives < MAX_LIVES && r2 < 0.4) {
         lives += 1;
         setLives(lives);
-        showBanner("❤️ +1 Can! Süpersin!", "good", 1700);
+        showBanner(M("canArti"), "good", 1700);
       } else {
         const r3 = Math.random();
         if (r3 < 0.34) {
-          s.nurT = NUR_TIME;
-          showBanner("✨ NUR! Dokunduğun canavar güvercin olur 🕊️", "power", 2200);
+          s.isikT = ISIK_TIME;
+          showBanner(M("isikGucu"), "power", 2200);
         } else if (r3 < 0.67) {
           s.magT = MAG_TIME;
-          showBanner("🧲 MIKNATIS! Harfler sana gelir", "power", 1800);
+          showBanner(M("miknatis"), "power", 1800);
         } else {
           s.x2T = X2_TIME;
-          showBanner("⭐ 2X PUAN!", "power", 1600);
+          showBanner(M("puan2x"), "power", 1600);
         }
       }
       spawnCoinTrail(target, 6);
@@ -2147,6 +2169,31 @@ const PlatformGame = () => {
         chosenId: b.item?.id,
         shownIds: t.blocks.map((o) => o.item?.id).filter((x): x is string => !!x),
       });
+      // 🌩️ BOSS KABARCIĞI: doğru cevap buluta ışık topu gönderir; yanlış cevap
+      // bulutu HAPŞIRTIR — ⚠️ CAN GİTMEZ (oyunun kuralı: öğrenme hatası
+      // oyunu bitirmez), soru SRS kuyruğuyla yine gelir.
+      if (t.boss && bulut) {
+        if (correct) {
+          playFeedback(true);
+          streak += 1;
+          setStreak(streak);
+          b.state = "good";
+          for (const o of t.blocks) if (o !== b) o.state = "fade";
+          spawnConfetti(b.x + BLOCK / 2, b.y + BLOCK / 2);
+          sfx("guc");
+          bulutDogru(bulut, b.x + BLOCK / 2, b.y + BLOCK / 2);
+        } else {
+          playFeedback(false);
+          streak = 0;
+          setStreak(0);
+          for (const o of t.blocks) o.state = o === b ? "bad" : o.isTarget ? "good" : "fade";
+          enqueueRetryItem(target);
+          showBanner(M("dogrusu", { ad: target.translit || target.label }), "bad", 1800);
+          sfx("hapsu");
+          bulutYanlis(bulut);
+        }
+        return;
+      }
       if (correct) {
         playFeedback(true);
         streak += 1;
@@ -2162,18 +2209,167 @@ const PlatformGame = () => {
         playFeedback(false);
         streak = 0;
         setStreak(0);
-        score = Math.max(0, score - 5);
-        setScore(score);
+        // Puan GERİ GİTMEZ (yanlış cevap ceza getirmez): eskiden burada 5 puan siliniyordu.
         for (const o of t.blocks) o.state = o === b ? "bad" : o.isTarget ? "good" : "fade";
         // Yanlış cevaplanan harf, moddan bağımsız tekrar sorulsun
         enqueueRetryItem(target);
-        showBanner(`Doğrusu: ${target.translit || target.label} — tekrar gelecek`, "bad", 1800);
+        showBanner(M("dogrusu", { ad: target.translit || target.label }), "bad", 1800);
       }
     };
+
+    // --- 🌩️ boss olayları → ses, pankart, sarsıntı, soru ---
+    /**
+     * Boss sorusunun sesi bitince (ya da kesilince) buluta haber verir. Ses
+     * çalınamadıysa ya da mod sessizse söz hemen çözülür; hata da "bitti"
+     * sayılır — soru takılmasın (en geç KABARCIK_AZAMI zaten var).
+     */
+    const bossSesiIzle = (soz: Promise<void> | null) => {
+      const b = bulut;
+      if (!b) return;
+      const no = bulutSoruSesiBasladi(b);
+      if (no === null) return;
+      const bitti = () => bulutSoruSesiBitti(b, no);
+      if (soz) soz.then(bitti, bitti); else bitti();
+    };
+    bossSesRef.current = bossSesiIzle;
+    /** Bulut yorulunca: ağzından üç harf kabarcığı çıkar, soru sesle sorulur. */
+    const bossSorusu = () => {
+      if (!arena) return;
+      // Kabarcıklar bulutun dinlenme köşesinin SOLUNDA; hepsi aynı yükseklikte
+      // ve ZIPLAMADAN değilmez (yanlışlıkla yürürken cevap verilmesin).
+      const bas = arena.sol + 16, son = arena.sag - BULUT_W - 24;
+      const blocks: BlockEnt[] = [1, 3, 5].map((k) => ({
+        x: bas + ((son - bas) * k) / 6 - BLOCK / 2, y: GROUND_Y - 78 - BLOCK, item: null, isTarget: false,
+      }));
+      const t: TrioEnt = {
+        id: UID++, target: null, blocks, left: blocks[0].x, right: blocks[2].x + BLOCK,
+        announced: false, hint: false, resolved: null, doneT: 0, boss: true,
+      };
+      w.trios.push(t);
+      bossHazirGosterildi = false;
+      bossSesiIzle(announceTrio(t));
+      w.pops.push({
+        x: arena.sol + ARENA_W / 2 - 40, y: GROUND_Y - 170, vx: 0, vy: -24, t: 0, life: 1.6,
+        color: "#4338ca", text: M("yoruldu"),
+      });
+    };
+    /** Süre doldu, bulut uyandı: kabarcıklar söner, soru sonra yine gelir. */
+    const bossSoruBitti = () => {
+      const t = w.trios.find((x) => x.boss && !x.resolved);
+      if (!t) return;
+      t.resolved = { correct: false, missed: true };
+      t.doneT = 0;
+      for (const b of t.blocks) b.state = "fade";
+      if (t.target) enqueueRetryItem(t.target);
+      setHedefGlif(null);
+      showBanner(M("bulutUyandiSoru"), "bad", 1700);
+    };
+    const bossOlay = (o: BossOlay) => {
+      if (!bulut || !arena) return;
+      switch (o.tur) {
+        case "uyandi":
+          sfx("kilit");
+          sarsinti.ekle(0.35);
+          setBossHp(bulut.can);
+          setBossNoktasi(true);
+          showBanner(M("bulutUyandi"), "power", 2300);
+          break;
+        case "kilit":
+        case "simsek-uyari":
+          sfx("uyari");
+          break;
+        case "simsek-cakti":
+          sfx("gok");
+          sarsinti.ekle(0.3);
+          break;
+        case "tukur":
+          sfx("patlat");
+          break;
+        case "dalis":
+          sfx("dalis");
+          break;
+        case "carpti":
+          // "Kendini o alana çarpsın, alana çarpma sesi gelsin" (kullanıcı).
+          // Dalga YOK — ezme'den farkı bu; toz yalnız görüntü.
+          sfx("gum");
+          hitstop.vur(0.05);
+          sarsinti.ekle(0.6);
+          for (let k = -2; k <= 2; k++) spawnDust(o.x + k * 26, GROUND_Y);
+          break;
+        case "yere-carpti":
+          sfx("gum");
+          hitstop.vur(0.06);
+          sarsinti.ekle(0.75);
+          for (let k = -2; k <= 2; k++) spawnDust(o.x + k * 26, GROUND_Y);
+          break;
+        case "yorgun":
+          // ⚠️ SORU ANI SAKİN: kalan damla/top/dalga söner. Ekran taramasında
+          // bulut yorulduğu hâlde arenada yuvarlanan bir top vardı — çocuk
+          // kabarcığa zıplarken bir yandan da ondan kaçmak zorundaydı.
+          for (const h of tehlikeler) spawnSparkles(h.x + h.w / 2, h.y + h.h / 2);
+          tehlikeler.length = 0;
+          bossSorusu();
+          break;
+        case "yorgun-bitti":
+          bossSoruBitti();
+          break;
+        case "vuruldu":
+          // ⚠️ ÖNCE DUR, SONRA SARS (Vlambeer) — vuruşun ağırlığı donmadan gelir.
+          sfx("gidik");
+          hitstop.vur(0.09);
+          sarsinti.ekle(0.55);
+          for (let k = 0; k < 3; k++) {
+            spawnSparkles(bulut.x + BULUT_W / 2 + (Math.random() - 0.5) * 70, bulut.y + BULUT_H / 2 + (Math.random() - 0.5) * 40);
+          }
+          score += 30 * (s.x2T > 0 ? 2 : 1);
+          setScore(score);
+          setBossHp(o.can);
+          break;
+        case "faz":
+          showBanner(o.faz === 2 ? M("bulutSimsek") : M("bulutSonGayret"), "power", 2100);
+          break;
+        case "mutlu": {
+          bossYenildi = true;
+          gokkusagiT = 0.001;
+          tehlikeler.length = 0;
+          setBossHp(0);
+          sfx("kutlama");
+          showBanner(M("bulutGulumsedi"), "good", 2800);
+          score += 100 * (s.x2T > 0 ? 2 : 1);
+          setScore(score);
+          // Yuttuğu harfleri GERİ YAĞDIRIR — toplanabilir harf paraları
+          const havuz = gamePool();
+          for (let i = 0; i < 12 && havuz.length; i++) {
+            const it = havuz[Math.floor(Math.random() * havuz.length)];
+            if (!it.emoji) continue;
+            w.coins.push({
+              id: UID++, x: arena.sol + 30 + (i / 11) * (ARENA_W - 60),
+              y: GROUND_Y - 30 - (i % 3) * 38, glyph: it.emoji, taken: false,
+            });
+          }
+          for (let k = 0; k < 10; k++) {
+            spawnConfetti(bulut.x + BULUT_W / 2 + (Math.random() - 0.5) * BULUT_W, bulut.y + BULUT_H / 2 + (Math.random() - 0.5) * BULUT_H);
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    };
+
+    // 🧪 YALNIZ GELİŞTİRMEDE: otomasyon doğru kabarcığı bulup boss'u baştan
+    // sona oynatabilsin (üretimde `import.meta.env.DEV` false → düşer).
+    if (import.meta.env.DEV) {
+      (window as unknown as { __macera?: unknown }).__macera = { s, w, bulut, arena, tehlikeler };
+    }
 
     // --- simülasyon adımı ---
     const step = (dt: number) => {
       if (over) return;
+      // 🎚️ Ayar paneli değerleri bu karede (modül sabitlerini gölgeler; varsayılanla aynı sayılar).
+      const {
+        RUN_SPEED, JUMP_V, JUMP_CUT, GRAVITY, COYOTE, JUMP_BUFFER, WALKER_SPEED, FLYER_SPEED, HOPPER_SPEED,
+      } = MACERA_HIS;
       const c = controls.current;
       s.time += dt;
 
@@ -2186,7 +2382,7 @@ const PlatformGame = () => {
         if (standSolid === so && s.grounded) s.y += dy;
       }
 
-      // cami kapısına ulaşınca: kısa kutlama, sonra bölüm tamam
+      // şato kapısına ulaşınca: kısa kutlama, sonra bölüm tamam
       if (!winning && !bonusActive && s.x + PW / 2 >= finishX) {
         winning = true;
         winT = 1.15;
@@ -2221,7 +2417,7 @@ const PlatformGame = () => {
         winBurst -= dt;
         if (winBurst <= 0) {
           winBurst = 0.25;
-          spawnConfetti(mosqueX + 85 + (Math.random() - 0.5) * 90, GROUND_Y - 130 - Math.random() * 40);
+          spawnConfetti(satoX + 85 + (Math.random() - 0.5) * 90, GROUND_Y - 130 - Math.random() * 40);
         }
         if (winT <= 0) {
           over = true;
@@ -2232,22 +2428,22 @@ const PlatformGame = () => {
       }
 
       // güç zamanlayıcıları
-      if (s.nurT > 0) s.nurT = Math.max(0, s.nurT - dt);
+      if (s.isikT > 0) s.isikT = Math.max(0, s.isikT - dt);
       if (s.magT > 0) s.magT = Math.max(0, s.magT - dt);
       if (s.x2T > 0) s.x2T = Math.max(0, s.x2T - dt);
 
-      // ---- ✨ NUR IŞIĞI ATIŞI ----
-      // Nur açıkken çocuk ışık fırlatabilir. Değdiği canavar güvercine
+      // ---- ✨ IŞIK GÜCÜ ATIŞI ----
+      // Işık açıkken çocuk ışık fırlatabilir. Değdiği canavar kuşa
       // dönüşür — dokunmakla aynı sonuç, uzaktan hâli.
       if (s.shootCd > 0) s.shootCd = Math.max(0, s.shootCd - dt);
-      const canShoot = s.nurT > 0 && !winning;
+      const canShoot = s.isikT > 0 && !winning;
       if (c.shootQueued) {
         c.shootQueued = false;
         if (canShoot && s.shootCd <= 0) {
           s.shootCd = SHOT_CD;
           w.shots.push({
             id: UID++, x: s.x + PW / 2 + s.facing * 14, y: s.y + PH * 0.3,
-            vx: s.facing * SHOT_SPEED, vy: 0, t: 0, dark: false,
+            vx: s.facing * SHOT_SPEED, vy: 0, t: 0,
           });
           playSfx("coin");
           w.pops.push({
@@ -2257,29 +2453,17 @@ const PlatformGame = () => {
         }
       }
 
-      const boss = w.boss;
-
       for (let i = w.shots.length - 1; i >= 0; i--) {
         const sh = w.shots[i];
         sh.t += dt;
         sh.x += sh.vx * dt;
         sh.y += sh.vy * dt;
-        if (sh.dark) sh.vy += 120 * dt;               // gölge damlası hafif düşer
         if (sh.t >= SHOT_LIFE || sh.y > GROUND_Y + 20) { w.shots.splice(i, 1); continue; }
         // ışık izi
-        if (!sh.dark && Math.random() < 0.6) {
+        if (Math.random() < 0.6) {
           w.pops.push({ x: sh.x, y: sh.y, vx: 0, vy: 0, t: 0, life: 0.22, color: "#fef3c7" });
         }
-        if (sh.dark) {
-          // gölge damlası oyuncuya değerse can gider (hayalet süresi korur)
-          if (s.ghostT <= 0 && Math.abs(sh.x - (s.x + PW / 2)) < SHOT_R + PW / 2
-              && Math.abs(sh.y - (s.y + PH / 2)) < SHOT_R + PH / 2) {
-            w.shots.splice(i, 1);
-            hurt();
-          }
-          continue;
-        }
-        // nur ışığı: canavarları özgür bırakır
+        // ışık ışığı: canavarları özgür bırakır
         let hit = false;
         for (const m of w.monsters) {
           if (m.freedT > 0) continue;
@@ -2288,7 +2472,7 @@ const PlatformGame = () => {
             m.freedT = FREED_DUR;
             playSfx("dove");
             // Vuruş ANI okunsun: 45 ms donma + minik kamera tekmesi. Şiddet
-            // yok — canavar güvercine dönüşüyor; donma "oldu bu" diyor.
+            // yok — canavar kuşa dönüşüyor; donma "oldu bu" diyor.
             hitstop.vur(0.045);
             sarsinti.ekle(0.3);
             score += 5 * (s.x2T > 0 ? 2 : 1);
@@ -2298,78 +2482,65 @@ const PlatformGame = () => {
             break;
           }
         }
-        // Karanlık Bulut'u aydınlatır
-        if (!hit && boss && boss.deadT <= 0 && boss.hp > 0
-            && sh.x > boss.x - SHOT_R && sh.x < boss.x + BOSS_W + SHOT_R
-            // dikeyde cömert kutu: yerden atılan ışık da isabet etsin
-            && sh.y > boss.y - 16 && sh.y < boss.y + BOSS_H + 22) {
-          hit = true;
-          boss.hp -= 1;
-          boss.hitT = 0.35;
-          playSfx("coin");
-          spawnSparkles(sh.x, sh.y);
-          score += 20 * (s.x2T > 0 ? 2 : 1);
-          setScore(score);
-          setBossHp(boss.hp);
-          if (boss.hp <= 0) {
-            boss.deadT = BOSS_DIE_DUR;
-            playFeedback(true);
-            // içinden yuttuğu harfler ve güvercinler saçılır
-            for (let k = 0; k < 14; k++) {
-              spawnConfetti(boss.x + BOSS_W / 2 + (Math.random() - 0.5) * BOSS_W,
-                            boss.y + BOSS_H / 2 + (Math.random() - 0.5) * BOSS_H);
+        // 🌩️ Işık bulutun damlasını/topunu/dalgasını ERİTİR (✨'ın boss
+        // odasında da bir işi olsun) — ama bulutun KENDİSİNİ değil.
+        if (!hit) {
+          for (let j = tehlikeler.length - 1; j >= 0; j--) {
+            const h = tehlikeler[j];
+            if (h.tur === "simsek") continue;
+            if (sh.x > h.x - SHOT_R && sh.x < h.x + h.w + SHOT_R && sh.y > h.y - SHOT_R && sh.y < h.y + h.h + SHOT_R) {
+              tehlikeler.splice(j, 1);
+              spawnSparkles(sh.x, sh.y);
+              playSfx("coin");
+              hit = true;
+              break;
             }
           }
+        }
+        // ⚠️ BULUTU YALNIZ DOĞRU CEVAP AYDINLATIR: ışık gövdeye çarpınca
+        // "tın!" diye söner. Eskiden arenada ışık SONSUZ veriliyordu ve boss
+        // ✨'a art arda basarak bitiyordu — ne desen ne soru önemliydi.
+        if (!hit && bulut && savasta(bulut)
+            && sh.x > bulut.x + 8 && sh.x < bulut.x + BULUT_W - 8 && sh.y > bulut.y && sh.y < bulut.y + BULUT_H) {
+          hit = true;
+          w.pops.push({ x: sh.x, y: sh.y - 8, vx: 0, vy: -50, t: 0, life: 0.6, color: "#4f46e5", text: M("tin") });
         }
         if (hit) w.shots.splice(i, 1);
       }
 
-      // ---- 🌑 KARANLIK BULUT ----
-      if (boss) {
-        boss.t += dt;
-        if (boss.hitT > 0) boss.hitT = Math.max(0, boss.hitT - dt);
-        // uyanış: oyuncu arenaya girince kandil yanar, nur kalıcı olur
-        if (!boss.woke && arenaX !== null && s.x > arenaX) {
-          boss.woke = true;
-          setBossHp(boss.hp);
-          w.pops.push({
-            x: s.x + PW / 2, y: s.y - 24, vx: 0, vy: -30, t: 0, life: 1.4,
-            color: "#fbbf24", text: "KANDİL YANDI!",
-          });
-        }
-        if (boss.woke && boss.deadT <= 0) s.nurT = Math.max(s.nurT, 3);  // nur sürekli tazelenir
-        // süzülme
-        boss.y = boss.baseY + Math.sin(boss.t * 1.25) * 26;
-        if (boss.deadT > 0) {
-          boss.deadT = Math.max(0, boss.deadT - dt);
-          if (Math.random() < 0.5) {
-            spawnSparkles(boss.x + BOSS_W / 2 + (Math.random() - 0.5) * BOSS_W,
-                          boss.y + BOSS_H / 2 + (Math.random() - 0.5) * BOSS_H);
+      // ---- 🌩️ SOMURTKAN BULUT ----
+      if (bulut && arena) {
+        if (bulut.durum === "uyku" && !bonusActive && s.x > arena.sol + 50) bulutUyandir(bulut, bossOlay);
+        bulutAdim(bulut, {
+          arena, oyuncuMerkez: s.x + PW / 2, dt, hiz: zorluk.current.baslangic,
+          tehlikeler, yeniId: () => UID++, olay: bossOlay, rnd: Math.random,
+        });
+        tehlikeAdim(tehlikeler, dt, arena, (h) => {
+          if (h.tur === "top" || h.tur === "dalga") {
+            spawnDust(h.x + h.w / 2, GROUND_Y);
           }
-          if (boss.deadT <= 0) { w.boss = null; setBossHp(0); }
-        } else if (boss.woke) {
-          // gölge damlası — saldırı değil, kaçılacak engel
-          boss.shotCd -= dt;
-          if (boss.shotCd <= 0) {
-            boss.shotCd = BOSS_SHOT_CD;
-            const dir = s.x < boss.x ? -1 : 1;
-            w.shots.push({
-              id: UID++, x: boss.x + BOSS_W / 2, y: boss.y + BOSS_H - 8,
-              vx: dir * 120, vy: 40, t: 0, dark: true,
-            });
-          }
-          // gövdesine değmek can götürür (yandan canavara değmek gibi)
-          if (s.ghostT <= 0
-              && s.x + PW > boss.x + 12 && s.x < boss.x + BOSS_W - 12
-              && s.y + PH > boss.y + 10 && s.y < boss.y + BOSS_H - 10) {
-            hurt();
+        });
+        // ⚠️ ZARAR YALNIZ ZARARLI TEHLİKEDEN: şimşek sütunu UYARI süresince
+        // zararsızdır (yanıp söner); gövde yalnız SALDIRI sırasında can
+        // götürür — yorgun/uyuyan buluta dokunmak serbest.
+        if (s.ghostT <= 0) {
+          for (let j = tehlikeler.length - 1; j >= 0; j--) {
+            const h = tehlikeler[j];
+            if (!tehlikeZararli(h)) continue;
+            const pay = h.tur === "simsek" ? 6 : 3;   // sütun kenarı affeder
+            if (s.x + PW - pay > h.x && s.x + pay < h.x + h.w && s.y + PH > h.y && s.y + 4 < h.y + h.h) {
+              if (h.tur !== "simsek") tehlikeler.splice(j, 1);
+              hurt();
+              break;
+            }
           }
         }
-      }
-
-      // ışık perdesi: bulut dağılmadan camiye geçilemez
-      if (bossGateX !== null && w.boss && w.boss.deadT <= 0 && s.x + PW > bossGateX) {
-        s.x = bossGateX - PW;   // oyuncunun yatay hızı yok, konum kelepçesi yeter
+        if (s.ghostT <= 0 && bulutZararli(bulut)
+            && s.x + PW > bulut.x + 16 && s.x < bulut.x + BULUT_W - 16
+            && s.y + PH > bulut.y + 14 && s.y < bulut.y + BULUT_H - 12) {
+          hurt();
+        }
+        if (gokkusagiT > 0) gokkusagiT += dt;
       }
 
       // yatay hareket (geri gitmek serbest ama kamera geri dönmez)
@@ -2377,6 +2548,12 @@ const PlatformGame = () => {
       if (mv !== 0) s.facing = mv;
       s.x += mv * RUN_SPEED * dt;
       if (s.x < s.camX + 14) s.x = s.camX + 14;
+      // 🌩️ boss odasının kapıları: sağ kapı bulut gülümseyene dek, sol kapı
+      // savaş boyunca kapalı (klasik "oda kilitlendi" anı)
+      if (arena && bulut) {
+        if (!bossYenildi && s.x + PW > arena.sag - 8) s.x = arena.sag - 8 - PW;
+        if (savasta(bulut) && s.x < arena.sol + 8) s.x = arena.sol + 8;
+      }
       // yükseltilmiş zeminlerin (teras/piramit) YAN YÜZLERİ katıdır —
       // içinden yürünmez, üstüne zıplayarak çıkılır (klasik platform kuralı)
       for (const so of w.solids) {
@@ -2397,6 +2574,11 @@ const PlatformGame = () => {
         s.coyote = 0;
         s.jumpBuf = 0;
         standSolid = null;
+        // ⚠️ SES TAM BURADA: tuşun okunduğu yerde değil, zıplamanın GERÇEKTEN
+        // olduğu yerde. Tampon (`jumpBuf`) ve coyote yüzünden basılan her tuş
+        // zıplamaya dönüşmüyor; orada çalsaydı havadayken basılan tuş da
+        // ötecek ve ses oyunla yalan söyleyecekti.
+        sfx("hopla");
       }
       if (!c.jumpHeld && s.vy < JUMP_CUT) s.vy = JUMP_CUT;
 
@@ -2446,8 +2628,9 @@ const PlatformGame = () => {
           s.grounded = false;
           standSolid = null;
           sp.t = 0.35;
+          sfx("yay");
           spawnDust(sp.x, topY);
-          w.pops.push({ x: sp.x, y: topY - 14, vx: 0, vy: -80, t: 0, life: 0.6, color: "#ef4444", text: "BOING!" });
+          w.pops.push({ x: sp.x, y: topY - 14, vx: 0, vy: -80, t: 0, life: 0.6, color: "#ef4444", text: M("boing") });
         }
       }
 
@@ -2473,7 +2656,7 @@ const PlatformGame = () => {
           s.vy = 0;
           s.camX = bonusX - 70;
           s.ghostT = 0.6;
-          showBanner("🚪 Gizli bahçeyi buldun!", "power", 1900);
+          showBanner(M("gizliBahce"), "power", 1900);
         } else if (bonusActive && s.x + PW > bonusExitX + 4 && s.x < bonusExitX + 30) {
           bonusActive = false;
           doorCd = 1;
@@ -2482,7 +2665,7 @@ const PlatformGame = () => {
           s.vy = 0;
           s.camX = Math.max(0, s.x - view.w * 0.45);
           s.ghostT = 0.6;
-          showBanner("Maceraya devam! 🏃", "good", 1400);
+          showBanner(M("maceraDevam"), "good", 1400);
         }
       }
 
@@ -2502,7 +2685,7 @@ const PlatformGame = () => {
       for (let i = w.monsters.length - 1; i >= 0; i--) {
         const m = w.monsters[i];
         if (m.freedT > 0) {
-          // güvercin olarak uçup gidiyor — çarpışmaz
+          // kuş olarak uçup gidiyor — çarpışmaz
           m.freedT -= dt;
           if (m.freedT <= 0) w.monsters.splice(i, 1);
           continue;
@@ -2530,7 +2713,7 @@ const PlatformGame = () => {
               } else {
                 m.vy += GRAVITY * 0.72 * dt;
                 m.y += m.vy * dt;
-                m.x += m.dir * 118 * dt;
+                m.x += m.dir * HOPPER_SPEED * dt;
                 if (m.x < m.minX) { m.x = m.minX; m.dir = 1; }
                 if (m.x + mw > m.maxX) { m.x = m.maxX - mw; m.dir = -1; }
                 const gy = m.groundY - mh;
@@ -2557,13 +2740,13 @@ const PlatformGame = () => {
         }
         // çarpışma
         if (s.x + PW > m.x + 3 && s.x < m.x + mw - 3 && s.y + PH > m.y && s.y < m.y + mh) {
-          if (s.nurT > 0) {
-            // NUR: canavar güvercine dönüşüp özgürce uçar — kimse zarar görmez
+          if (s.isikT > 0) {
+            // IŞIK: canavar kuşa dönüşüp özgürce uçar — kimse zarar görmez
             m.freedT = FREED_DUR;
             playSfx("dove");
             hitstop.vur(0.045);
             sarsinti.ekle(0.3);
-            // 🌟 Nadir ALTIN güvercin (%3): kozmetik sürpriz + bonus puan.
+            // 🌟 Nadir ALTIN kuş (%3): kozmetik sürpriz + bonus puan.
             // "Acaba bugün çıkar mı?" merakı — kazanma şartı yine doğru oyun.
             m.golden = Math.random() < 0.03;
             const gain = m.golden ? 25 : 5;
@@ -2573,7 +2756,7 @@ const PlatformGame = () => {
               goldenRef.current += 1;
               setGoldenRun(goldenRef.current);
               try {
-                const k = "elifba-golden-doves-v1";
+                const k = "elifba-golden-kuslar-v1";
                 localStorage.setItem(k, String(parseInt(localStorage.getItem(k) || "0", 10) + 1));
               } catch { /* ignore */ }
               spawnSparkles(m.x + mw / 2, m.y + mh / 2);
@@ -2582,7 +2765,7 @@ const PlatformGame = () => {
             spawnSparkles(m.x + mw / 2, m.y + mh / 2);
             w.pops.push({
               x: m.x + mw / 2, y: m.y - 10, vx: 0, vy: -70, t: 0, life: m.golden ? 1.2 : 0.8,
-              color: m.golden ? "#d97706" : "#0891b2", text: m.golden ? "✨🕊️ ALTIN +25" : "🕊️ +5",
+              color: m.golden ? "#d97706" : "#0891b2", text: m.golden ? M("altinArti") : "🕊️ +5",
             });
           } else if (s.vy > 0 && prevFeet <= m.y + 9) {
             // üstüne basmak zarar vermez: oyuncu seker, canavar sersemler
@@ -2604,19 +2787,44 @@ const PlatformGame = () => {
         // bonus bahçedeyken soru etkileşimi durur — ışınlanma "kaçırdın"
         // saymaz, banner ezilmez; dönünce soru kaldığı yerden devam eder
         if (!t.resolved && !bonusActive) {
-          if (t.announced && t.target) {
+          if (t.announced && t.target && t.boss) {
+            // 🌩️ Boss kabarcığı: cevap yalnız HAZIR kabarcığa GİRİŞTE sayılır
+            // (bkz. `kabarcikDokunusu`). `icinde` hazır olmadan da izlenir:
+            // açıldığı anda içinde duran çocuğun dokunuşu sayılmasın.
+            const hazir = !!bulut && soruAcik(bulut);
+            if (hazir && !bossHazirGosterildi) {
+              bossHazirGosterildi = true;
+              // Parıltı HALKADAN saçılır: merkezden saçılınca kartın yüzünü
+              // tam da çocuğun şıklara bakacağı anda örtüyordu (ekran
+              // görüntüsünde üç kartın ortası sarı noktaydı).
+              for (const b of t.blocks) spawnSparkles(b.x + BLOCK / 2, b.y + BLOCK / 2, BLOCK / 2 + 6);
+              w.pops.push({
+                x: arena ? arena.sol + ARENA_W / 2 - 40 : s.x, y: GROUND_Y - 170, vx: 0, vy: -24, t: 0, life: 1.4,
+                color: "#15803d", text: M("simdiZipla"),
+              });
+            }
+            for (const b of t.blocks) {
+              const icinde = s.x + PW > b.x && s.x < b.x + BLOCK && s.y + PH > b.y && s.y < b.y + BLOCK;
+              const cevap = kabarcikDokunusu({ hazir, icinde, oncekiIcinde: !!b.icinde });
+              b.icinde = icinde;
+              if (cevap) {
+                resolveTrio(t, b);
+                break;
+              }
+            }
+          } else if (t.announced && t.target) {
             for (const b of t.blocks) {
               if (s.x + PW > b.x && s.x < b.x + BLOCK && s.y + PH > b.y && s.y < b.y + BLOCK) {
                 resolveTrio(t, b);
                 break;
               }
             }
-            if (!t.resolved && s.x - t.right > 130) {
+            if (!t.boss && !t.resolved && s.x - t.right > 130) {
               // dokunmadan geçti: cevap sayılmaz, aynı harf sonra tekrar gelir
               t.resolved = { correct: false, missed: true };
               for (const b of t.blocks) b.state = "fade";
               enqueueRetryItem(t.target);
-              showBanner("Harfi kaçırdın — tekrar gelecek 🔁", "bad", 1500);
+              showBanner(M("kartiKacirdin"), "bad", 1500);
             }
           }
         } else {
@@ -2641,7 +2849,7 @@ const PlatformGame = () => {
           if (cn.heart) {
             if (lives < MAX_LIVES) { lives += 1; setLives(lives); }
             playFeedback(true);
-            showBanner("❤️ +1 Can!", "good", 1400);
+            showBanner(M("canArtiKisa"), "good", 1400);
             spawnSparkles(cn.x, cn.y);
           } else {
             const v = 2 * (s.x2T > 0 ? 2 : 1);
@@ -2664,13 +2872,20 @@ const PlatformGame = () => {
       }
 
       // kamera + temizlik (dünya baştan üretildi — akış üretimi yok)
-      const camMax = bonusActive ? bonusX + 830 - view.w : mosqueX + 300 - view.w;
-      s.camX = Math.max(s.camX, Math.min(s.x - view.w * 0.38, camMax));
-      // ⚠️ KAMERA GİTTİĞİN YÖNE BAKAR (Game Feel'in "kamera bakış payı"):
-      // kamera oyuncuya kilitliyken önündeki tehlike geç görünüyor. Pay
-      // YUMUŞATILARAK uygulanır (damp) — anında zıplarsa kamera sarsılır.
-      // ⚠️ Yalnız ÇİZİMDE kullanılır; s.camX mantığı (mandal + sınır) bozulmaz.
-      s.camLook = damp(s.camLook, mv * 30, 3.2, dt);
+      if (arena && bulut && savasta(bulut)) {
+        // 🌩️ KAMERA ODAYA KİLİTLENİR: oda tek ekrana sığar, bakış payı
+        // kapanır — çocuk bütün arenayı (gölgeleri, sütunları) hep görsün.
+        s.camX = damp(s.camX, arena.sol + ARENA_W / 2 - view.w / 2, 5, dt);
+        s.camLook = damp(s.camLook, 0, 6, dt);
+      } else {
+        const camMax = bonusActive ? bonusX + 830 - view.w : satoX + 300 - view.w;
+        s.camX = Math.max(s.camX, Math.min(s.x - view.w * 0.38, camMax));
+        // ⚠️ KAMERA GİTTİĞİN YÖNE BAKAR (Game Feel'in "kamera bakış payı"):
+        // kamera oyuncuya kilitliyken önündeki tehlike geç görünüyor. Pay
+        // YUMUŞATILARAK uygulanır (damp) — anında zıplarsa kamera sarsılır.
+        // ⚠️ Yalnız ÇİZİMDE kullanılır; s.camX mantığı (mandal + sınır) bozulmaz.
+        s.camLook = damp(s.camLook, mv * 30, 3.2, dt);
+      }
       cleanT -= dt;
       if (cleanT <= 0 && !bonusActive) {
         // bonus bahçedeyken temizlik yapılmaz — dönüş noktası korunur
@@ -2685,14 +2900,23 @@ const PlatformGame = () => {
     };
 
     // --- çizim ---
+    // ⚠️ GRADYANLAR KARE BAŞINA ÜRETİLMEZ. Gökyüzü ve yeraltı gradyanları
+    // yalnız bölümün temasına ve sabit ölçülere (VH, GROUND_Y) bağlı, yani
+    // her karede aynı nesne yeniden kuruluyordu — saniyede 120 gereksiz
+    // CanvasGradient. Koordinatlar KULLANIM anındaki dönüşümle yorumlandığı
+    // için nesneyi bir kez kurmak çizimi zerre değiştirmez.
+    const gokGrad = ctx.createLinearGradient(0, 0, 0, VH);
+    gokGrad.addColorStop(0, theme.skyTop);
+    gokGrad.addColorStop(1, theme.skyBottom);
+    const yeraltiGrad = ctx.createLinearGradient(0, GROUND_Y, 0, VH + 40);
+    yeraltiGrad.addColorStop(0, theme.pit);
+    yeraltiGrad.addColorStop(1, "#120b04");
+
     const draw = () => {
       const g = ctx;
       const testActive = isDebugActive(); // debug açıkken blok seviyesi göster
       g.setTransform(dpr * kScale, 0, 0, dpr * kScale, 0, 0);
-      const grad = g.createLinearGradient(0, 0, 0, VH);
-      grad.addColorStop(0, theme.skyTop);
-      grad.addColorStop(1, theme.skyBottom);
-      g.fillStyle = grad;
+      g.fillStyle = gokGrad;
       g.fillRect(0, 0, view.w + 2, VH + 2);
       if (theme.stars) drawStars(g, view.w, s.time);
       drawCelestial(g, theme, view.w, s.time);
@@ -2712,10 +2936,7 @@ const PlatformGame = () => {
       // YERALTI KATMANI: zemin çizgisinin altı her yerde koyu kaya — çukur ve
       // uçurumlar gökyüzünü/tepe yarım dairelerini değil mağara karanlığını
       // gösterir; zemin parçaları bunun üstüne çizilir.
-      const ug = g.createLinearGradient(0, GROUND_Y, 0, VH + 40);
-      ug.addColorStop(0, theme.pit);
-      ug.addColorStop(1, "#120b04");
-      g.fillStyle = ug;
+      g.fillStyle = yeraltiGrad;
       g.fillRect(l, GROUND_Y, r - l, VH - GROUND_Y + 40);
       // yeraltı kaya dokusu (deterministik)
       g.fillStyle = "rgba(0,0,0,0.28)";
@@ -2754,7 +2975,7 @@ const PlatformGame = () => {
       }
 
       if (150 > l && 150 < r) drawStartSign(g, 150);
-      if (mosqueX + 240 > l && mosqueX - 60 < r) drawMosque(g, mosqueX, s.time);
+      if (satoX + 240 > l && satoX - 60 < r) drawMosque(g, satoX, s.time);
       if (doorX !== null) {
         if (doorX + 40 > l && doorX - 10 < r) drawSecretDoor(g, doorX, s.time, true);
         if (bonusExitX + 40 > l && bonusExitX - 10 < r) drawSecretDoor(g, bonusExitX, s.time, false);
@@ -2792,6 +3013,31 @@ const PlatformGame = () => {
             else if (b.state === "bad") { bx += Math.sin(t.doneT * 34) * 3 * (1 - k); alpha = 1 - k * 0.55; }
           }
           if (alpha <= 0.02) continue;
+          // 🌩️ boss kabarcığı: sabun köpüğü içinde kart. Bir anda BELİRMEZ,
+          // bulutun AĞZINDAN çıkıp yerine süzülür (sırayla, yay çizerek).
+          if (t.boss) {
+            const kart = t.announced && b.item
+              ? (askRef.current.yaziliMi(b.item) ? wordSprite(okunurAd(b.item) ?? b.item.label) : glyphSprite(b.item.emoji || "?", "block"))
+              : glyphSprite("?", "mystery");
+            let boy = BLOCK;
+            let hazir = true;
+            if (!t.resolved && bulut && bulut.durum === "yorgun" && bulut.soruCikti) {
+              hazir = soruAcik(bulut);
+              const sira = t.blocks.indexOf(b);
+              const e0 = Math.max(0, Math.min(1, (bulut.kabarcikT - sira * 0.12) / (KABARCIK_CIKIS - 0.24)));
+              const e = 1 - (1 - e0) * (1 - e0);     // yumuşak iniş
+              const agizX = bulut.x + BULUT_W / 2 - BLOCK / 2, agizY = bulut.y + BULUT_H * 0.62 - BLOCK / 2;
+              bx = agizX + (bx - agizX) * e;
+              by = agizY + (by - agizY) * e - Math.sin(Math.PI * e) * 46;
+              boy = BLOCK * (0.3 + 0.7 * e);
+              bx += (BLOCK - boy) / 2;
+              by += (BLOCK - boy) / 2;
+            }
+            g.globalAlpha = alpha;
+            kabarcikCiz(g, bx, by, boy, kart, s.time, b.state, hazir && !t.resolved && t.announced && t.hint && b.isTarget, hazir);
+            g.globalAlpha = 1;
+            continue;
+          }
           // ipucu halkası (sarı, nabız gibi atar)
           if (!t.resolved && t.announced && t.hint && b.isTarget) {
             const pulse = 1 + Math.sin(s.time * 5) * 0.05;
@@ -2811,7 +3057,7 @@ const PlatformGame = () => {
             g.fill();
           }
           const sprite = t.announced && b.item
-            ? (yaziliRef.current
+            ? (askRef.current.yaziliMi(b.item)
                 ? wordSprite(okunurAd(b.item) ?? b.item.label)
                 : glyphSprite(b.item.emoji || "?", "block"))
             : glyphSprite("?", "mystery");
@@ -2835,19 +3081,25 @@ const PlatformGame = () => {
         drawMonster(g, m, s.time);
       }
 
-      // 🌑 Karanlık Bulut + ışık perdesi (yalnız son bölüm)
-      if (w.boss) drawBoss(g, w.boss, s.time);
-      if (bossGateX !== null && w.boss && w.boss.deadT <= 0 && bossGateX > l - 40 && bossGateX < r + 40) {
-        drawLightGate(g, bossGateX, s.time);
+      // 🌩️ Somurtkan Bulut: gökkuşağı (final) → kapılar → yer gölgesi → bulut
+      // → tehlikeler (yağmur bulutun ÖNÜNDE) → ışık topu
+      if (arena && bulut && arena.sol - 200 < r && arena.sag + 420 > l) {
+        if (gokkusagiT > 0) gokkusagiCiz(g, arena.sag + 110, GROUND_Y, 250, gokkusagiT / 1.2);
+        if (!bossYenildi) drawLightGate(g, arena.sag - 4, s.time);
+        if (savasta(bulut)) drawLightGate(g, arena.sol + 4, s.time);
+        golgeCiz(g, bulut, GROUND_Y, s.time);
+        bulutCiz(g, bulut, s.time, s.x + PW / 2);
+        for (const h of tehlikeler) tehlikeCiz(g, h, s.time, GROUND_Y);
+        isikTopuCiz(g, bulut, s.time);
       }
       // ✨ uçan ışıklar / gölge damlaları
       for (const sh of w.shots) {
         if (sh.x < l - 30 || sh.x > r + 30) continue;
-        drawNurShot(g, sh, s.time);
+        drawIşıkShot(g, sh, s.time);
       }
       // EZİLME-UZAMA: yükselirken uzar, inişte kısa süre ezilip yaylanır.
       const es = ezilmeUzama(s.vy, MAX_FALL * 0.7, s.landT);
-      drawPlayerChar(g, s.x, s.y, s.facing, s.anim, s.grounded, s.ghostT, s.nurT, s.time, es.sx, es.sy);
+      drawPlayerChar(g, s.x, s.y, s.facing, s.anim, s.grounded, s.ghostT, s.isikT, s.time, es.sx, es.sy);
 
       for (const p of w.pops) {
         g.globalAlpha = Math.max(0, 1 - p.t / p.life);
@@ -2872,8 +3124,8 @@ const PlatformGame = () => {
       const effX = bonusActive && doorX !== null ? doorX : s.x; // bonusta çubuk donar
       setProgress(Math.max(0, Math.min(100, Math.round(((effX - 80) / (finishX - 80)) * 100))));
       setPu((prev) => {
-        if (prev.nur === s.nurT && prev.mag === s.magT && prev.x2 === s.x2T) return prev;
-        return { nur: s.nurT, mag: s.magT, x2: s.x2T };
+        if (prev.isik === s.isikT && prev.mag === s.magT && prev.x2 === s.x2T) return prev;
+        return { isik: s.isikT, mag: s.magT, x2: s.x2T };
       });
     }, 250);
 
@@ -2892,7 +3144,8 @@ const PlatformGame = () => {
       // ekran "kilitlendi" gibi görünür.
       sarsinti.guncelle(dt);
       const oyunDt = hitstop.suz(dt);
-      if (!c.paused && !c.over && oyunDt > 0) step(oyunDt);
+      // 🎚️ Ayar paneli açıkken (yalnız yönetici / test araçları) oyun DURUR; çizim sürer.
+      if (!c.paused && !c.over && oyunDt > 0 && !ayarPaneliAcik()) step(oyunDt);
       draw();
     };
     raf = requestAnimationFrame(frame);
@@ -2901,6 +3154,7 @@ const PlatformGame = () => {
       cancelAnimationFrame(raf);
       clearInterval(progId);
       ro.disconnect();
+      bossSesRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetTick]);
@@ -2908,6 +3162,8 @@ const PlatformGame = () => {
   // klavye (masaüstü)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      // 🎚️ Ayar paneli açıkken tuş oyuna gitmez (odaktaki sürgüde ok tuşu yürütmesin, zıplama sıraya girmesin).
+      if (ayarPaneliAcik()) return;
       if (e.code === "KeyJ" || e.code === "KeyF") { e.preventDefault(); if (!e.repeat) controls.current.shootQueued = true; }
       else if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); controls.current.moveDir = -1; }
       else if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); controls.current.moveDir = 1; }
@@ -2934,6 +3190,7 @@ const PlatformGame = () => {
   const holdMove = (dir: -1 | 1) => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
+      if (ayarPaneliAcik()) return;   // 🎚️ panel açıkken dokunuş oyuna gitmez
       try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
       controls.current.moveDir = dir;
     },
@@ -2944,6 +3201,7 @@ const PlatformGame = () => {
 
   const jumpDown = (e: React.PointerEvent) => {
     e.preventDefault();
+    if (ayarPaneliAcik()) return;
     if (started && paused && !gameOver && !won) { start(); return; }
     controls.current.jumpQueued = true;
     controls.current.jumpHeld = true;
@@ -2953,12 +3211,14 @@ const PlatformGame = () => {
   // sahneye dokunmak da zıplatır (büyük hedef alanı)
   const onCanvasDown = (e: React.PointerEvent) => {
     e.preventDefault();
+    if (ayarPaneliAcik()) return;
     if (paused || gameOver || won || !started) return;
     controls.current.jumpQueued = true;
     controls.current.jumpHeld = true;
   };
   const onCanvasUp = () => {
     controls.current.jumpHeld = false;
+    if (ayarPaneliAcik()) return;
     if (started && paused && !gameOver && !won) start();
   };
 
@@ -2966,45 +3226,46 @@ const PlatformGame = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 to-background">
-      <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title="🕌 Elif Ba Macerası" backTo="/oyunlar" centered onReset={toPicker} />
+      {/* ⚠️ SAYFA DİKEY ESNEK: kontroller en ALTA yaslanır (`mt-auto`).
+          Uzun telefonda (880px) düğmeler ekranın ORTASINDA kalıyordu, altta
+          ~300px boşluk vardı — oysa başparmak ekranın alt kenarında durur.
+          Oyun alanının oranı DEĞİŞMEDİ: görünür dünya genişliği ondan
+          türüyor (`view.w`), daraltmak çocuğun ileriyi görmesini kısaltırdı. */}
+      <main ref={sayfaRef} className="container mx-auto flex min-h-[100dvh] max-w-xl flex-col px-4 pb-4">
+        <PageHeader title={`🕌 ${currentGameTitle("platform", "Elif Ba Macerası")}`} backTo="/oyunlar" centered onReset={toPicker} />
+        {/* 🎚️ Ayar paneli düğmesi — yalnız yönetici / test araçları; oyun alanının ve kontrollerin DIŞINDA.
+            Yeri kontrollerden hesaplanır (`maceraAyarYeri`); yüzde kısa telefonda "Sola yürü"ye biniyordu. */}
+        <AyarDugmesi oyun="platform" konum="left-2 top-[78%]" yer={() => {
+          const kap = sayfaRef.current, kon = kontrolRef.current;
+          if (!kap || !kon) return null;
+          return maceraAyarYeri(kap.getBoundingClientRect(), ipucuRef.current?.getBoundingClientRect() ?? null,
+            kon.getBoundingClientRect(), window.innerHeight);
+        }} />
 
         <div className="mb-2 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-success/30">
-            <div className="text-[10px] font-bold text-muted-foreground">Puan</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{M("puan")}</div>
             <div className="text-xl font-extrabold text-success">{score}</div>
           </div>
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-destructive/30 flex flex-col items-center">
-            <div className="text-[10px] font-bold text-muted-foreground">Can</div>
+            <div className="text-[10px] font-bold text-muted-foreground">{M("can")}</div>
             <div className="flex gap-0.5 mt-1">
               {Array.from({ length: MAX_LIVES }).map((_, i) => (
                 <Heart key={i} className={cn("h-3.5 w-3.5", i < lives ? "fill-destructive text-destructive" : "text-muted")} />
               ))}
             </div>
           </div>
-          {bossHp > 0 ? (
-            /* 🌑 Boss sırasında seri yerine kalan ışık sayısı gösterilir */
-            <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-primary/40">
-              <div className="text-[10px] font-bold text-muted-foreground">Bulut</div>
-              <div className="mt-1 flex justify-center gap-0.5">
-                {Array.from({ length: BOSS_HP }).map((_, i) => (
-                  <span key={i} className={cn("text-xs", i < bossHp ? "opacity-100" : "opacity-25")}>🌑</span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-warning/30">
-              <div className="text-[10px] font-bold text-muted-foreground">Seri</div>
-              <div className="text-xl font-extrabold text-warning">🔥{streak}</div>
-            </div>
-          )}
+          <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-warning/30">
+            <div className="text-[10px] font-bold text-muted-foreground">{M("seri")}</div>
+            <div className="text-xl font-extrabold text-warning">🔥{streak}</div>
+          </div>
         </div>
 
-        {/* bölüm + ilerleme çubuğu (hedef: cami) */}
+        {/* bölüm + ilerleme çubuğu (hedef: şato) */}
         {started && (
           <div className="mb-2 flex items-center gap-2">
             <span className="text-[11px] font-extrabold text-muted-foreground whitespace-nowrap">
-              Bölüm {level} • {theme.name} {theme.emoji}
+              {M("bolumSatiri", { n: level, ad: temaAdi(level - 1) })} {theme.emoji}
             </span>
             <div className="flex-1 h-3 rounded-full bg-muted overflow-hidden border border-border">
               <div
@@ -3016,7 +3277,7 @@ const PlatformGame = () => {
             {/* 🎵 ambiyans müziği aç/kapa — tercih kalıcı */}
             <button
               onClick={() => { const m = !musicMuted; setMusicMuted(m); gameMusic.setMuted(m); }}
-              aria-label={musicMuted ? "Müziği aç" : "Müziği kapat"}
+              aria-label={musicMuted ? M("muzigiAc") : M("muzigiKapat")}
               className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-card border border-border text-sm shadow-soft active:scale-90"
             >
               {musicMuted ? "🔇" : "🎵"}
@@ -3036,14 +3297,14 @@ const PlatformGame = () => {
             className="flex items-center gap-3 rounded-2xl bg-card border-2 border-primary/40 px-5 py-2 shadow-card active:scale-95 disabled:opacity-60"
           >
             <span className="text-xs font-bold text-muted-foreground">
-              {ask.yazili ? "🎯 Harfin adını kır:" : "🎯 Sesi dinle, doğru bloğa vur:"}
+              {ask.yazili ? M("kartinAdiniKir") : M("sesiDinleVur")}
             </span>
             {/* ⚠️ KLASİKTE DE HARFİN ADI YAZILMAZ. `question` harfin Türkçe
                 okunuşu ("Fe") — okuyabilen çocuk için sorunun CEVABI, üstelik
                 soru zaten SESLE soruluyordu (kullanıcı kararı). */}
             {ask.yazili && (
               <span className="text-sm font-extrabold text-primary">
-                {ask.mode === "flash" ? "harfi tekrar göster" : "harf yukarıda"}
+                {ask.mode === "flash" ? M("kartiTekrarGoster") : M("kartYukarida")}
               </span>
             )}
             {!ask.yazili && (
@@ -3079,10 +3340,39 @@ const PlatformGame = () => {
             />
           )}
 
+          {/* 🌩️ BOSS CAN ÇUBUĞU — klasik yeri: oyun alanının ALT kenarı, TAMAMEN
+              toprak şeridinin içinde. ⚠️ İlk sürüm zemin çizgisinin 3 px
+              üstüne taşıp yerdeki uyarı gölgesini ve şimşek işaretlerini
+              örtüyordu (ekran taramasında görüldü). Renk fazı söyler. */}
+          {bossHp > 0 && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-1 z-20 flex justify-center">
+              <div className="flex items-center gap-2 rounded-full border border-indigo-300 bg-background/90 px-2.5 py-0.5 shadow-card">
+                <span className="whitespace-nowrap text-[10px] font-extrabold text-indigo-900">{M("bulutAdi")}</span>
+                <div className="flex gap-0.5" aria-label={M(bossHp === 1 ? "isikKaldiBir" : "isikKaldi", { n: bossHp })}>
+                  {Array.from({ length: BULUT_CAN }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        "h-2 w-4 rounded-sm border transition-colors duration-300",
+                        i >= bossHp
+                          ? "border-border bg-muted"
+                          : fazIcin(bossHp) === 1
+                            ? "border-indigo-700 bg-indigo-500"
+                            : fazIcin(bossHp) === 2
+                              ? "border-violet-700 bg-violet-500"
+                              : "border-fuchsia-700 bg-fuchsia-500",
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* güç rozetleri */}
           <div className="pointer-events-none absolute top-2 right-2 z-20 flex flex-col gap-1 items-end">
-            {pu.nur > 0 && (
-              <span className="rounded-full bg-warning/90 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-soft">✨ Nur {Math.ceil(pu.nur)}s</span>
+            {pu.isik > 0 && (
+              <span className="rounded-full bg-warning/90 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-soft">{M("isikRozet", { n: Math.ceil(pu.isik) })}</span>
             )}
             {pu.mag > 0 && (
               <span className="rounded-full bg-info/90 px-2.5 py-0.5 text-[11px] font-extrabold text-white shadow-soft">🧲 {Math.ceil(pu.mag)}s</span>
@@ -3098,7 +3388,7 @@ const PlatformGame = () => {
               onClick={() => setPaused(true)}
               onPointerDown={(e) => e.stopPropagation()}
               onPointerUp={(e) => e.stopPropagation()}
-              aria-label="Duraklat"
+              aria-label={M("duraklat")}
               className="absolute top-2 left-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-background/80 text-foreground shadow-soft"
             >
               <Pause className="h-4 w-4" />
@@ -3106,19 +3396,35 @@ const PlatformGame = () => {
           )}
 
           {/* olay bildirimi */}
+          {/* ⚠️ ORTALAMA DIŞ KATMANDA, ANİMASYON İÇTE: tek öğede
+              `-translate-x-1/2` + `animate-bounce-in` vardı; animasyonun
+              `transform`u kaydırmayı EZİYOR, pankart ortadan değil yarı-sağdan
+              başlıyor ve uzun metin ("Doğrusu: … — tekrar gelecek") sağdan
+              KESİLİYORDU (boss ekran taramasında görüldü). Metin de artık
+              sarabiliyor (dar oyun alanı). */}
           {banner && (
-            <div
-              className={cn(
-                "pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 rounded-2xl px-4 py-2 font-extrabold text-white shadow-card animate-bounce-in whitespace-nowrap",
-                banner.tone === "good" && "bg-success",
-                banner.tone === "bad" && "bg-destructive",
-                banner.tone === "power" && "bg-gradient-to-r from-indigo-500 to-fuchsia-500",
-              )}
-            >
-              {banner.text}
+            <div className="pointer-events-none absolute inset-x-2 top-4 z-20 flex justify-center">
+              <div
+                className={cn(
+                  "max-w-full rounded-2xl px-4 py-2 text-center font-extrabold leading-tight text-white shadow-card animate-bounce-in",
+                  banner.tone === "good" && "bg-success",
+                  banner.tone === "bad" && "bg-destructive",
+                  banner.tone === "power" && "bg-gradient-to-r from-indigo-500 to-fuchsia-500",
+                )}
+              >
+                {banner.text}
+              </div>
             </div>
           )}
 
+          <BuyugunuCagir
+            acik={proBolum !== null}
+            tur="bölüm"
+            emoji="🕌"
+            baslik={M("bolumBasligi", { n: proBolum ?? "" })}
+            hedef="/abonelik?oyun=platform"
+            onKapat={() => setProBolum(null)}
+          />
           {/* bölüm seçme ekranı */}
           {!started && !gameOver && !won && (
             /**
@@ -3134,11 +3440,12 @@ const PlatformGame = () => {
              */
             <div className="absolute inset-0 z-30 flex flex-col overflow-y-auto bg-background/90 px-3 py-2">
               <div className="m-auto flex flex-col items-center gap-2">
-              <div className="text-lg font-extrabold text-warning">🕌 Bölüm Seç</div>
+              <div className="text-lg font-extrabold text-warning">{M("bolumSec")}</div>
               <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                 {THEMES.map((t, i) => {
                   const lv = i + 1;
                   const locked = lv > unlocked;
+                  const pro = bolumProMu("platform", lv, isPremium);
                   return (
                     <button
                       key={lv}
@@ -3150,13 +3457,15 @@ const PlatformGame = () => {
                         "flex flex-col items-center justify-center rounded-2xl border-2 px-1 py-1.5 w-[54px] sm:w-16 transition-bouncy",
                         locked
                           ? "bg-muted/50 border-border text-muted-foreground"
-                          : "bg-card border-warning/50 shadow-soft active:scale-95 hover:-translate-y-0.5",
+                          : pro
+                            ? "bg-gold/10 border-gold/60 shadow-soft active:scale-95"
+                            : "bg-card border-warning/50 shadow-soft active:scale-95 hover:-translate-y-0.5",
                       )}
                     >
-                      <span className="text-xl sm:text-2xl leading-none">{locked ? "🔒" : t.emoji}</span>
+                      <span className="text-xl sm:text-2xl leading-none" aria-label={pro ? M("proBolumu", { ad: PRO_ADI }) : undefined}>{pro ? "👑" : locked ? "🔒" : t.emoji}</span>
                       <span className={cn("text-[11px] font-extrabold mt-0.5", locked ? "text-muted-foreground" : "text-foreground")}>{lv}</span>
-                      {!locked && (
-                        <span className="mt-0.5 text-[9px] leading-none tracking-tighter" aria-label={`${yildizlar[`platform:${lv}`] ?? 0} yıldız`}>
+                      {!locked && !pro && (
+                        <span className="mt-0.5 text-[9px] leading-none tracking-tighter" aria-label={M((yildizlar[`platform:${lv}`] ?? 0) === 1 ? "yildizBir" : "yildiz", { n: yildizlar[`platform:${lv}`] ?? 0 })}>
                           {"⭐".repeat(yildizlar[`platform:${lv}`] ?? 0)}
                           <span className="opacity-25">{"⭐".repeat(3 - (yildizlar[`platform:${lv}`] ?? 0))}</span>
                         </span>
@@ -3168,13 +3477,13 @@ const PlatformGame = () => {
               {/*
                 ⚠️ KISA TUTULDU: oyun alanı ~230 px ve panel ondan taşıyordu.
                 Üç satırlık anlatım burada okunmuyordu (kesiliyordu); geri
-                kalanı (Nur, gizli kapı, uçurum) zaten oyun içinde
+                kalanı (Işık, gizli kapı, uçurum) zaten oyun içinde
                 keşfediliyor — başlangıç ekranında çocuğun bilmesi gereken
                 iki şey var: ne yapacağı ve nasıl hareket edeceği.
               */}
               <div className="text-[11px] font-bold text-muted-foreground text-center leading-snug px-4">
-                Sesi dinle, doğru harf bloğuna dokun 🎁<br />
-                ◀ ▶ yürü • Zıpla • Camiye ulaş 🕌
+                {M("talimat1")}<br />
+                {M("talimat2")}
               </div>
               </div>
             </div>
@@ -3184,8 +3493,8 @@ const PlatformGame = () => {
           {started && paused && !gameOver && !won && (
             <div className="absolute inset-0 z-30 flex items-center justify-center">
               <div className="rounded-2xl bg-background/90 px-6 py-4 text-center shadow-card border-2 border-border">
-                <div className="text-lg font-extrabold text-foreground mb-1">⏸ Duraklatıldı</div>
-                <div className="text-xs font-bold text-muted-foreground">Devam için dokun</div>
+                <div className="text-lg font-extrabold text-foreground mb-1">{M("duraklatildi")}</div>
+                <div className="text-xs font-bold text-muted-foreground">{M("devamIcinDokun")}</div>
               </div>
             </div>
           )}
@@ -3194,22 +3503,22 @@ const PlatformGame = () => {
           {won && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/95">
               <div className="text-4xl mb-1">🕌</div>
-              <div className="text-2xl font-extrabold text-success mb-1">Bölüm {level} Tamam!</div>
+              <div className="text-2xl font-extrabold text-success mb-1">{M("bolumTamam", { n: level })}</div>
               {/* Kaydedilen yıldızla AYNI formül — ekranda 3 gösterip 2
                   kaydetmek çocuğu yanıltır. */}
               <div className="text-2xl mb-1 tracking-widest">
                 {"⭐".repeat(kazanilanYildiz || 1)}
                 <span className="opacity-25">{"⭐".repeat(3 - (kazanilanYildiz || 1))}</span>
               </div>
-              <div className="text-sm font-bold text-muted-foreground mb-2">Camiye ulaştın! Puan: {score}</div>
-              {/* 🌟 nadir altın güvercin bulunduysa kutla */}
+              <div className="text-sm font-bold text-muted-foreground mb-2">{M("satoyaUlastin", { n: score })}</div>
+              {/* 🌟 nadir altın kuş bulunduysa kutla */}
               {goldenRun > 0 && (
                 <div className="mb-2 rounded-xl bg-gradient-gold px-3 py-1.5 text-xs font-extrabold text-gold-foreground shadow-soft animate-pop">
-                  ✨🕊️ ALTIN GÜVERCİN buldun! ×{goldenRun}
+                  {M("altinGuvercin", { n: goldenRun })}
                 </div>
               )}
               {/* yüksek notada bitiş — bahçe teşviki */}
-              <div className="mb-4 rounded-xl bg-success/10 border-2 border-success/30 px-3 py-1.5 text-xs font-extrabold text-success">🌸 Bahçende yeni çiçekler açtı!</div>
+              <div className="mb-4 rounded-xl bg-success/10 border-2 border-success/30 px-3 py-1.5 text-xs font-extrabold text-success">{M("bahceCicek")}</div>
               <div className="flex gap-2">
                 {level < LEVEL_COUNT ? (
                   <button
@@ -3218,11 +3527,11 @@ const PlatformGame = () => {
                     onPointerUp={(e) => e.stopPropagation()}
                     className="rounded-full bg-success text-success-foreground px-5 py-3 font-extrabold shadow-soft active:scale-95"
                   >
-                    Sonraki Bölüm ▶
+                    {M("sonrakiBolum")}{bolumProMu("platform", level + 1, isPremium) ? " 👑" : ""} ▶
                   </button>
                 ) : (
                   <div className="rounded-full bg-warning text-warning-foreground px-5 py-3 font-extrabold shadow-soft">
-                    🏆 Hepsini bitirdin!
+                    {M("hepsiniBitirdin")}
                   </div>
                 )}
                 <button
@@ -3231,7 +3540,7 @@ const PlatformGame = () => {
                   onPointerUp={(e) => e.stopPropagation()}
                   className="rounded-full bg-primary text-primary-foreground px-5 py-3 font-extrabold shadow-soft active:scale-95"
                 >
-                  Bölümler
+                  {M("bolumler")}
                 </button>
               </div>
             </div>
@@ -3241,16 +3550,28 @@ const PlatformGame = () => {
           {gameOver && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/95">
               <div className="text-4xl mb-2">😢</div>
-              <div className="text-2xl font-extrabold text-destructive mb-2">Oyun Bitti</div>
-              <div className="text-sm font-bold text-muted-foreground mb-4">Puan: {score}</div>
-              <div className="flex gap-2">
+              <div className="text-2xl font-extrabold text-destructive mb-2">{M("oyunBitti")}</div>
+              <div className="text-sm font-bold text-muted-foreground mb-4">{M("puanSatiri", { n: score })}</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {/* ⚠️ KAYIT NOKTASI: bulut uyandıysa bölümün BAŞINDAN değil boss
+                    odasının önünden devam — ilk ve en büyük düğme. */}
+                {bossNoktasi && level >= LEVEL_COUNT && (
+                  <button
+                    onClick={() => startLevel(level, true)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onPointerUp={(e) => e.stopPropagation()}
+                    className="rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-5 py-3 font-extrabold text-white shadow-soft active:scale-95"
+                  >
+                    {M("buluttanDevam")}
+                  </button>
+                )}
                 <button
                   onClick={() => startLevel(level)}
                   onPointerDown={(e) => e.stopPropagation()}
                   onPointerUp={(e) => e.stopPropagation()}
                   className="rounded-full bg-primary text-primary-foreground px-5 py-3 font-extrabold shadow-soft active:scale-95"
                 >
-                  Tekrar Dene
+                  {M("tekrarDene")}
                 </button>
                 <button
                   onClick={toPicker}
@@ -3258,29 +3579,29 @@ const PlatformGame = () => {
                   onPointerUp={(e) => e.stopPropagation()}
                   className="rounded-full bg-muted text-foreground px-5 py-3 font-extrabold shadow-soft active:scale-95 border-2 border-border"
                 >
-                  Bölümler
+                  {M("bolumler")}
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        <p className="mt-2 text-center text-[11px] font-bold text-muted-foreground">
-          ◀ ▶ yürü • Zıpla • Doğru harfe dokun, ödül kazan, camiye koş! 🕌
+        <p ref={ipucuRef} className="mt-2 text-center text-[11px] font-bold text-muted-foreground">
+          {M("altTalimat")}
         </p>
 
-        <div className="mt-2 flex gap-2">
+        <div ref={kontrolRef} className="mt-auto flex gap-2 pt-3 pb-[max(4px,env(safe-area-inset-bottom))]">
           <button
             {...holdMove(-1)}
-            aria-label="Sola yürü"
-            className="flex-1 rounded-2xl bg-primary text-primary-foreground py-5 font-extrabold shadow-soft active:scale-95 flex items-center justify-center touch-none select-none"
+            aria-label={M("solaYuru")}
+            className="flex-1 rounded-2xl bg-primary text-primary-foreground py-6 font-extrabold shadow-soft active:scale-95 flex items-center justify-center touch-none select-none"
           >
             <ArrowLeft className="h-7 w-7" />
           </button>
           <button
             {...holdMove(1)}
-            aria-label="Sağa yürü"
-            className="flex-1 rounded-2xl bg-primary text-primary-foreground py-5 font-extrabold shadow-soft active:scale-95 flex items-center justify-center touch-none select-none"
+            aria-label={M("sagaYuru")}
+            className="flex-1 rounded-2xl bg-primary text-primary-foreground py-6 font-extrabold shadow-soft active:scale-95 flex items-center justify-center touch-none select-none"
           >
             <ArrowRight className="h-7 w-7" />
           </button>
@@ -3289,16 +3610,16 @@ const PlatformGame = () => {
             onPointerUp={jumpUp}
             onPointerCancel={jumpUp}
             onPointerLeave={jumpUp}
-            aria-label="Zıpla"
-            className="flex-[1.4] rounded-2xl bg-info text-info-foreground py-5 font-extrabold shadow-soft active:scale-95 flex items-center justify-center gap-1 touch-none select-none"
+            aria-label={M("zipla")}
+            className="flex-[1.4] rounded-2xl bg-info text-info-foreground py-6 font-extrabold shadow-soft active:scale-95 flex items-center justify-center gap-1 touch-none select-none"
           >
-            <ArrowUp className="h-7 w-7" /> Zıpla
+            <ArrowUp className="h-7 w-7" /> {M("zipla")}
           </button>
-          {/* ✨ Nur ışığı atma — yalnız Nur açıkken belirir (silah değil, ışık) */}
-          {pu.nur > 0 && (
+          {/* ✨ Işık gücü atma — yalnız Işık açıkken belirir (silah değil, ışık) */}
+          {pu.isik > 0 && (
             <button
-              onPointerDown={(e) => { e.preventDefault(); controls.current.shootQueued = true; }}
-              aria-label="Nur ışığı at"
+              onPointerDown={(e) => { e.preventDefault(); if (!ayarPaneliAcik()) controls.current.shootQueued = true; }}
+              aria-label={M("isikAt")}
               className="flex-1 rounded-2xl bg-warning text-warning-foreground py-5 text-2xl font-extrabold shadow-soft active:scale-95 flex items-center justify-center touch-none select-none animate-pop"
             >
               ✨
@@ -3312,9 +3633,19 @@ const PlatformGame = () => {
               onClick={start}
               className="inline-flex items-center gap-2 rounded-full bg-success text-success-foreground px-6 py-2.5 font-extrabold shadow-soft active:scale-95"
             >
-              <Play className="h-5 w-5" /> Devam Et
+              <Play className="h-5 w-5" /> {M("devamEt")}
             </button>
           </div>
+        )}
+        {/* 🧪 YALNIZ GELİŞTİRMEDE: tarayıcı otomasyonu 10. bölümü boss odasının
+            önünden açsın diye görünmez test düğmesi. ⚠️ EFEKT DEĞİL DÜĞME:
+            giriş fonksiyonu yalnız DOKUNUŞLA çağrılır (bekçi:
+            proGorunurluk) — kendiliğinden çağrı Pro penceresini oyun
+            ortasında açabilirdi. Üretimde `import.meta.env.DEV` false → düşer. */}
+        {import.meta.env.DEV && (
+          <button type="button" className="sr-only" data-test="bulut-noktasi" onClick={() => startLevel(LEVEL_COUNT, true)}>
+            test: buluttan başla
+          </button>
         )}
       </main>
       {ask.katman}

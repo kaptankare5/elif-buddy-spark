@@ -29,7 +29,15 @@ const TANIM: Record<GorevTuru, { ad: string; emoji: string; secenek: number[] }>
   mesafe:  { ad: "metre koş",       emoji: "🏁", secenek: [200, 300, 500] },
 };
 
-export function gorevMetni(g: Gorev): string {
+/** İngilizce görev metni (Koşu'nun başlangıç perdesi İngilizce kipte İngilizce yazar). */
+const TANIM_EN: Record<GorevTuru, (n: number) => string> = {
+  altin: (n) => `Collect ${n} coins`,
+  dogru: (n) => `Pass ${n} ${n === 1 ? "gate" : "gates"} correctly`,
+  mesafe: (n) => `Run ${n} meters`,
+};
+
+export function gorevMetni(g: Gorev, dil: "tr" | "en" = "tr"): string {
+  if (dil === "en") return `${TANIM[g.tur].emoji} ${TANIM_EN[g.tur](g.hedef)}`;
   return `${TANIM[g.tur].emoji} ${g.hedef} ${TANIM[g.tur].ad}`;
 }
 

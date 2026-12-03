@@ -1,9 +1,12 @@
-// Kullanıcı ayarları — ses ve titreşim aç/kapa
+// Kullanıcı ayarları — ses efektleri, sade Flashcard, maskot.
+// ⚠️ Titreşim BURADA DEĞİL (`lib/titresim.ts`). Bir dönem burada da bir
+// `vibrate` alanı vardı ve Ayarlar'da ikinci bir "Titreşim" anahtarı onu
+// yazıyordu — alanı hiçbir kod okumuyordu. Buraya eklenen her alanı bir yer
+// OKUMALI; bekçisi `ayarlarOkunuyor.test.ts`.
 import { useEffect, useState } from "react";
 
 export interface AppSettings {
   sound: boolean;     // doğru/yanlış kısa ses efektleri
-  vibrate: boolean;   // yanlışta telefon titreşimi
   /**
    * FLASHCARD'DA SADE ÇALIŞMA (varsayılan kapalı).
    *
@@ -16,12 +19,35 @@ export interface AppSettings {
    * kaydı değil.
    */
   flashcardSade: boolean;
+  /**
+   * MASKOTUN CİNSİYETİ — "Mimi" (kız kedi) / "Pamuk" (erkek kedi).
+   *
+   * ⚠️ KULLANICI TESPİTİ VE GEREKÇESİ: "kedi iyi de cinsiyeti kadın gibi;
+   * bir de erkek kedi olsun, cinsiyeti seçebilsin — bu sayede çocuğun
+   * cinsiyetini de öğrenmiş oluruz." Yani bu alan iki iş birden yapıyor:
+   * (1) çocuk kendine benzeyen bir maskot seçiyor (3-8 yaşta özdeşleşme
+   * bağlılığı belirgin biçimde artırıyor), (2) uygulama çocuk hakkında tek
+   * bir demografik bilgiyi VELİNİN ELİYLE öğreniyor.
+   *
+   * ⚠️ VARSAYILAN "SEÇİLMEDİ": öntanımlı bir cinsiyet koymak hem çocuğa
+   * "asıl olan bu" der hem ölçümü bozar (seçmeyen herkes o kutuya yazılırdı).
+   * Seçilmediğinde nötr palet kullanılır.
+   */
+  maskot: "kiz" | "erkek" | "yok";
+  /**
+   * Maskot seçimi BİR KEZ soruldu mu?
+   *
+   * ⚠️ `maskot === "yok"` tek başına yetmiyor: veli "şimdi değil" derse de
+   * "yok" kalıyor ve soru her açılışta tekrar çıkardı. Ayrı bayrak, soruyu
+   * bir defaya indiriyor; veli sonradan Ayarlar'dan seçebiliyor.
+   */
+  maskotSoruldu: boolean;
 }
 
 const KEY = "elifba-settings-v1";
 const EVENT = "elifba-settings-updated";
 
-const DEFAULTS: AppSettings = { sound: true, vibrate: true, flashcardSade: false };
+const DEFAULTS: AppSettings = { sound: true, flashcardSade: false, maskot: "yok", maskotSoruldu: false };
 
 export function getSettings(): AppSettings {
   if (typeof window === "undefined") return DEFAULTS;

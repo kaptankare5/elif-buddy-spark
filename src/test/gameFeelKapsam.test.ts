@@ -20,7 +20,7 @@
  * çağrılmamıştı; eslint ölü import'u yakalamıyor).
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { oyunDosyalari } from "./_oyunDosyalari";
 import {
@@ -31,9 +31,32 @@ import {
 
 const DIZIN = join(process.cwd(), "src/pages/games");
 
+/**
+ * Oyunun kaynağı + import ettiği yerel `./_*` yardımcılarının kaynağı (iç içe).
+ * ⚠️ KURAL DOSYA ADINI DEĞİL GERİ BİLDİRİMİ KİLİTLER: görünüş bir yardımcıya
+ * taşındığında (Hafıza → `_hafizaSahne.tsx`) oyun hâlâ geri bildirim veriyordur;
+ * yalnız oyun dosyasını taramak doğru bir bölmeyi kırmızı yakıyordu.
+ */
+function oyunKaynagi(dosya: string, gorulen = new Set<string>()): string {
+  if (gorulen.has(dosya)) return "";
+  gorulen.add(dosya);
+  const kaynak = readFileSync(join(DIZIN, dosya), "utf8");
+  let toplam = kaynak;
+  for (const m of kaynak.matchAll(/from\s+["']\.\/(_[\w.-]+?)(?:\.tsx?)?["']/g)) {
+    const ad = [".tsx", ".ts"].map((u) => m[1] + u).find((f) => existsSync(join(DIZIN, f)));
+    if (ad) toplam += "\n" + oyunKaynagi(ad, gorulen);
+  }
+  return toplam;
+}
+
 /** Görsel geri bildirim sayılan kalıplar — biri bile yeterli. */
 const KALIPLAR: Array<[string, RegExp]> = [
   ["ekran sarsıntısı", /\b(useSarsinti|createSarsinti)\s*\(/],
+  // ⚠️ KAVRAM OYUNLARI SARSINTIYI ORTAK 3B TEMELDEN ALIR (`_kavram3d.ts` →
+  // `kurSahne` içindeki `createSarsinti`), oyun dosyasında `S.sars(...)`
+  // diye görünür. Kalıp eklenmeseydi 13 kavram oyunu "hiç görsel geri
+  // bildirim yok" diye kırmızı yanacaktı — oysa hepsi gerçekten sarsılıyor.
+  ["3B sahne sarsıntısı", /\bS\.sars\s*\(/],
   ["donma karesi", /\bcreateHitstop\s*\(/],
   ["ezilme-uzama", /\bezilmeUzama\s*\(/],
   ["CSS darbesi", /animate-juice-(pop|shake)/],
@@ -49,7 +72,7 @@ describe("görsel oyun hissi kapsamı", () => {
   });
 
   it.each(dosyalar)("%s görsel geri bildirim veriyor", (dosya) => {
-    const kaynak = readFileSync(join(DIZIN, dosya), "utf8");
+    const kaynak = oyunKaynagi(dosya);
     const bulunan = KALIPLAR.filter(([, re]) => re.test(kaynak)).map(([ad]) => ad);
     expect(
       bulunan.length,
@@ -65,7 +88,7 @@ describe("görsel oyun hissi kapsamı", () => {
    */
   it("sarsıntı ölü kod değil — birden çok oyun kullanıyor", () => {
     const kullanan = dosyalar.filter((f) =>
-      /\b(useSarsinti|createSarsinti)\s*\(/.test(readFileSync(join(DIZIN, f), "utf8")));
+      /\b(useSarsinti|createSarsinti|S\.sars)\s*\(/.test(readFileSync(join(DIZIN, f), "utf8")));
     expect(kullanan.length, "sarsıntıyı kullanan oyun sayısı").toBeGreaterThanOrEqual(8);
   });
 });
@@ -558,7 +581,11 @@ describe("sürekli ses katmanı (hız oyunları)", () => {
 
   it("Yarışı'nda motor + lastik + zemin katmanı var", () => {
     const k = oku("KartGame.tsx");
-    expect(/motorDongusu\(/.test(k), "motor döngüsü yok").toBe(true);
+    // ⚠️ MOTORUN ADI DEĞİL VARLIĞI DENETLENİR: Yarışı sentez motorundan
+    // (`motorDongusu`) GERÇEK KAYDA (`kartMotorKaydi`) geçti — kullanıcı
+    // sentezi iki kez reddetti. Aranan şey "sürekli bir motor katmanı var
+    // mı", hangi uygulamayla kurulduğu değil.
+    expect(/(motorDongusu|kartMotorKaydi|kartSedanMotorKaydi)\(/.test(k), "motor katmanı yok").toBe(true);
     expect((k.match(/gurultuDongusu\(/g) ?? []).length,
       "lastik ve çim katmanlarından biri eksik").toBeGreaterThanOrEqual(2);
     // Perdesi HIZDAN beslenmeli — sabit bir uğultu motor değildir.
@@ -566,6 +593,7 @@ describe("sürekli ses katmanı (hız oyunları)", () => {
     // Bırakılmazsa oyundan çıkınca ses devam eder.
     expect(/motorSes\.dur\(\)/.test(k), "çıkışta motor susturulmuyor").toBe(true);
   });
+
 
   it("Koşusu ve Partisi'nde rüzgâr katmanı var ve bırakılıyor", () => {
     for (const ad of ["SubwayGame.tsx", "PartyGame.tsx"]) {

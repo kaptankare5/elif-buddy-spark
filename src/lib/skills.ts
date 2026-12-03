@@ -1,19 +1,14 @@
 // 🎯 BECERİ KATMANI — "soru neyi gösterir" ile "soru neyi ölçer" ayrımı.
 //
-// Uygulamanın çoğu konusunda ikisi aynıdır: Elif sorulur, Elif'in seviyesi
-// değişir. Ama müfredatta bir konu bunu ayırıyor:
+// Uygulamanın her konusunda şu an ikisi aynıdır: "Cat" sorulur, "Cat"in
+// seviyesi değişir (`skill` boş → beceri = öğe id'si). Katman, ikisinin
+// AYRILDIĞI konular için duruyor: aynı kuralın çok örneği olan bir
+// alıştırmada (10 ayrı toplama sorusu, TEK beceri) her örneği tek tek L3'e
+// çıkarmak aşırı alıştırmadır — çocuk kuralı anladıysa konu biter.
 //
-//   3. Harekeler          → 84 hece sorulur, ÖLÇÜLEN 3 şey: üstün/esre/ötre
-//
-// Neden: 3. konuda yeni bilgi 84 değil 3 tanedir (28 harf 1. konuda zaten
-// öğrenildi, burada eklenen sadece üç işaret). 84 öğeyi tek tek L3'e
-// çıkarmak 168 doğru cevap demek — aşırı alıştırma. Çocuk harekeyi
-// anladıysa konu biter.
-//
-// ⚠️ Bir dönem "4. Harf + Hareke Alıştırması" da bunu kullanıyordu ("şe"
-// sorulur, şın'ın ORTADAKİ hâli ölçülür). Kullanıcı kararıyla silindi:
-// harekeli harf alıştırması zaten oyunlarda yapılıyor. Katman genel kaldı,
-// yeni bir konu aynı ayrımı isterse hazır.
+// ⚠️ Elifbâ sürümünde "Harekeler" konusu bunu kullanıyordu (84 hece sorulur,
+// ölçülen 3 işaret). O içerik kaldırıldı; katman genel kaldı, yeni bir konu
+// aynı ayrımı isterse hazır. Bekçi: `skills.test.ts` (kurgu öğeyle).
 //
 // ⚠️ TEK KURAL: cevaptan sonraki HER ŞEY beceri anahtarını kullanır —
 // SRS seviyesi, karışıklık ısısı, telafi. Soru üretimi ise tersine çalışır:
@@ -85,12 +80,13 @@ export function isSkillTopic(topic: ContentTopic): boolean {
 
 // --- ÖN KOŞUL (prereqSkill) ---
 // Bir soru başka bir beceriyi BİLDİĞİNİ varsayıyorsa, hata nereye yazılmalı?
-// Örnek: "şe" sorusu şın'ın ortadaki hâlini ölçer, AMA bu ancak çocuk fethayı
-// gerçekten biliyorsa geçerli bir çıkarımdır. Fetha sağlam değilse yanlış
-// cevabı harfin şekline yazmak YANLIŞ TEŞHİS olur — çocuk aslında harekeyi
-// bilmiyordur ve şekil boşuna cezalandırılır.
-// ⚠️ Şu an hiçbir konu `prereqSkill` kullanmıyor (bkz. yukarıdaki not);
-// kural duruyor, bekçisi `skills.test.ts`.
+// Örnek: "3 + 2" sorusu toplamayı ölçer, AMA bu ancak çocuk 5'i gerçekten
+// biliyorsa geçerli bir çıkarımdır. Sayı sağlam değilse yanlış cevabı
+// toplamaya yazmak YANLIŞ TEŞHİS olur — çocuk aslında sayıyı bilmiyordur ve
+// toplama boşuna cezalandırılır.
+// ⚠️ Şu an hiçbir konu `prereqSkill` kullanmıyor: tek kullanıcısı olan
+// Toplama/Çıkarma kaldırıldı (alıştırma ekranı hiç yazılmamıştı, kartları
+// boştu). Kural duruyor, bekçisi `skills.test.ts` (kurgu öğeyle).
 
 let _skillTopic: Map<string, string> | null = null;
 /** Bu beceri hangi konunun SRS kovasında tutuluyor? */
@@ -119,9 +115,9 @@ export function skillLevel(skillId: string, ns: "quiz" | "games" = "quiz"): Leve
 /**
  * YANLIŞ cevap kimin hanesine yazılsın?
  *
- * Ön koşul yoksa ya da ön koşul L4'teyse → öğenin kendi becerisi (şekil).
- * Ön koşul zayıfsa → ÖN KOŞUL. Çocuk "şe"yi bilemediyse ve fethası da
- * sağlam değilse, sorun büyük ihtimalle şın'ın şekli değil fethadır.
+ * Ön koşul yoksa ya da ön koşul L4'teyse → öğenin kendi becerisi.
+ * Ön koşul zayıfsa → ÖN KOŞUL. Çocuk "3 + 2"yi bilemediyse ve 5 de henüz
+ * sağlam değilse, sorun büyük ihtimalle toplama değil sayının kendisidir.
  */
 export function blameTarget(
   item: ContentItem,

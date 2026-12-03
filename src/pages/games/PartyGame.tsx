@@ -30,14 +30,18 @@
 // okunur ve "sağ" tuşu ekranda sola gider. -Z yönü three.js'in varsayılan
 // bakış yönü olduğu için hem harfler düz çıkar hem sağ/sol doğru olur.
 // Yeni bir nesne eklerken konumu `wz(z)` ile ver; z'yi ham koyma.
+import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as THREE from "three";
 import { Volume2, Eye, Maximize2, Lock, X, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { glifKaydirmaEm } from "@/lib/glifOlcu";
-import { gamePool, pickWrongs, shuffle } from "./_shared";
-import { createAdaptiveResolution } from "./_perf";
+import { gamePool, pickWrongs, shuffle, getGameLang } from "./_shared";
+import {
+  partiMetni, partiBolumNo, partiBolumuOyna, partiSiraHud, partiYildizAria, partiYildizToplam, partiKapiSayisi,
+  partiGucKullanAria, partiBitisAlt, partiSonrakiBolum, partiSiraBasliklari, partiGucAdi, partiGucKazandi, partiAdi,
+} from "./_partiMetin";
+import { AKSIYON_TEMPOSU, createAdaptiveResolution, mobilKalite } from "./_perf";
 import { pickNextGameItem, recordGameAnswer, getGameItemLevel } from "@/lib/gameProgress";
 import { useRemedyOnGameOver } from "@/lib/remedial";
 import { playItem, playFeedback, playSfx, preloadItems, tone, gurultuDongusu } from "@/lib/audio";
@@ -45,15 +49,26 @@ import { sfx } from "@/lib/juice";
 import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
 import { gardenTease } from "@/lib/sessionEnd";
 import { letterTexture, nameTexture, wordTexture } from "./_letterTexture";
+import { dokuSirasi, isitmaCizimi, parcaParcaDerle, yerTutucuDoku } from "./_sahneHazirlik";
 import {
   getAskMode, okunurAd, pickNameWrongs, adZorlugu, yaziliSik, getFlashMs, FLASH_CUE_MS, type AskMode,
 } from "@/lib/askMode";
 import { isTestUnlockActive } from "@/lib/testUnlock";
 import { zorlukAyari } from "@/lib/zorluk";
 import { createSarsinti, clamp, hareketKatsayisi } from "@/lib/gameFeel";
-import { setYildiz, useYildizlar } from "@/lib/bolumYildiz";
+import { setYildiz, useYildizlar, dereceYildizi } from "@/lib/bolumYildiz";
+import { useSubscription } from "@/hooks/useSubscription";
+import { bolumProMu, oynanabilirBolum } from "@/lib/oyunKilidi";
+import { BuyugunuCagir } from "@/components/BuyugunuCagir";
+import { PRO_ADI } from "@/lib/premium";
 import { useBolumKutlama } from "./_bolumKutlama";
+import { PARTI_TEMA, partiSusKur } from "./_partiTema";
+import { YarisBitis } from "./_yarisBitis";
+import {
+  LEVELS, kapiZleri, PROMPT_LEAD, KAPI_CLEAR, KAPI_MIN, KAPI_MAX, TAMPON_R, TAMPON_ITIS, TRAMBOLIN_R, TRAMBOLIN_V,
+} from "./_partiBolum";
 import type { ContentItem } from "@/data/types";
+import { EmojiView } from "@/components/EmojiView";
 
 /** Mantıksal ilerleme (artan) → sahne koordinatı (-Z). Yukarıdaki eksen notu. */
 const wz = (z: number) => -z;
@@ -108,45 +123,11 @@ const DT_MAX = 0.05;
 const GATE_CLEAR_BEFORE = 48;
 const GATE_CLEAR_AFTER = 12;
 
-// Soru sesinin kapıdan KAÇ BİRİM ÖNCE çalacağı. 40 birim (≈3.5 sn) çok geçti:
-// çocuk sesi duyup harfi hatırlayıp şeridi seçmeye ancak yetişiyordu —
-// bilinmeyen bir harf + çocuk refleksi birleşince imkânsıza yakındı.
-// 100 birim ≈ 9 sn: dinle, düşün, yerleş. Kapıya yaklaşınca bir kez daha
-// çalar (uzakta duyduğunu unutmuş olabilir).
-const PROMPT_LEAD = 100;
+// Soru sesinin kapıdan KAÇ BİRİM ÖNCE çalacağı: `PROMPT_LEAD` (_partiBolum.ts).
 
 // ================= bölümler =================
-// 10 bölüm, giderek zorlaşır. Her bölüm bir "reçete": hangi engel tipleri,
-// ne sıklıkta, ne hızda, kaç soru kapısı. Engeller reçeteden PROSEDÜREL
-// yerleştirilir (elle 200 satır koordinat yazmak yerine) — bölüm eklemek
-// tabloya bir satır yazmaktır.
-type ObsKind = "hammer" | "pendulum" | "spinner" | "roller" | "mud";
-
-interface LevelDef {
-  name: string;
-  len: number;          // parkur uzunluğu
-  gates: number;        // soru kapısı sayısı
-  kinds: ObsKind[];     // sırayla dizilecek engel tipleri
-  gap: number;          // engeller arası mesafe
-  speed: number;        // engel hız çarpanı
-  botSkill: [number, number];
-}
-
-// gates sayısı bilinçli olarak AZ: kapılar arası mesafe PROMPT_LEAD'i (100
-// birim) aşmalı, yoksa soru sesleri birbirine giriyor. len büyüdükçe kapı
-// eklenebilir; oran kabaca "her 150 birime bir kapı".
-const LEVELS: LevelDef[] = [
-  { name: "Isınma Turu",     len: 320, gates: 2, kinds: ["mud", "spinner"],                                  gap: 40, speed: 0.8, botSkill: [0.40, 0.62] },
-  { name: "Çekiç Tarlası",   len: 360, gates: 2, kinds: ["hammer", "mud", "hammer", "spinner"],               gap: 38, speed: 0.9, botSkill: [0.45, 0.66] },
-  { name: "Sallanan Toplar", len: 400, gates: 2, kinds: ["pendulum", "spinner", "pendulum", "mud"],           gap: 37, speed: 0.95, botSkill: [0.48, 0.70] },
-  { name: "Yuvarlananlar",   len: 440, gates: 3, kinds: ["roller", "spinner", "roller", "mud"],               gap: 36, speed: 1.0, botSkill: [0.50, 0.72] },
-  { name: "Karışık Parti",   len: 480, gates: 3, kinds: ["hammer", "pendulum", "spinner", "roller", "mud"],   gap: 35, speed: 1.05, botSkill: [0.52, 0.74] },
-  { name: "Hızlı Çekiçler",  len: 520, gates: 3, kinds: ["hammer", "hammer", "spinner", "mud"],               gap: 34, speed: 1.3, botSkill: [0.55, 0.76] },
-  { name: "Dar Geçit",       len: 560, gates: 3, kinds: ["roller", "spinner", "pendulum", "spinner"],         gap: 33, speed: 1.25, botSkill: [0.57, 0.78] },
-  { name: "Zıpla Zıpla",     len: 600, gates: 4, kinds: ["spinner", "spinner", "hammer", "mud", "spinner"],   gap: 32, speed: 1.35, botSkill: [0.58, 0.80] },
-  { name: "Fırtına",         len: 650, gates: 4, kinds: ["hammer", "pendulum", "roller", "spinner", "hammer"],gap: 31, speed: 1.45, botSkill: [0.60, 0.82] },
-  { name: "Büyük Final 👑",  len: 720, gates: 5, kinds: ["hammer", "pendulum", "spinner", "roller", "hammer", "mud", "spinner"], gap: 30, speed: 1.6, botSkill: [0.62, 0.85] },
-];
+// Tablo, engel türleri ve kapı yerleşimi `_partiBolum.ts`'te (oyun ile bekçi
+// AYNI hesabı kullanır — bkz. `partiBolum.test.ts`).
 const LEVEL_COUNT = LEVELS.length;
 
 // Bölüm ilerlemesi — cihazda saklanır. Ayarlar'daki test kilidi (kod 1234)
@@ -231,11 +212,12 @@ type Phase = "levels" | "race" | "finish";
 // karakter parlar, kullanınca ışıklı aura açılır: çocuk gücü aldığını ve
 // kullandığını yazıyı okumadan, sadece bakarak anlar.
 type PowerKind = "rocket" | "jump" | "net" | "shield";
-const POWERS: Record<PowerKind, { emoji: string; label: string; got: string; hex: number }> = {
-  rocket: { emoji: "🚀", label: "Roket", got: "🚀 ROKET kazandın!", hex: 0xff7a18 },
-  jump:   { emoji: "⭐", label: "Süper Zıplama", got: "⭐ SÜPER ZIPLAMA kazandın!", hex: 0xfacc15 },
-  net:    { emoji: "🕸️", label: "Ağ", got: "🕸️ AĞ kazandın!", hex: 0x38bdf8 },
-  shield: { emoji: "🛡️", label: "Kalkan", got: "🛡️ KALKAN kazandın!", hex: 0x22d3ee },
+// Güç adı ve "kazandın" yazısı `partiGucAdi` / `partiGucKazandi` ile (`_partiMetin.ts`); burada yalnız simge ve renk.
+const POWERS: Record<PowerKind, { emoji: string; hex: number }> = {
+  rocket: { emoji: "🚀", hex: 0xff7a18 },
+  jump:   { emoji: "⭐", hex: 0xfacc15 },
+  net:    { emoji: "🕸️", hex: 0x38bdf8 },
+  shield: { emoji: "🛡️", hex: 0x22d3ee },
 };
 const POWER_KINDS: PowerKind[] = ["rocket", "jump", "net", "shield"];
 const randomPower = (): PowerKind => POWER_KINDS[Math.floor(Math.random() * POWER_KINDS.length)];
@@ -255,7 +237,13 @@ type Obstacle =
   /** Yana kayan silindir: kaçmak için şerit değiştirilir. */
   | { kind: "roller"; z: number; t: number; sp: number; span: number; body: THREE.Object3D }
   /** Çamur havuzu: içindeyken yavaşlarsın (öldürmez). */
-  | { kind: "mud"; z: number; x: number; w: number; d: number };
+  | { kind: "mud"; z: number; x: number; w: number; d: number }
+  /** İki yandan kapanıp açılan duvarlar; boşluğun yarı genişliği `aciklik(t)`. */
+  | { kind: "kapi"; z: number; t: number; sp: number; sol: THREE.Object3D; sag: THREE.Object3D }
+  /** Zıplatan mantar (sabit): değeni yana sektirir. `vurus` = şişme animasyonu. */
+  | { kind: "tampon"; z: number; x: number; t: number; body: THREE.Object3D; vurus: number }
+  /** Trambolin (yerde): basanı fırlatır. `esneme` = basılma animasyonu. */
+  | { kind: "trambolin"; z: number; x: number; t: number; body: THREE.Object3D; esneme: number };
 
 interface Gate {
   z: number;
@@ -302,6 +290,9 @@ interface Racer {
    */
   graceT: number;
   shieldT: number;        // 🛡️ aktifken hiçbir engel çarpmaz
+  /** Zıplatan mantarın verdiği YANAL hız (sönümlenir) ve tekrar sekme beklemesi. */
+  itmeVx: number;
+  itmeT: number;
   glowT: number;          // güç kazanma parlaması (kısa)
   dodge: number;          // 0..1 — botun ENGELDEN kaçma becerisi
   targetX: number;
@@ -330,8 +321,16 @@ const PartyGame = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [phase, setPhase] = useState<Phase>("levels");
-  const [level, setLevel] = useState(1);              // oynanan bölüm (1..10)
+  const [level, setLevel] = useState(1);              // oynanan bölüm (1..LEVEL_COUNT)
   const [unlocked, setUnlocked] = useState(() => getUnlockedLevel());
+
+  // ⚠️ PRO BÖLÜM SINIRI (`oyunKilidi.ts`): kilidi oyunu başlatan TEK
+  // fonksiyon uygular — karo, "sonraki", "tekrar" hiçbiri atlayamaz. Pencere
+  // yalnız seçme/bitiş ekranında dokunuşla açılır, oyunun ORTASINDA asla.
+  const { isPremium } = useSubscription();
+  const premiumRef = useRef(isPremium);
+  useEffect(() => { premiumRef.current = isPremium; }, [isPremium]);
+  const [proBolum, setProBolum] = useState<number | null>(null);
   /**
    * ⚠️ OYUN DÖNGÜSÜ REF ÜZERİNDEN ÇAĞIRIR: `step` uzun ömürlü bir efektin
    * içinde yaşıyor, kutlamayı doğrudan yakalamak efekt bağımlılığı
@@ -361,9 +360,9 @@ const PartyGame = () => {
   }, []);
   parlatRef.current = parlat;
   const askModeRef = useRef<AskMode>(oyunAskModu());
-  const [flash, setFlash] = useState<{ k: number; text: string; good: boolean } | null>(null);
+  const [flash, setFlash] = useState<{ k: number; text: string; good: boolean; kart?: ContentItem } | null>(null);
   const [result, setResult] = useState<{ place: number; correct: number; wrong: number } | null>(null);
-  const teaseRef = useRef(gardenTease());
+  const teaseRef = useRef(gardenTease(getGameLang()));
 
   useRemedyOnGameOver(phase === "finish");
 
@@ -398,19 +397,34 @@ const PartyGame = () => {
    * ızgarada bekler, sayım bitince hem hareket hem SORU başlar.
    */
   const [geriSayim, setGeriSayim] = useState<number | null>(null);
+  /** Sahne hazırlanırken (gölgelendirici derlemesi, sayımdan önce) duraklat düğmesi gizli. */
+  const [hazirlik, setHazirlik] = useState(false);
   const powerRef = useRef<PowerKind | null>(null);
   const statsRef = useRef({ correct: 0, wrong: 0 });
   const flashK = useRef(0);
+  const flashTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (flashTimer.current) window.clearTimeout(flashTimer.current); }, []);
   const promptIdRef = useRef<string | null>(null);
   const [raceKey, setRaceKey] = useState(0);   // her yarışta sahne baştan kurulsun
 
-  const showFlash = (text: string, good: boolean) => {
-    flashK.current += 1;
-    setFlash({ k: flashK.current, text, good });
-    setTimeout(() => setFlash(null), 1200);
+  // Üçüncü değer: yanlış kapıda DOĞRU cevabın yüzü (yeşile dönen pano dikey ekranda kadraj dışında kalabilir;
+  // okuyamayan çocuk "hangisiydi"yi yazıdan öğrenemez). Yarış'la aynı kural: `oyun-3b.md`.
+  const showFlash = (text: string, good: boolean, kart?: ContentItem) => {
+    const k = (flashK.current += 1);
+    // Araya giren başka bildirim ("2. TUR", "Kaydın!") doğru kartın yüzünü silmez: yüz yeni bildirime taşınır.
+    setFlash((f) => ({ k, text, good, kart: kart ?? f?.kart }));
+    // Yalnız EN SON bildirimin zamanlayıcısı tutulur: eskiler `k` tutmadığı için zaten bir şey yapmaz.
+    // "Tekrar" ve sökülme onu iptal eder (çıplak zamanlayıcı yeni yarışın bildirimine dokunabiliyordu).
+    if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash((f) => (f && f.k === k ? null : f)), kart ? 1900 : 1200);
   };
 
   const start = useCallback((lv: number) => {
+    if (bolumProMu("party", lv, premiumRef.current)) { setProBolum(lv); return; }
+    if (flashTimer.current) window.clearTimeout(flashTimer.current);
+    flashTimer.current = null;
+    flashK.current += 1;
+    setFlash(null);
     setLevel(lv);
     setRaceKey((k) => k + 1);
     setResult(null);
@@ -431,19 +445,25 @@ const PartyGame = () => {
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    // Kenar yumuşatma yalnız düşük yoğunluklu ekranda (bkz. `mobilKalite`).
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: mobilKalite().antialias, powerPreference: "high-performance" });
     // Sabit oran yerine UYARLANIR çözünürlük (bkz. _perf.ts): cihaz
     // kasıyorsa piksel sayısı düşer, rahatsa geri yükselir. Capacitor
     // WebView'de en büyük kazanç burada.
+    // AKSİYON türü (bkz. `_perf.ts` → "TÜRE GÖRE KARE HIZI"): hedef 60, 45 altı kasıyor.
     const adaptiveRes = createAdaptiveResolution(
       renderer,
       () => ({ w: wrap.clientWidth || window.innerWidth, h: wrap.clientHeight || window.innerHeight }),
+      AKSIYON_TEMPOSU,
     );
+    const def = LEVELS[Math.min(LEVELS.length, Math.max(1, level)) - 1];
+    // Bölümün görsel dünyası (gök, ışık, yol, süs) — bkz. `_partiTema.ts`.
+    const tema = PARTI_TEMA[def.tema];
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9ad9ff);
+    scene.background = new THREE.Color(tema.gok);
     // Sis uzakta başlasın: yakın başlayınca soru kapıları daha okunmadan
-    // gökyüzüne karışıyordu, çocuk harfi seçemiyordu.
-    scene.fog = new THREE.Fog(0x9ad9ff, 110, 260);
+    // gökyüzüne karışıyordu, çocuk kartı seçemiyordu.
+    scene.fog = new THREE.Fog(tema.gok, tema.sis[0], tema.sis[1]);
 
     // Dikey ekran → geniş dikey FOV: ileriyi de yolun genişliğini de görsün
     const camera = new THREE.PerspectiveCamera(FOV_TABAN, 1, 0.1, 400);
@@ -454,70 +474,54 @@ const PartyGame = () => {
     // bildirdi ("kameranın oynaması gözü yoruyor"). Çarpma sarsıntısının
     // GÖRÜLEN kısmı zaten kayma; dönme az katkı, çok maliyet.
     const sarsinti = createSarsinti(0.5, 0);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xbfe3ff, 1.15));
-    const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+    scene.add(new THREE.HemisphereLight(tema.hemi[0], tema.hemi[1], tema.hemi[2]));
+    const sun = new THREE.DirectionalLight(tema.gunes[0], tema.gunes[1]);
     sun.position.set(-14, 30, 12);
     scene.add(sun);
 
     const disposables: { dispose(): void }[] = [];
     const track = <T extends THREE.BufferGeometry | THREE.Material | THREE.Texture>(x: T): T => { disposables.push(x); return x; };
 
-    const def = LEVELS[Math.min(LEVELS.length, Math.max(1, level)) - 1];
     const TRACK_LEN = def.len;
     const FINISH_Z = TRACK_LEN;
 
     // ---------- yol ----------
     // Fall Guys pastel şeritleri: her 20 birimde renk değişir → hız hissi.
+    // ⚠️ TEK ÇİZİM ÇAĞRISI: her şerit eskiden AYRI Mesh + AYRI malzemeydi
+    // (940 birimlik bölümde ~50 çağrı). Renk artık örnek rengi.
     const roadGeo = track(new THREE.BoxGeometry(ROAD_HALF * 2, 1, 20));
-    const STRIPES = [0xffd6ec, 0xd9f7ff, 0xfff2c9, 0xd8ffe6];
-    for (let i = 0; i < Math.ceil((TRACK_LEN + 60) / 20); i++) {
-      const m = new THREE.Mesh(roadGeo, track(new THREE.MeshLambertMaterial({ color: STRIPES[i % STRIPES.length] })));
-      m.position.set(0, -0.5, wz(-20 + i * 20 + 10));
-      scene.add(m);
+    const STRIPES = tema.seritler;
+    {
+      const n = Math.ceil((TRACK_LEN + 60) / 20);
+      const yol = new THREE.InstancedMesh(roadGeo, track(new THREE.MeshLambertMaterial({ color: 0xffffff })), n);
+      const m4 = new THREE.Matrix4();
+      const renk = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        yol.setMatrixAt(i, m4.makeTranslation(0, -0.5, wz(-20 + i * 20 + 10)));
+        yol.setColorAt(i, renk.setHex(STRIPES[i % STRIPES.length]));
+      }
+      yol.instanceMatrix.needsUpdate = true;
+      if (yol.instanceColor) yol.instanceColor.needsUpdate = true;
+      yol.frustumCulled = false;
+      scene.add(yol);
+      disposables.push({ dispose: () => yol.dispose() });
     }
     // yumuşak kenar duvarları (çocuk yoldan düşmez — Fall Guys'taki şişme bariyer)
     const wallGeo = track(new THREE.BoxGeometry(0.9, 1.6, TRACK_LEN + 80));
-    const wallMat = track(new THREE.MeshLambertMaterial({ color: 0xff8fc4 }));
+    const wallMat = track(new THREE.MeshLambertMaterial({ color: tema.duvar }));
     for (const s of [-1, 1]) {
       const w = new THREE.Mesh(wallGeo, wallMat);
       w.position.set(s * (ROAD_HALF + 0.45), 0.4, wz(TRACK_LEN / 2 - 10));
       scene.add(w);
     }
 
-    // ---------- parti dekoru ----------
-    // Çıplak yol + boş gökyüzü "parti" hissi vermiyordu: yol kenarına balon
-    // kuleleri, arkaya pastel tepeler. Hepsi çarpışmasız, sadece atmosfer.
-    const balloonGeo = track(new THREE.SphereGeometry(0.9, 12, 10));
-    const BALLOON_COLORS = [0xf472b6, 0xfbbf24, 0x60a5fa, 0xa78bfa, 0x4ade80];
-    const balloonMats = BALLOON_COLORS.map((c) => track(new THREE.MeshLambertMaterial({ color: c })));
-    const stringMat = track(new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    const decor: { mesh: THREE.Object3D; base: number; ph: number }[] = [];
-    // Balonlar yoldan UZAK ve YÜKSEKTE durmalı: yola yakın olunca çocuk
-    // onları da engel sanıp gereksiz yere kaçıyor.
-    const BAL_X = ROAD_HALF + 5.5;
-    for (let z = 10; z < TRACK_LEN + 20; z += 16) {
-      for (const s of [-1, 1]) {
-        const k = Math.floor(z / 16) % BALLOON_COLORS.length;
-        const b = new THREE.Mesh(balloonGeo, balloonMats[(k + (s > 0 ? 2 : 0)) % balloonMats.length]);
-        const base = 6.5 + ((z / 16) % 3) * 1.1;
-        b.position.set(s * BAL_X, base, wz(z));
-        b.scale.y = 1.25;
-        scene.add(b);
-        decor.push({ mesh: b, base, ph: z * 0.7 });
-        const str = new THREE.Mesh(track(new THREE.CylinderGeometry(0.04, 0.04, base, 6)), stringMat);
-        str.position.set(s * BAL_X, base / 2, wz(z));
-        scene.add(str);
-      }
-    }
-    // arka planda pastel tepeler (derinlik hissi)
-    const hillGeo = track(new THREE.SphereGeometry(16, 14, 10));
-    const hillMat = track(new THREE.MeshLambertMaterial({ color: 0xbbf7d0 }));
-    for (let i = 0; i < 10; i++) {
-      const hMesh = new THREE.Mesh(hillGeo, hillMat);
-      hMesh.position.set((i % 2 ? -1 : 1) * (24 + (i % 3) * 9), -7, wz(30 + i * 34));
-      hMesh.scale.set(1, 0.55 + (i % 3) * 0.15, 1);
-      scene.add(hMesh);
-    }
+    // ---------- parti dekoru: bölümün dünyası (bkz. `_partiTema.ts`) ----------
+    // Balon/fener/kardan adam/lolipop, arka planda tepeler, gece yıldızları,
+    // kar ve konfeti. Hepsi çarpışmasız, yolun dışında — sadece atmosfer.
+    const susGuncelle = partiSusKur({
+      tema, scene, roadHalf: ROAD_HALF, uzunluk: TRACK_LEN, wz,
+      birak: (x) => { disposables.push(x); return x; },
+    });
 
     // ---------- engeller ----------
     const obstacles: Obstacle[] = [];
@@ -708,6 +712,109 @@ const PartyGame = () => {
       obstacles.push({ kind: "mud", z, x, w, d });
     };
 
+    // ---- 11-15. bölümlerin engelleri ----
+    /**
+     * KAPANAN DUVARLAR: iki yumuşak duvar yandan ortaya kayar, geri açılır.
+     * Kural öğretilebilir ve görünür: "duvarlar kapanıyor → ortada kal ya da
+     * zıpla". Boşluk en darda bile (2 × KAPI_MIN = 3 birim) karakterin
+     * gövdesinden (≈1.5) geniş — ortadaki çocuk HİÇBİR ZAMAN sıkışmaz.
+     * Duvar birim kutu; genişliği `scale.x` ile (her karede yeni geometri yok).
+     */
+    const kapiGeo = track(new THREE.BoxGeometry(1, 2.2, 1.2));
+    const kapiMat = track(new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
+    const kapiUstGeo = track(new THREE.BoxGeometry(1, 0.32, 1.36));
+    const kapiUstMat = track(new THREE.MeshLambertMaterial({ color: 0xfde047 }));
+    const aciklik = (o: { t: number; sp: number }) =>
+      KAPI_MIN + (KAPI_MAX - KAPI_MIN) * (0.5 + 0.5 * Math.sin(o.t * o.sp));
+    const kapiYerlestir = (o: { t: number; sp: number; sol: THREE.Object3D; sag: THREE.Object3D }) => {
+      const g = aciklik(o);
+      const w = ROAD_HALF - g;
+      o.sol.scale.x = w; o.sol.position.x = -(g + w / 2);
+      o.sag.scale.x = w; o.sag.position.x = g + w / 2;
+    };
+    const addKapi = (z: number, sp: number, t0: number) => {
+      const yan = () => {
+        const grp = new THREE.Group();
+        const duvar = new THREE.Mesh(kapiGeo, kapiMat);
+        duvar.position.y = 1.1;
+        const ust = new THREE.Mesh(kapiUstGeo, kapiUstMat);
+        ust.position.y = 2.3;
+        grp.add(duvar, ust);
+        grp.position.z = wz(z);
+        scene.add(grp);
+        return grp;
+      };
+      const o = { kind: "kapi" as const, z, t: t0, sp, sol: yan(), sag: yan() };
+      kapiYerlestir(o);
+      obstacles.push(o);
+    };
+    /**
+     * ZIPLATAN MANTAR: sabit durur; değeni YANA sektirir (takla YOK — ceza
+     * değil, "boing"). Şapka benekli; vurulunca şişip söner.
+     */
+    const benekCv = document.createElement("canvas");
+    benekCv.width = benekCv.height = 64;
+    {
+      const g = benekCv.getContext("2d")!;
+      g.fillStyle = "#ef4444"; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = "#ffffff";
+      for (const [x, y, r] of [[12, 14, 6], [40, 10, 5], [28, 36, 7], [54, 40, 5], [10, 50, 5], [46, 58, 4]]) {
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+    }
+    const benekTex = track(new THREE.CanvasTexture(benekCv));
+    benekTex.colorSpace = THREE.SRGBColorSpace;
+    const tamponSapGeo = track(new THREE.CylinderGeometry(0.55, 0.7, 1.4, 12));
+    const tamponBasGeo = track(new THREE.SphereGeometry(TAMPON_R, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55));
+    const tamponSapMat = track(new THREE.MeshLambertMaterial({ color: 0xfef3c7 }));
+    const tamponBasMat = track(new THREE.MeshLambertMaterial({ map: benekTex }));
+    const addTampon = (z: number, x: number) => {
+      const grp = new THREE.Group();
+      const sap = new THREE.Mesh(tamponSapGeo, tamponSapMat);
+      sap.position.y = 0.7;
+      const bas = new THREE.Mesh(tamponBasGeo, tamponBasMat);
+      bas.position.y = 1.15;
+      grp.add(sap, bas);
+      grp.position.set(x, 0, wz(z));
+      scene.add(grp);
+      obstacles.push({ kind: "tampon", z, x, t: 0, body: grp, vurus: 0 });
+    };
+    /** TRAMBOLİN: engel değil ödül — basanı havaya fırlatır. */
+    const tramCv = document.createElement("canvas");
+    tramCv.width = tramCv.height = 128;
+    {
+      const g = tramCv.getContext("2d")!;
+      g.fillStyle = "#0ea5e9"; g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 6;
+      for (const r of [22, 42]) { g.beginPath(); g.arc(64, 64, r, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = "#fde047";
+      g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? 7 : 16, a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+        const x = 64 + Math.cos(a) * rr, y = 64 + Math.sin(a) * rr;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath(); g.fill();
+    }
+    const tramTex = track(new THREE.CanvasTexture(tramCv));
+    tramTex.colorSpace = THREE.SRGBColorSpace;
+    const tramGeo = track(new THREE.CylinderGeometry(TRAMBOLIN_R, TRAMBOLIN_R, 0.3, 24));
+    const tramMat = track(new THREE.MeshLambertMaterial({ map: tramTex }));
+    const tramKenarGeo = track(new THREE.TorusGeometry(TRAMBOLIN_R, 0.2, 8, 28));
+    const tramKenarMat = track(new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+    const addTrambolin = (z: number, x: number) => {
+      const grp = new THREE.Group();
+      const yuz = new THREE.Mesh(tramGeo, tramMat);
+      yuz.position.y = 0.2;
+      const kenar = new THREE.Mesh(tramKenarGeo, tramKenarMat);
+      kenar.rotation.x = Math.PI / 2;
+      kenar.position.y = 0.36;
+      grp.add(yuz, kenar);
+      grp.position.set(x, 0, wz(z));
+      scene.add(grp);
+      obstacles.push({ kind: "trambolin", z, x, t: 0, body: yuz, esneme: 0 });
+    };
+
     // ---------- soru kapıları ----------
     // Mod bölüm başında bir kez okunur; ortasında Ayarlar değişse bile
     // kapıların anlamı değişmesin.
@@ -719,6 +826,13 @@ const PartyGame = () => {
     const doorFrameGeo = track(new THREE.BoxGeometry(0.6, 6.6, 0.6));
     const gateTopGeo = track(new THREE.BoxGeometry(ROAD_HALF * 2, 0.7, 0.7));
     const matFrame = track(new THREE.MeshLambertMaterial({ color: 0x0f766e }));
+    // ⚠️ Panolar BAŞTAN dokulu (`yerTutucuDoku`): `map: null` ile kurulunca ön
+    // derleme dokusuz programı derliyor, ilk kapı silahlanınca dokulu program
+    // yarış BAŞINDA senkron derleniyordu (ölçüldü, `_sahneHazirlik.ts`).
+    // Grup silahlanana kadar görünmez; doku `armGate`te değişir.
+    const yerTutucu = track(yerTutucuDoku());
+    // Kapı dokuları karede bir tane GPU'ya yüklenir; sıra boşalana kadar kapı gizli.
+    const dokular = dokuSirasi(renderer, scene, () => renderer.render(scene, camera));
     // Kapının SORUSU burada seçilmez — bkz. armGate. Bölüm başında bütün
     // kapılara birden soru dağıtılırsa SRS durumu hiç değişmediği için
     // pickNextGameItem her seferinde AYNI harfi (müfredatın ilk görülmemiş
@@ -739,7 +853,7 @@ const PartyGame = () => {
       for (let i = 0; i < 3; i++) {
         const px = -ROAD_HALF + (i + 0.5) * (ROAD_HALF * 2 / 3);
         const mat = track(new THREE.MeshBasicMaterial({
-          map: null, transparent: true, side: THREE.DoubleSide,
+          map: yerTutucu, transparent: true, side: THREE.DoubleSide,
         }));
         const p = new THREE.Mesh(panelGeo, mat);
         p.position.set(px, 3.1, 0);
@@ -750,7 +864,7 @@ const PartyGame = () => {
       // yazılı adlardır. Diğer modlarda hiç oluşturulmaz.
       let topPanel: THREE.Mesh | null = null;
       if (askMode === "ustte") {
-        const tm = track(new THREE.MeshBasicMaterial({ map: null, transparent: true, side: THREE.DoubleSide }));
+        const tm = track(new THREE.MeshBasicMaterial({ map: yerTutucu, transparent: true, side: THREE.DoubleSide }));
         topPanel = new THREE.Mesh(track(new THREE.PlaneGeometry(4.4, 4.4)), tm);
         topPanel.position.set(0, 9.6, 0);
         g.add(topPanel);
@@ -791,18 +905,19 @@ const PartyGame = () => {
       g.target = target;
       g.tries = 0;
       preloadItems([target]);   // soru çalana kadar dosya inmiş olsun
+      // Pano dokuları BURADA çizilmez: sıraya girer, karede biri çizilip GPU'ya
+      // yüklenir (`dokuSirasi`); kapı hepsi bitene kadar gizli kalır.
+      const yazili = yaziliSik(g.mode);
       g.panels.forEach((p, i) => {
         const m = p.material as THREE.MeshBasicMaterial;
-        m.map = yaziliSik(g.mode)
-          ? track(wordTexture(okunurAd(g.options[i]) ?? "?"))
-          : track(letterTexture(g.options[i].emoji ?? "؟"));
+        const sik = g.options[i];
         m.color.set(0xffffff);
-        m.needsUpdate = true;
+        dokular.ekle(p, () => (yazili
+          ? track(wordTexture(okunurAd(sik) ?? "?"))
+          : track(letterTexture(sik.emoji ?? "?"))));
       });
       if (g.topPanel) {
-        const tm = g.topPanel.material as THREE.MeshBasicMaterial;
-        tm.map = track(letterTexture(target.emoji ?? "؟"));
-        tm.needsUpdate = true;
+        dokular.ekle(g.topPanel, () => track(letterTexture(target.emoji ?? "?")));
         g.topPanel.visible = g.mode === "ustte";
       }
     };
@@ -812,13 +927,7 @@ const PartyGame = () => {
     // Kapılar parkurun İKİ UCUNA YAYILIR (eşit parçalara bölmek yerine):
     // aralarında PROMPT_LEAD'den fazla mesafe kalması şart, yoksa bir kapıyı
     // geçer geçmez sonrakinin sesi çalıp çocuk hiç nefes alamıyor.
-    const gStart = 82;
-    const gEnd = TRACK_LEN - 50;
-    const gateZs: number[] = [];
-    for (let i = 0; i < def.gates; i++) {
-      const t = def.gates === 1 ? 0.5 : i / (def.gates - 1);
-      gateZs.push(Math.round(gStart + t * (gEnd - gStart)));
-    }
+    const gateZs: number[] = kapiZleri(def);
     const nearGate = (z: number) =>
       gateZs.some((gz) => z <= gz ? gz - z < GATE_CLEAR_BEFORE : z - gz < GATE_CLEAR_AFTER);
 
@@ -838,6 +947,11 @@ const PartyGame = () => {
       else if (kind === "pendulum") addPendulum(z, side * 4.0, dir * 1.9 * sp, 5.8, t0);
       else if (kind === "spinner") addSpinner(z, dir * 2.2 * sp, t0);
       else if (kind === "roller") addRoller(z, dir * 1.7 * sp, 7.2, t0);
+      // Kapanma temposu hız çarpanıyla artar: 1.6'da ~1.9 sn'lik tam döngü.
+      else if (kind === "kapi") addKapi(z, 2.1 * sp, t0);
+      // İki mantar çapraz: ortada ve kenarda her zaman geçilecek yer kalır.
+      else if (kind === "tampon") { addTampon(z - 3, side * 3.2); addTampon(z + 4, -side * 3.6); }
+      else if (kind === "trambolin") addTrambolin(z, side * 3.4);
       else addMud(z, side * 3.4, 7, 7);
     }
     for (const gz of gateZs) addGate(gz);
@@ -1017,6 +1131,7 @@ const PartyGame = () => {
       return {
         id, name, isPlayer, z: 0, x: homeX, y: 0, vy: 0,
         boostT: 0, mudT: 0, netT: 0, hitT: 0, graceT: 0, shieldT: 0, glowT: 0, spEfektif: BASE_SPEED,
+        itmeVx: 0, itmeT: 0,
         // Bot becerisi YALNIZ engelden kaçmadır (kapı seçimi rastgele —
         // kullanıcı şartı). Zorlukta botlar daha az takılır.
         dodge: isPlayer ? 1 : Math.min(1, (def.botSkill[0] + Math.random() * (def.botSkill[1] - def.botSkill[0])) * zorlukAyari().baslangic),
@@ -1031,7 +1146,7 @@ const PartyGame = () => {
       };
     };
 
-    const racers: Racer[] = [makeRacer(0, "Sen", PLAYER_COLOR, true, 0)];
+    const racers: Racer[] = [makeRacer(0, partiMetni("sen"), PLAYER_COLOR, true, 0)];
     // Botlara ayrı seyir şeritleri: ORTA ŞERİT oyuncunun — bot oraya park
     // ederse çocuk kendi karakterini bulamıyor (üst üste biniyorlar).
     const BOT_LANES = [-7.4, -4.4, 4.4, 7.4, -2.6];
@@ -1099,7 +1214,12 @@ const PartyGame = () => {
 
     // ---------- yardımcılar ----------
     const player = racers[0];
-    const laneOf = (x: number) => Math.max(0, Math.min(2, Math.floor(((x + ROAD_HALF) / (ROAD_HALF * 2)) * 3)));
+    // 🧪 YALNIZ GELİŞTİRMEDE: yarış başı ölçümü (`tools/perf/baslangic3b.cjs`)
+    // sayım/yarış durumunu, doğan programları ve kapıların silahlanmasını okur.
+    if (import.meta.env.DEV) {
+      (window as unknown as { __parti?: unknown }).__parti = { renderer, ctrl: ctrlRef.current, gates, player };
+    }
+    const laneOf =(x: number) => Math.max(0, Math.min(2, Math.floor(((x + ROAD_HALF) / (ROAD_HALF * 2)) * 3)));
     const laneX = (i: number) => -ROAD_HALF + (i + 0.5) * (ROAD_HALF * 2 / 3);
 
     /** Çekiç/sarkaç/çubuk vurdu mu? Vurulan takla atar, geri kayar. */
@@ -1119,7 +1239,7 @@ const PartyGame = () => {
       r.boostT = 0;
       if (r.isPlayer) {
         playSfx("stomp");
-        showFlash("💫 Takla attın!", false);
+        showFlash(partiMetni("takla"), false);
         // ⚠️ ÖNCE DUR, SONRA SARS (Vlambeer): takla zaten 1 sn sürüyor, bu
         // yüzden burada DONMA yok — sarsıntı + görüş açısı darbesi vuruşun
         // ağırlığını taşıyor. Travma karesiyle sönümlenir (gameFeel.ts).
@@ -1147,6 +1267,8 @@ const PartyGame = () => {
       if (o.kind === "roller") {
         return { x: Math.sin(o.t * o.sp) * o.span, z: o.z, r: 2.3, clear: ROLLER_CLEAR };
       }
+      // Mantar yalnız BOTLARIN kaçınması için (çarpışması aşağıda ayrı: takla değil sekme).
+      if (o.kind === "tampon") return { x: o.x, z: o.z, r: TAMPON_R + 0.8, clear: 2.6 };
       return null;
     };
 
@@ -1158,6 +1280,39 @@ const PartyGame = () => {
         if (Math.abs(o.z - r.z) > 12) continue;
         if (o.kind === "mud") {
           if (Math.abs(r.x - o.x) < o.w / 2 && Math.abs(r.z - o.z) < o.d / 2 && r.y < 0.5) inMud = true;
+          continue;
+        }
+        if (o.kind === "trambolin") {
+          // Yere İNERKEN (vy ≤ 0) basılırsa fırlatır; havadayken tetiklenmez.
+          const dx = r.x - o.x, dz = r.z - o.z;
+          if (r.y < 0.3 && r.vy <= 0 && r.hitT <= 0 && dx * dx + dz * dz < TRAMBOLIN_R * TRAMBOLIN_R) {
+            r.vy = JUMP_V * TRAMBOLIN_V;
+            r.y = Math.max(r.y, 0.05);
+            o.esneme = 1;
+            if (r.isPlayer) sfx("yay");
+          }
+          continue;
+        }
+        if (o.kind === "kapi") {
+          // Duvar kalınlığı 1.2: yalnız o şeritteyken ve yerdeyken değer.
+          if (Math.abs(r.z - o.z) > 0.95 || r.y >= KAPI_CLEAR) continue;
+          if (Math.abs(r.x) > aciklik(o) - 0.55) knock(r, 2.4);
+          continue;
+        }
+        if (o.kind === "tampon") {
+          // ⚠️ TAKLA YOK: mantar CEZA değil sekme. Yanal hız verilir (bir
+          // karede ışınlama değil — çocuk sekmeyi GÖRSÜN), tekrar tetiklenmesin
+          // diye kısa bekleme. Kalkan varken hiçbir engel dokunmaz.
+          if (r.y >= 2.6 || r.itmeT > 0 || r.shieldT > 0) continue;
+          const dx = r.x - o.x, dz = r.z - o.z;
+          const rr = TAMPON_R + 0.6;
+          if (dx * dx + dz * dz < rr * rr) {
+            r.itmeVx = (dx >= 0 ? 1 : -1) * TAMPON_ITIS;
+            r.itmeT = 0.45;
+            if (r.y < 0.3) r.vy = Math.max(r.vy, 6.5);
+            o.vurus = 1;
+            if (r.isPlayer) { sfx("yay"); sarsinti.ekle(0.35); }
+          }
           continue;
         }
         const hz = hazardOf(o);
@@ -1198,6 +1353,16 @@ const PartyGame = () => {
         else if (o.kind === "pendulum") o.head.rotation.z = Math.sin(o.t * o.sp) * 0.62;
         else if (o.kind === "spinner") o.bar.rotation.y = o.t * o.sp;
         else if (o.kind === "roller") o.body.position.x = Math.sin(o.t * o.sp) * o.span;
+        else if (o.kind === "kapi") kapiYerlestir(o);
+        else if (o.kind === "tampon") {
+          // Vurulunca şişer (ezilme-uzama hacmi kabaca korur), sonra söner.
+          o.vurus = Math.max(0, o.vurus - dt * 3.5);
+          const v = o.vurus;
+          o.body.scale.set(1 + 0.28 * v, 1 - 0.22 * v, 1 + 0.28 * v);
+        } else if (o.kind === "trambolin") {
+          o.esneme = Math.max(0, o.esneme - dt * 3);
+          o.body.scale.y = 1 - 0.55 * Math.sin(o.esneme * Math.PI);
+        }
       }
 
       // --- ÖZEL GÜÇ kullanımı (tek düğme, taşınan tek güç) ---
@@ -1214,26 +1379,26 @@ const PartyGame = () => {
             if (k === "rocket") {
               player.boostT = ROCKET_TIME;
               playSfx("dove");
-              showFlash("🚀 ROKET!", true);
+              showFlash(partiMetni("roketBildirim"), true);
             } else if (k === "jump") {
               player.vy = JUMP_V * SUPER_JUMP_MUL;
               player.mudT = 0;
               player.hitT = 0;
               playSfx("dove");
-              showFlash("⭐ SÜPER ZIPLAMA!", true);
+              showFlash(partiMetni("ziplamaBildirim"), true);
             } else if (k === "net") {
               const mesh = new THREE.Mesh(netGeo, netMat);
               mesh.position.set(player.x, 1.1, wz(player.z + 1));
               scene.add(mesh);
               netsRef.current.push({ mesh, x: player.x, z: player.z + 1, from: 0 });
               playSfx("coin");
-              showFlash("🕸️ AĞ ATTIN!", true);
+              showFlash(partiMetni("agBildirim"), true);
             } else {
               player.shieldT = SHIELD_TIME;
               player.mudT = 0;
               player.hitT = 0;
               playSfx("dove");
-              showFlash("🛡️ KALKAN!", true);
+              showFlash(partiMetni("kalkanBildirim"), true);
             }
           }
         }
@@ -1307,7 +1472,15 @@ const PartyGame = () => {
             }
           } else {
             r.targetX = r.homeX;
+            // Kapanan duvar yaklaşıyorsa ortaya geç (becerisine göre).
+            let ortaya = false;
             for (const o of obsRef.current) {
+              if (o.kind !== "kapi") continue;
+              const ahead = o.z - r.z;
+              if (ahead > 0 && ahead < 16 && Math.random() < r.dodge) { r.targetX = 0; ortaya = true; break; }
+            }
+            for (const o of obsRef.current) {
+              if (ortaya) break;
               if (o.kind === "mud" || o.kind === "spinner") continue;
               const hz = hazardOf(o);
               if (!hz) continue;
@@ -1330,6 +1503,13 @@ const PartyGame = () => {
               if (ahead > 0 && ahead < 6.5 && Math.random() < r.dodge) { r.vy = JUMP_V; break; }
             }
           }
+        }
+        // Zıplatan mantarın verdiği yanal hız sönümlenerek uygulanır.
+        if (r.itmeT > 0) r.itmeT = Math.max(0, r.itmeT - dt);
+        if (r.itmeVx !== 0) {
+          r.x += r.itmeVx * dt;
+          r.itmeVx *= Math.exp(-5 * dt);
+          if (Math.abs(r.itmeVx) < 0.2) r.itmeVx = 0;
         }
         r.x = Math.max(-ROAD_HALF + 0.7, Math.min(ROAD_HALF - 0.7, r.x));
 
@@ -1447,7 +1627,7 @@ const PartyGame = () => {
             // bitirmekle birinci bitirmek aynıydı. Yıldız DERECEYE bakar:
             // 1. → 3⭐, 2-3. → 2⭐, gerisi 1⭐. Bölüm açılması yine dereceye
             // BAĞLI DEĞİL (kullanıcı şartı: sonuncu da olsa devam edebilmeli).
-            setYildiz("party", level, r.finished === 1 ? 3 : r.finished <= 3 ? 2 : 1);
+            setYildiz("party", level, dereceYildizi(r.finished));
             setResult({ place: r.finished, correct: statsRef.current.correct, wrong: statsRef.current.wrong });
             setPhase("finish");
             // ⚠️ BÖLÜM BİTİŞİ ARTIK "DOĞRU CEVAP" SESİ DEĞİL. Eskiden burada
@@ -1476,7 +1656,8 @@ const PartyGame = () => {
         if (g.done) {
           if (g.group.visible && player.z > g.z + 6) g.group.visible = false;
         } else {
-          g.group.visible = g === nextGate;
+          // Dokuları GPU'ya inene kadar gizli (karede bir doku, bkz. `dokuSirasi`).
+          g.group.visible = g === nextGate && dokular.bos;
         }
         if (!g.done && g.target && player.finished === null && player.z >= g.z) {
           const target = g.target;
@@ -1504,12 +1685,12 @@ const PartyGame = () => {
             powerRef.current = k;
             setPower(k);
             player.glowT = 1.1;                  // karakter parlayarak "aldım" der
-            showFlash(POWERS[k].got, true);
+            showFlash(partiGucKazandi(k), true);
             playFeedback(true);
           } else {
             statsRef.current.wrong += 1;
             player.mudT = MUD_TIME;
-            showFlash("💦 Çamur! Yavaşladın", false);
+            showFlash(partiMetni("camur"), false, target);
             playFeedback(false);
           }
         }
@@ -1581,9 +1762,8 @@ const PartyGame = () => {
         camera.updateProjectionMatrix();
       }
 
-      // dekor: balonlar süzülür, taç döner, oyuncunun oku zıplar
+      // taç döner, oyuncunun oku zıplar (süsler kare döngüsünde güncellenir)
       const tNow = performance.now() * 0.001;
-      for (const d of decor) d.mesh.position.y = d.base + Math.sin(tNow * 1.3 + d.ph) * 0.35;
       crown.rotation.y = Math.sin(tNow * 2) * 0.4;
       const marker = player.group.getObjectByName("marker");
       if (marker) {
@@ -1676,7 +1856,6 @@ const PartyGame = () => {
      */
     let cd = 3.2;
     let basladi = false;
-    setGeriSayim(3);
     let sonSayi = 4;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -1700,6 +1879,9 @@ const PartyGame = () => {
           setGeriSayim(null);
         }
       } else if (ctrlRef.current.running) step(dt);
+      // Süsler (balon süzülmesi, kar, konfeti, yıldızlar) sayımda da yaşar.
+      susGuncelle(dt, now * 0.001, camera);
+      dokular.adim();
       renderer.render(scene, camera);
       hudT -= dt;
       if (hudT <= 0) {
@@ -1721,9 +1903,39 @@ const PartyGame = () => {
         setActivePower(player.shieldT > 0 ? "shield" : player.boostT > 0 ? "rocket" : null);
       }
     };
-    raf = requestAnimationFrame(frame);
+    /**
+     * ⚠️ DÖNGÜ SAHNE HAZIRLANINCA BAŞLAR (Yarış'taki kalıp, `_sahneHazirlik.ts`).
+     * Ölçüldü (Kasım 2026, `tools/perf/baslangic3b.cjs`): ilk `render` programları
+     * senkron bağlıyordu (~0,5 sn donuk kare, sayaç "3"ün içinde) ve sürücü
+     * boru hatlarını ilk çizimde kurduğu için sayaçtan sonraki kare de uzundu.
+     * Programlar karelere bölünerek derlenir, sahne 1×1 makasla bir kez ısıtılır,
+     * sayım iki kare sonra başlar: 3-2-1'in süresi değişmez. Derleme rAF ile
+     * ilerler; sekme arka plandaysa durur → emniyet süresinden sonra yine başlar.
+     */
+    let hazir = false;
+    let kapandi = false;
+    const basla = () => {
+      if (hazir || kapandi) return;
+      hazir = true;
+      window.clearTimeout(emniyet);
+      setHazirlik(false);
+      setGeriSayim(3);
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    };
+    const emniyet = window.setTimeout(basla, 2500);
+    setHazirlik(true);
+    parcaParcaDerle(renderer, [{ kok: scene, kamera: camera, sahne: scene, hedef: null }], () => kapandi || hazir)
+      .then(() => {
+        if (kapandi || hazir) return;
+        isitmaCizimi(renderer, scene, () => renderer.render(scene, camera));
+        // Isıtmanın GPU işi sonraki karede biter; sayım ondan sonra.
+        requestAnimationFrame(() => requestAnimationFrame(basla));
+      }, basla);
 
     return () => {
+      kapandi = true;
+      window.clearTimeout(emniyet);
       cancelAnimationFrame(raf);
       ruzgarSes.dur();
       setGeriSayim(null);
@@ -1777,7 +1989,7 @@ const PartyGame = () => {
     setDuraklat(dur);
   };
 
-  const PLACE_TXT = ["", "🏆 BİRİNCİ!", "🥈 İkinci!", "🥉 Üçüncü!", "4. oldun", "5. oldun", "6. oldun"];
+  const PLACE_TXT = partiSiraBasliklari();
 
   return (
     <div ref={wrapRef} className="fixed inset-0 flex flex-col overscroll-none bg-sky-200">
@@ -1791,28 +2003,29 @@ const PartyGame = () => {
                 hem oyunlara dönebilsin. */}
             <button
               onClick={exit}
-              aria-label="Oyunlara dön"
+              aria-label={partiMetni("oyunlaraDon")}
               className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/85 text-muted-foreground shadow-card backdrop-blur active:scale-90"
             >
               <X className="h-6 w-6" />
             </button>
-            {/* Sayım sürerken duraklatacak bir şey yok — düğme gizli. */}
-            {geriSayim === null && (
+            {/* Sayım sürerken (ve sayımdan önceki sahne hazırlığında) duraklatacak
+                bir şey yok — düğme gizli. */}
+            {geriSayim === null && (hazirlik ? null : (
               <button
                 onClick={() => duraklatDegistir(true)}
-                aria-label="Duraklat"
+                aria-label={partiMetni("duraklat")}
                 className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/85 text-muted-foreground shadow-card backdrop-blur active:scale-90"
               >
                 <Pause className="h-6 w-6" />
               </button>
-            )}
+            ))}
             <div className="rounded-2xl bg-white/85 px-3 py-1.5 text-center shadow-card backdrop-blur">
-              <div className="text-[10px] font-bold text-muted-foreground">B{level} · Sıra</div>
+              <div className="text-[10px] font-bold text-muted-foreground">{partiSiraHud(level)}</div>
               <div className="text-xl font-extrabold text-primary">{hud.place}.</div>
             </div>
             <div className="flex-1 rounded-2xl bg-white/85 px-3 py-2 shadow-card backdrop-blur">
               <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-muted-foreground">
-                <span>Yol</span><span>%{hud.pct}</span>
+                <span>{partiMetni("yol")}</span><span>%{hud.pct}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-gradient-to-r from-success to-warning transition-all"
@@ -1820,7 +2033,7 @@ const PartyGame = () => {
               </div>
             </div>
             <div className="rounded-2xl bg-white/85 px-2 py-1.5 text-center shadow-card backdrop-blur">
-              <div className="text-[10px] font-bold text-muted-foreground">Güç</div>
+              <div className="text-[10px] font-bold text-muted-foreground">{partiMetni("guc")}</div>
               <div className="text-lg leading-tight">{power ? POWERS[power].emoji : "—"}</div>
             </div>
           </div>
@@ -1837,7 +2050,7 @@ const PartyGame = () => {
                 key={geriSayim}
                 className="animate-pop text-[7rem] font-extrabold text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]"
               >
-                {geriSayim > 0 ? geriSayim : "BAŞLA!"}
+                {geriSayim > 0 ? geriSayim : partiMetni("basla")}
               </div>
             </div>
           )}
@@ -1850,19 +2063,19 @@ const PartyGame = () => {
             <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-black/45 backdrop-blur-sm">
               <div className="rounded-3xl bg-card px-8 py-6 text-center shadow-elegant border-4 border-primary/40">
                 <div className="text-4xl mb-1">⏸</div>
-                <div className="text-lg font-extrabold text-foreground mb-4">Ara verdin</div>
+                <div className="text-lg font-extrabold text-foreground mb-4">{partiMetni("araVerdin")}</div>
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={() => duraklatDegistir(false)}
                     className="flex items-center justify-center gap-2 rounded-2xl bg-primary px-6 py-3 font-extrabold text-primary-foreground shadow-card active:scale-95"
                   >
-                    <Play className="h-5 w-5" /> Devam et
+                    <Play className="h-5 w-5" /> {partiMetni("devamEt")}
                   </button>
                   <button
                     onClick={exit}
                     className="flex items-center justify-center gap-2 rounded-2xl border-2 border-border px-6 py-3 font-extrabold text-muted-foreground active:scale-95"
                   >
-                    <X className="h-5 w-5" /> Oyunlara dön
+                    <X className="h-5 w-5" /> {partiMetni("oyunlaraDon")}
                   </button>
                 </div>
               </div>
@@ -1877,7 +2090,7 @@ const PartyGame = () => {
               className="absolute inset-x-3 top-[74px] z-20 flex items-center justify-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/90 px-3 py-2 font-extrabold text-primary shadow-card backdrop-blur active:scale-95"
             >
               <Volume2 className="h-5 w-5" />
-              Hangi kapı? — dinle
+              {partiMetni("dinle")}
             </button>
           )}
           {prompt && askModeRef.current === "flash" && (
@@ -1888,7 +2101,7 @@ const PartyGame = () => {
               className="absolute inset-x-3 top-[74px] z-20 flex items-center justify-center gap-2 rounded-2xl border-2 border-primary/40 bg-white/90 px-3 py-2 font-extrabold text-primary shadow-card active:scale-95"
             >
               <Eye className="h-5 w-5" />
-              Harfi tekrar göster
+              {partiMetni("kartiTekrar")}
             </button>
           )}
 
@@ -1909,13 +2122,11 @@ const PartyGame = () => {
                   className="block font-arabic text-emerald-950"
                   style={{
                     fontSize: "min(6.5rem, 26vw)", lineHeight: 1.7,
-                    // Mürekkebi kutunun ortasına getir (bkz. glifOlcu.ts).
-                    transform: `translateY(${glifKaydirmaEm(glifFlash.emoji ?? "").toFixed(4)}em)`,
                     textShadow: "0 0 10px rgba(255,255,255,0.95), 0 0 3px rgba(255,255,255,1)",
                   }}
                   dir="rtl"
                 >
-                  {glifFlash.emoji}
+                  <EmojiView value={glifFlash.emoji} />
                 </div>
               </div>
             </div>
@@ -1928,6 +2139,11 @@ const PartyGame = () => {
                    flash.good ? "text-success" : "text-destructive",
                  )}>
               {flash.text}
+              {flash.kart?.emoji && (
+                <div data-dogru-kart className="mx-auto mt-2 flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-success bg-white text-5xl text-foreground shadow-lg">
+                  <EmojiView value={flash.kart.emoji} fit />
+                </div>
+              )}
             </div>
           )}
 
@@ -1938,20 +2154,20 @@ const PartyGame = () => {
             <div className="flex flex-col items-center gap-1">
               <button
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); ctrlRef.current.jump = true; }}
-                aria-label="Zıpla"
+                aria-label={partiMetni("ziplaAria")}
                 className="pointer-events-auto flex h-20 w-20 touch-none select-none flex-col items-center justify-center rounded-full bg-success/90 text-success-foreground shadow-card backdrop-blur active:scale-90"
               >
                 <span className="text-3xl leading-none">🦘</span>
-                <span className="text-[10px] font-extrabold">ZIPLA</span>
+                <span className="text-[10px] font-extrabold">{partiMetni("zipla")}</span>
               </button>
               {/* Zıplamanın ikinci yolu: ekranın herhangi bir yerine dokunmak */}
               <span className="rounded-full bg-white/85 px-2 py-0.5 text-center text-[10px] font-extrabold leading-tight text-success">
-                ya da ekrana<br />tıkla
+                {partiMetni("yaDaEkrana")}<br />{partiMetni("tikla")}
               </span>
             </div>
 
             <span className="mb-2 rounded-full bg-white/85 px-3 py-1 text-[11px] font-extrabold text-muted-foreground backdrop-blur">
-              👆 parmağını kaydır
+              {partiMetni("parmakKaydir")}
             </span>
 
             {/* TEK özel güç düğmesi — oyunun ANA düğmesi: büyük, kalın çerçeveli,
@@ -1960,7 +2176,7 @@ const PartyGame = () => {
               <button
                 onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); ctrlRef.current.usePower = true; }}
                 disabled={!power}
-                aria-label={power ? `${POWERS[power].label} kullan` : "Özel güç yok"}
+                aria-label={power ? partiGucKullanAria(partiGucAdi(power)) : partiMetni("gucYokAria")}
                 className={cn(
                   "pointer-events-auto flex h-32 w-32 touch-none select-none flex-col items-center justify-center rounded-full border-[6px] shadow-elegant transition-bouncy active:scale-90",
                   power
@@ -1970,14 +2186,14 @@ const PartyGame = () => {
               >
                 <span className="text-6xl leading-none drop-shadow">{power ? POWERS[power].emoji : "✨"}</span>
                 <span className="mt-1 text-[11px] font-extrabold uppercase leading-none">
-                  {power ? POWERS[power].label : "GÜÇ YOK"}
+                  {power ? partiGucAdi(power) : partiMetni("gucYok")}
                 </span>
               </button>
               <span className={cn(
                 "rounded-full px-2 py-0.5 text-center text-[10px] font-extrabold leading-tight",
                 power ? "bg-warning text-warning-foreground" : "bg-white/85 text-muted-foreground",
               )}>
-                {power ? "BAS ve kullan!" : "doğru kapı = güç"}
+                {power ? partiMetni("basKullan") : partiMetni("gucIpucu")}
               </span>
             </div>
           </div>
@@ -1997,46 +2213,62 @@ const PartyGame = () => {
       )}
 
       {/* ---- BÖLÜM SEÇME ---- */}
+      <BuyugunuCagir
+        acik={proBolum !== null}
+        tur="bölüm"
+        emoji="🎉"
+        baslik={partiBolumNo(proBolum ?? 0)}
+        hedef="/abonelik?oyun=party"
+        onKapat={() => setProBolum(null)}
+      />
       {phase === "levels" && (
         <div className="flex flex-1 flex-col overflow-y-auto p-4 pb-8 text-center">
           <div className="mt-2 text-5xl">🎉</div>
-          <h1 className="mt-1 text-2xl font-extrabold text-primary">Elifbâ Partisi</h1>
+          <h1 className="mt-1 text-2xl font-extrabold text-primary">{currentGameTitle("party", "Elifbâ Partisi")}</h1>
           <p className="mx-auto mt-1 max-w-xs text-xs font-bold text-muted-foreground">
-            5 arkadaşınla engelli parkurda yarış! Çekiçlerden kaç, çubuğu zıpla,
-            <b className="text-primary"> doğru harfin kapısından</b> geç ve tacı kap 👑
+            {partiMetni("tanitimBas")}
+            <b className="text-primary">{partiMetni("tanitimOrta")}</b>{partiMetni("tanitimSon")}
           </p>
 
-          <div className="mx-auto mt-3 grid w-full max-w-sm grid-cols-2 gap-2">
+          {/* ⚠️ BÖLÜM KAROSU DÜNYASININ RENGİNDE: on beş beyaz kart bir
+              tablo gibi okunuyordu; çocuk hangi dünyada olduğunu (gündüz,
+              gece, kar, şeker…) karodan görür ve ilerlediğini fark eder. */}
+          <div className="mx-auto mt-3 grid w-full max-w-sm grid-cols-2 gap-2.5">
             {LEVELS.map((lv, i) => {
               const n = i + 1;
               const open = n <= unlocked;
-              const done = n < unlocked;
+              const pro = bolumProMu("party", n, isPremium);
+              const yildiz = yildizlar[`party:${n}`] ?? 0;
+              const tm = PARTI_TEMA[lv.tema];
               return (
                 <button
                   key={n}
                   onClick={() => open && start(n)}
                   disabled={!open}
+                  style={{ backgroundImage: tm.karo }}
                   className={cn(
-                    "flex flex-col items-start gap-0.5 rounded-2xl border-4 p-3 text-left shadow-card transition-bouncy",
-                    open
-                      ? "border-primary/40 bg-card active:scale-95"
-                      : "border-muted bg-muted/40 opacity-60",
+                    "relative flex min-h-[118px] flex-col justify-between overflow-hidden rounded-3xl border-4 p-2.5 text-left shadow-card transition-bouncy",
+                    open ? "active:scale-95" : "opacity-55 saturate-50",
+                    pro ? "border-gold" : open ? "border-white/85" : "border-muted",
                   )}
                 >
-                  <div className="flex w-full items-center justify-between">
-                    <span className="text-lg font-extrabold text-primary">{n}. Bölüm</span>
-                    {!open ? <Lock className="h-4 w-4 text-muted-foreground" />
-                      : (yildizlar[`party:${n}`] ?? 0) > 0 ? (
-                        <span className="text-xs tracking-tighter" aria-label={`${yildizlar[`party:${n}`]} yıldız`}>
-                          {"⭐".repeat(yildizlar[`party:${n}`])}
-                          <span className="opacity-25">{"⭐".repeat(3 - yildizlar[`party:${n}`])}</span>
-                        </span>
-                      ) : done ? <span className="text-lg opacity-40">⭐</span> : null}
-                  </div>
-                  <span className="text-xs font-bold text-muted-foreground">{lv.name}</span>
-                  <span className="text-[10px] font-bold text-muted-foreground">
-                    {lv.gates} soru kapısı
+                  <span aria-hidden className="pointer-events-none absolute -bottom-1 -right-1 text-[3.1rem] leading-none drop-shadow-[0_4px_6px_rgba(0,0,0,0.25)]">
+                    {tm.emoji}
                   </span>
+                  <div className="relative flex items-start justify-between gap-1">
+                    <span className="rounded-full bg-white/90 px-2 py-0.5 text-sm font-extrabold text-primary shadow-soft">{partiBolumNo(n)}</span>
+                    {pro ? <span className="rounded-full bg-gradient-gold px-2 py-0.5 text-[10px] font-extrabold text-gold-foreground shadow-soft">👑 {PRO_ADI}</span>
+                      : !open ? <span className="rounded-full bg-white/90 p-1 shadow-soft"><Lock className="h-4 w-4 text-muted-foreground" /></span>
+                      : yildiz > 0 ? (
+                        <span className="rounded-full bg-white/90 px-1.5 text-xs tracking-tighter shadow-soft" aria-label={partiYildizAria(yildiz)}>
+                          {"⭐".repeat(yildiz)}<span className="opacity-25">{"⭐".repeat(3 - yildiz)}</span>
+                        </span>
+                      ) : null}
+                  </div>
+                  <div className="relative mr-9 rounded-2xl bg-white/85 px-2 py-1 shadow-soft">
+                    <div className="text-xs font-extrabold leading-tight text-foreground">{partiAdi(lv.name)}</div>
+                    <div className="text-[10px] font-bold text-muted-foreground">{partiKapiSayisi(lv.gates)}</div>
+                  </div>
                 </button>
               );
             })}
@@ -2046,79 +2278,66 @@ const PartyGame = () => {
               yapacak bir şey bırakmıyordu. Yerine mevcut içeriği yeniden
               oynatan somut bir hedef: 30 yıldızın kaçını topladın. */}
           <div className="mx-auto mt-3 w-full max-w-sm rounded-2xl border-2 border-dashed border-primary/30 bg-primary/5 px-4 py-3 text-center text-sm font-extrabold text-primary">
-            ⭐ {LEVELS.reduce((t, _l, i) => t + (yildizlar[`party:${i + 1}`] ?? 0), 0)} / {LEVELS.length * 3} yıldız
+            {partiYildizToplam(LEVELS.reduce((t, _l, i) => t + (yildizlar[`party:${i + 1}`] ?? 0), 0), LEVELS.length * 3)}
             <div className="mt-0.5 text-[11px] font-bold text-muted-foreground">
-              Bölümü birinci bitir → 3 yıldız
+              {partiMetni("birinciBitir")}
             </div>
           </div>
 
           <div className="mx-auto mt-3 grid w-full max-w-sm gap-1.5 text-left text-xs font-bold">
-            <div className="rounded-xl border-2 border-primary/30 bg-primary/10 px-3 py-2">👆 Parmağını ekrana bas ve sağa/sola KAYDIR</div>
-            <div className="rounded-xl border-2 border-info/30 bg-info/10 px-3 py-2">🦘 Ekrana TIKLA (ya da ZIPLA düğmesi) → çubuğun, hatta çekicin üstünden geç</div>
-            <div className="rounded-xl border-2 border-destructive/30 bg-destructive/10 px-3 py-2">🔨 Dönen çekiç → değersen takla atarsın</div>
-            <div className="rounded-xl border-2 border-success/30 bg-success/10 px-3 py-2">✅ Doğru kapı → 🚀 hız + SÜRPRİZ güç</div>
-            <div className="rounded-xl border-2 border-warning/30 bg-warning/10 px-3 py-2">✨ Güç düğmesi: 🚀 roket · ⭐ zıplama · 🕸️ ağ · 🛡️ kalkan</div>
+            <div className="rounded-xl border-2 border-primary/30 bg-primary/10 px-3 py-2">{partiMetni("ipucu1")}</div>
+            <div className="rounded-xl border-2 border-info/30 bg-info/10 px-3 py-2">{partiMetni("ipucu2")}</div>
+            <div className="rounded-xl border-2 border-destructive/30 bg-destructive/10 px-3 py-2">{partiMetni("ipucu3")}</div>
+            <div className="rounded-xl border-2 border-success/30 bg-success/10 px-3 py-2">{partiMetni("ipucu4")}</div>
+            <div className="rounded-xl border-2 border-warning/30 bg-warning/10 px-3 py-2">{partiMetni("ipucu5")}</div>
+            <div className="rounded-xl border-2 border-info/30 bg-info/10 px-3 py-2">{partiMetni("ipucu6")}</div>
           </div>
 
           <button
-            onClick={() => start(unlocked)}
+            onClick={() => start(oynanabilirBolum("party", unlocked, isPremium))}
             className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-success px-8 py-4 text-lg font-extrabold text-success-foreground shadow-card active:scale-95"
           >
-            <Maximize2 className="h-5 w-5" /> {unlocked}. Bölümü Oyna
+            <Maximize2 className="h-5 w-5" /> {partiBolumuOyna(oynanabilirBolum("party", unlocked, isPremium))}
           </button>
           <button onClick={exit} className="mt-3 text-sm font-bold text-muted-foreground underline">
-            Oyunlara dön
+            {partiMetni("oyunlaraDon")}
           </button>
         </div>
       )}
 
       {phase === "finish" && result && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="animate-bounce-in text-6xl">
-            {result.place === 1 ? "👑" : result.place <= 3 ? "🎉" : "💪"}
-          </div>
-          <h2 className="text-2xl font-extrabold text-primary">{PLACE_TXT[result.place] ?? "Bitti!"}</h2>
-          <div className="-mt-1 text-sm font-bold text-muted-foreground">
-            {level}. Bölüm · {LEVELS[level - 1]?.name}
-          </div>
-          <div className="flex gap-3">
-            <div className="rounded-2xl border-2 border-success/30 bg-success/10 px-4 py-2">
-              <div className="text-[10px] font-bold text-muted-foreground">Doğru kapı</div>
-              <div className="text-2xl font-extrabold text-success">{result.correct}</div>
-            </div>
-            <div className="rounded-2xl border-2 border-destructive/30 bg-destructive/10 px-4 py-2">
-              <div className="text-[10px] font-bold text-muted-foreground">Yanlış</div>
-              <div className="text-2xl font-extrabold text-destructive">{result.wrong}</div>
-            </div>
-          </div>
-          <div className="mt-1 rounded-2xl border-2 border-success/30 bg-success/10 px-4 py-2 text-sm font-extrabold text-success">
-            {teaseRef.current}
-          </div>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+        <YarisBitis
+          sira={result.place}
+          baslik={PLACE_TXT[result.place] ?? partiMetni("bitti")}
+          altBaslik={partiBitisAlt(level, partiAdi(LEVELS[level - 1]?.name ?? ""))}
+          dogru={result.correct}
+          yanlis={result.wrong}
+          not={teaseRef.current}
+          arkaPlan={PARTI_TEMA[LEVELS[level - 1]?.tema ?? "gunduz"].karo}
+        >
             {level < LEVEL_COUNT ? (
               <button onClick={() => start(level + 1)}
                 className="rounded-full bg-success px-6 py-3 font-extrabold text-success-foreground shadow-card active:scale-95">
-                ▶ {level + 1}. Bölüm
+                {partiSonrakiBolum(level + 1, bolumProMu("party", level + 1, isPremium))}
               </button>
             ) : (
               <div className="rounded-2xl border-2 border-dashed border-primary/40 bg-primary/5 px-4 py-2 text-sm font-extrabold text-primary">
-                🚧 Son bölümü bitirdin! Devamı gelecek…
+                {partiMetni("hepsiBitti")}
               </div>
             )}
             <button onClick={() => start(level)}
               className="rounded-full bg-primary px-5 py-3 font-extrabold text-primary-foreground shadow-card active:scale-95">
-              Tekrar
+              {partiMetni("tekrar")}
             </button>
             <button onClick={() => { setPrompt(null); setPhase("levels"); }}
               className="rounded-full bg-muted px-5 py-3 font-extrabold text-muted-foreground shadow-card active:scale-95">
-              Bölümler
+              {partiMetni("bolumler")}
             </button>
             <button onClick={exit}
               className="rounded-full bg-muted px-5 py-3 font-extrabold text-muted-foreground shadow-card active:scale-95">
-              Çık
+              {partiMetni("cik")}
             </button>
-          </div>
-        </div>
+        </YarisBitis>
       )}
       {kutlamaKatmani}
     </div>
