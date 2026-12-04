@@ -1532,6 +1532,17 @@ sınırının çok altında, ses dosyalarını KÜÇÜLTME.
   kasıtlı, her karede React render etmemek için. Bunları rAF'a çevirme.
 
 ## Git / dağıtım
+- ⚠️ **YAYIN CLOUDFLARE, VERİTABANI ORTAK** (Aralık 2026, Endless Mum ile aynı düzen):
+  web `npx vite build && npx wrangler deploy` (`wrangler.jsonc`; önizleme
+  elifmim.endless-mum.workers.dev). Supabase artık `oyunlar-ortak`
+  (`xokzwpcgxuauwwogznzn`, Endless Mum + Survival ile ORTAK) — eski Lovable
+  Cloud projesi (`hylmebpxmnjhjnlsyfdj`) bırakıldı, verisi taşınmadı (kullanıcı
+  kararı: kullanan yoktu, giriş zaten kapalı). Olay tablolarında `app` sütununun
+  varsayılanı 'endlessmum': Elif Ba her yazışta `app: UYGULAMA` ("elifba",
+  analytics.ts) ve RPC'de `_app` verir. SQL: `supabase/oyunlar-ortak-elifba.sql`
+  (kullanıcı kendi panosunda çalıştırır). Konu kimlikleri Endless Mum'unkilerle
+  çakışmaz, `letter_stats` etiketsiz paylaşılır. `deney-tts` fonksiyonu yeni
+  projede kurulu olmayabilir.
 - Repo: kaptankare5/elif-buddy-spark; `main` = Lovable'ın da yazdığı canlı
   dal. Lovable araya commit atar — push öncesi `git fetch` + kontrol et.
 - main'e gönderim yöntemi (kabul görmüş): yerelde commit →

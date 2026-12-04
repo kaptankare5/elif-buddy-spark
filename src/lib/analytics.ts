@@ -79,6 +79,15 @@ export async function updateMyProfile(p: ProfileExtras) {
   } catch { /* ignore */ }
 }
 
+/**
+ * ⚠️ ORTAK VERİTABANI (Aralık 2026): Elif Ba, Endless Mum ve Survival Academy
+ * ile AYNI Supabase projesini (`oyunlar-ortak`) kullanıyor. Olay tablolarında
+ * `app` sütununun varsayılanı 'endlessmum'; Elif Ba etiketi AÇIKÇA yazmazsa
+ * kayıtları Endless Mum'unmuş gibi görünür. Silme de yalnız bu uygulamanın
+ * kayıtlarını siler — veli "verilerimi sil" deyince öteki oyunlarınki gitmesin.
+ */
+export const UYGULAMA = "elifba";
+
 // ---- Game sessions ----
 export async function startGameSession(gameId: string, topicId?: string | null): Promise<string | null> {
   if (!consentGiven()) return null;
@@ -88,6 +97,7 @@ export async function startGameSession(gameId: string, topicId?: string | null):
   const { data, error } = await supabase
     .from("game_sessions")
     .insert({
+      app: UYGULAMA,
       user_id: userId,
       game_id: gameId,
       topic_id: topicId ?? null,
@@ -127,6 +137,7 @@ export async function trackScreen(path: string, durationMs?: number) {
   const userId = await uid();
   if (!userId) return;
   await supabase.from("screen_views").insert({
+    app: UYGULAMA,
     user_id: userId,
     path,
     duration_ms: durationMs ?? null,
@@ -143,6 +154,7 @@ export async function trackMilestone(topicId: string, letterId: string, level: n
   const userId = await uid();
   if (!userId) return;
   await supabase.from("learning_milestones").insert({
+    app: UYGULAMA,
     user_id: userId,
     topic_id: topicId,
     letter_id: letterId,
@@ -165,6 +177,7 @@ export async function trackPaywall(step: PaywallStep, planId?: string | null) {
   const userId = await uid();
   if (!userId) return;
   await supabase.from("paywall_events").insert({
+    app: UYGULAMA,
     user_id: userId,
     step,
     plan_id: planId ?? null,
@@ -178,10 +191,10 @@ export async function deleteMyAnalytics(): Promise<{ ok: boolean; error?: string
   const userId = await uid();
   if (!userId) return { ok: false, error: "not_authenticated" };
   const results = await Promise.all([
-    supabase.from("game_sessions").delete().eq("user_id", userId),
-    supabase.from("screen_views").delete().eq("user_id", userId),
-    supabase.from("learning_milestones").delete().eq("user_id", userId),
-    supabase.from("paywall_events").delete().eq("user_id", userId),
+    supabase.from("game_sessions").delete().eq("user_id", userId).eq("app", UYGULAMA),
+    supabase.from("screen_views").delete().eq("user_id", userId).eq("app", UYGULAMA),
+    supabase.from("learning_milestones").delete().eq("user_id", userId).eq("app", UYGULAMA),
+    supabase.from("paywall_events").delete().eq("user_id", userId).eq("app", UYGULAMA),
   ]);
   const firstErr = results.find((r) => r.error)?.error;
   if (firstErr) return { ok: false, error: firstErr.message };

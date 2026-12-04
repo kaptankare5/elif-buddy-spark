@@ -30,6 +30,8 @@ export async function logAnswer(params: LogAnswerParams) {
     _game_id: params.gameId,
     _response_ms: params.responseMs,
     _mode: getGameMode(),
+    // Ortak veritabanı: cevap olayı Elif Ba etiketiyle yazılır (bkz. analytics.ts UYGULAMA).
+    _app: "elifba",
   });
   if (error) throw error;
 

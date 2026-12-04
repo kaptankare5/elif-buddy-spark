@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       answer_events: {
         Row: {
+          app: string
           correct: boolean
           created_at: string
           game_id: string | null
@@ -27,6 +28,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app?: string
           correct: boolean
           created_at?: string
           game_id?: string | null
@@ -38,6 +40,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app?: string
           correct?: boolean
           created_at?: string
           game_id?: string | null
@@ -52,6 +55,7 @@ export type Database = {
       }
       game_sessions: {
         Row: {
+          app: string
           age_band: string | null
           completed: boolean
           correct: number
@@ -69,6 +73,7 @@ export type Database = {
           wrong: number
         }
         Insert: {
+          app?: string
           age_band?: string | null
           completed?: boolean
           correct?: number
@@ -86,6 +91,7 @@ export type Database = {
           wrong?: number
         }
         Update: {
+          app?: string
           age_band?: string | null
           completed?: boolean
           correct?: number
@@ -106,6 +112,7 @@ export type Database = {
       }
       learning_milestones: {
         Row: {
+          app: string
           age_band: string | null
           id: string
           letter_id: string
@@ -115,6 +122,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app?: string
           age_band?: string | null
           id?: string
           letter_id: string
@@ -124,6 +132,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app?: string
           age_band?: string | null
           id?: string
           letter_id?: string
@@ -187,6 +196,7 @@ export type Database = {
       }
       paywall_events: {
         Row: {
+          app: string
           age_band: string | null
           created_at: string
           id: string
@@ -196,6 +206,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app?: string
           age_band?: string | null
           created_at?: string
           id?: string
@@ -205,6 +216,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app?: string
           age_band?: string | null
           created_at?: string
           id?: string
@@ -259,6 +271,7 @@ export type Database = {
       }
       screen_views: {
         Row: {
+          app: string
           age_band: string | null
           duration_ms: number | null
           id: string
@@ -268,6 +281,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          app?: string
           age_band?: string | null
           duration_ms?: number | null
           id?: string
@@ -277,6 +291,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          app?: string
           age_band?: string | null
           duration_ms?: number | null
           id?: string
@@ -519,6 +534,7 @@ export type Database = {
       }
       record_letter_answer: {
         Args: {
+          _app?: string
           _correct: boolean
           _game_id?: string
           _letter_id: string
