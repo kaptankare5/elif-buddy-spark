@@ -55,7 +55,7 @@ export const KOY_ODALARI: KoyOdasi[] = [
     ],
   },
   {
-    id: "su", ikon: "🐟", ad: "Su Odası", adEn: "Water Room", acilis: "kova", acilisMetni: "🪣 Sihirli kova (3 kareyi birden sular)", acilisMetniEn: "🪣 Magic bucket (waters 3 squares at once)",
+    id: "su", ikon: "🐟", ad: "Su Odası", adEn: "Water Room", acilis: "kova", acilisMetni: "🪣 Büyük kova (3 kareyi birden sular)", acilisMetniEn: "🪣 Big bucket (waters 3 squares at once)",
     sepetler: [
       { id: "ilkav", ikon: "🎣", ad: "İlk Av Sepeti", adEn: "First Catch Basket", gereken: 1, odul: 60, parcalar: [{ tur: "defter", onek: "canli:", adet: 3, ikon: "🐟", ad: "3 farklı su canlısı tanı", adEn: "Meet 3 different water animals" }] },
       { id: "deniz", ikon: "🌊", ad: "Deniz Dostları", adEn: "Sea Friends", gereken: 1, odul: 120, parcalar: [{ tur: "defter", onek: "canli:", adet: 8, ikon: "🐬", ad: "8 farklı su canlısı tanı", adEn: "Meet 8 different water animals" }] },

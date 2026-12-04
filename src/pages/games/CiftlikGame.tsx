@@ -32,7 +32,7 @@ import { titre } from "@/lib/titresim";
 import { ezilmeUzama, hareketKatsayisi } from "@/lib/gameFeel";
 import { getZorluk, sureIcin, type Zorluk } from "@/lib/zorluk";
 import { oyunBitti } from "@/lib/oyunSonucu";
-import { gurultu, gurultuDongusu, kayanTon, playItem, primeAudio, tone, type SurekliSes } from "@/lib/audio";
+import { gurultu, gurultuDongusu, kayanTon, playItem, playSfx, primeAudio, tone, type SurekliSes } from "@/lib/audio";
 import { kartResmi } from "@/lib/kartResmi";
 import { soruIzni, soruSoruldu, soruCevaplandi, soruZamanAsimi, type SoruKaynagi } from "@/lib/soruTemposu";
 import { getActiveStudent } from "@/lib/students";
@@ -3467,7 +3467,7 @@ function CiftlikOyunu() {
         const { x, z } = h;
         const e = kareEylemi(d, x, z, seciliRef.current, fiskiyeRef.current, cimenRef.current);
         if (e !== "bekle" && e !== null) s.yuzunuDondur(kx(x), kx(z));
-        // Geniş alet (altın çapa / sihirli kova) önündeki + iki yanındaki kareye işler.
+        // Geniş alet (altın çapa / büyük kova) önündeki + iki yanındaki kareye işler.
         const kareler = (genis: boolean | number) => aletKareleri(x, z, Math.sin(s.yon), Math.cos(s.yon), genis);
         if (e === "capala") {
           if (!enerjiIste("capala", kx(x), kx(z))) break;
@@ -3669,7 +3669,9 @@ function CiftlikOyunu() {
           const o = golgeDostEt(d, r.buyuk);
           odulDunya(r.x, ZEMIN_Y + 0.8, r.z, "✨", "maden", o.toz);
           ucur(r.x, ZEMIN_Y + 1.6, r.z, m2(r.buyuk ? M2.buyukGolgeDost : M2.golgeDost, lang), "#ffd84a");
-          sfx(r.buyuk ? "kutlama" : "topla");
+          // 🕊️ ELİF BA: gölgecik güvercin olup uçar.
+          playSfx("dove");
+          if (r.buyuk) sfx("kutlama");
           if (o.altin) bildir("🌟", m2(M2.buyukGolgeAltin(o.altin), lang));
           sonrasi(once);
         }
@@ -5303,7 +5305,7 @@ function CiftlikOyunu() {
         tazele();
       }
       // 🏘️ Dağ Köyü: güneyden çıkan çiftliğe döner. Usta ve hamam durumu sahneye her karede bildirilir.
-      s.koyEkAyarla(d.insaat?.id ?? null, !!d.esya.hamam, kesikAgaclar(d));
+      s.koyEkAyarla(d.insaat?.id ?? null, hamamVarMi(d), kesikAgaclar(d));
       s.ciftlikAgacAyarla(kesikCiftlikAgaclari(d));
       if (s.koyde) {
         if (!durgun && s.koydenCiktiMi()) { s.koydenCik(true, true); yolRef.current = null; SES.kapi(); }
@@ -5853,7 +5855,8 @@ function CiftlikOyunu() {
             madenEkle(d, m);
             madenOdulu(MAGARA.x0 + t.x, MAGARA.z0 + t.z, [m]);
             ucur(MAGARA.x0 + t.x, ZEMIN_Y + 1.6, MAGARA.z0 + t.z, m2(M2.kelebek, lang), "#bfe9ff");
-            tone(1568, 0.1, "sine", 0, 0.06); tone(2093, 0.14, "sine", 0.08, 0.05);
+            // 🕊️ ELİF BA: taşçık güvercin olup uçar — Macera'nın güvercin sesi (`playSfx("dove")`).
+            playSfx("dove");
           }
         }
         // Mıknatıs: düşerken en yakın taşçığın üstüne doğru hafifçe çekilir (3 yaş için).
@@ -5949,7 +5952,7 @@ function CiftlikOyunu() {
         if (pl.liste.length >= pl.hedefSayi && pl.liste.length && pl.liste.every((t) => t.durum === "gitti")) {
           pl.bitisT += dt;
           // ⚔️ Arena katı temizlendi: bir kez kristal ve yıldız ödülü.
-          if (pl.tek && pl.bitisT > 0.8) { const ao = arenaOdulu(d); if (ao) { const once = seviyeOf(d.xp); xpEkle(d, ARENA_ODUL.xp); madenOdulu(s.oyuncuX, s.oyuncuZ, ao); bildir("⚔️", m2(M2.arenaTemiz(ao.length, ARENA_ODUL.yildiz), lang)); tarifSayfasi(m2(M2.arena, lang)); sonrasi(once); } }
+          if (pl.tek && pl.bitisT > 0.8) { const ao = arenaOdulu(d); if (ao) { const once = seviyeOf(d.xp); xpEkle(d, ARENA_ODUL.xp); madenOdulu(s.oyuncuX, s.oyuncuZ, ao); bildir("🕊️", m2(M2.arenaTemiz(ao.length, ARENA_ODUL.yildiz), lang)); tarifSayfasi(m2(M2.arena, lang)); sonrasi(once); } }
           if (pl.tek) { if (pl.bitisT > 0.8) { bildir("🎉", m2(M2.hepsiKelebek, lang)); sfx("kutlama"); pilotRef.current = null; canGorunurRef.current = false; setCanHud(null); s.pilotKamera = false; s.tascikSil(); } }
           else if (pl.bitisT > 2) { pl.dalga++; bildir("🎉", m2(M2.dalga(pl.dalga), lang)); pilotDalga(Math.min(6, 2 + pl.dalga)); }
         }
@@ -7460,7 +7463,7 @@ function CiftlikOyunu() {
       />}
       <ParentGate open={veliKapisi !== null} title={veliKapisi === "mod" ? "🛡️ Oyun modu" : veliKapisi === "ayar" ? "🎚️ Ayar paneli" : "🧪 Deneme menüsü"}
         aciklama={veliKapisi === "mod"
-          ? <>Çocuğun yaşına göre oyunun zorluğunu <b>büyükler</b> seçer: Sakin (savaşsız), Macera, Kahraman.</>
+          ? <>Çocuğun yaşına göre oyunun zorluğunu <b>büyükler</b> seçer: Sakin (yaratıksız), Macera, Kahraman.</>
           : veliKapisi === "ayar" ? <>Oyunların hız ve kamera sürgüleri bu cihazda açılır: <b>büyükler</b> için.</>
           : <>Oyunu baştan oynamadan bir özelliğe atlamak için — <b>büyükler</b> açar. Gerçek kayıt ilk denemeden önce yedeklenir.</>}
         onCancel={() => setVeliKapisi(null)}
@@ -9058,7 +9061,7 @@ const SATICI_SEKMELERI: Record<Satici, Array<[DukkanKategori, string, string]>> 
   ciftlik: [["tohum", "🌱", "Tohum"], ["fidan", "🌳", "Fidan"], ["hayvan", "🐔", "Hayvan"], ["alet", "🪣", "Alet"], ["gelisim", "🔧", "Gelişim"]],
   // 🔨 "hayvan" sekmesi "Çiftlik işleri": kümes, ahır, ağıl, at ahırı kur / büyüt / taşı / çevir ve çok büyük engeller
   // (24 Kasım 2026: çiftlikteki Marangoz'un bütün işleri köydeki Marangoz'a taşındı).
-  marangoz: [["ev", "🏠", "Ev · Mobilya"], ["gelisim", "♨️", "Hamam · Arazi"], ["hayvan", "🔨", "Çiftlik işleri"]],
+  marangoz: [["ev", "🏠", "Ev · Mobilya"], ["gelisim", "🌿", "Arazi"], ["hayvan", "🔨", "Çiftlik işleri"]],
   demirci: [["atolye", "⚒️", "Atölye"]],
   madenci: [["atolye", "⛏️", "Atölye"]],
   // 🌱 Köydeki Tohumcu: çiftlik dükkânının tohum ve fidan rafı (aynı fiyat, aynı kural).

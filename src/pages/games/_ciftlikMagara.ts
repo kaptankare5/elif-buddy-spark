@@ -366,9 +366,9 @@ export function arenaOdulu(d: CiftlikDurum, rng: () => number = Math.random): Ma
   d.sayac.arena = (d.sayac.arena ?? 0) + 1;
   return out;
 }
-export const KAT_BICIM_AD: Record<KatBicimi, string> = { magara: "", yilan: "🐍 Kıvrılan yol", nehir: "🌉 Köprülü kat", odalar: "🚪 Odalı kat", kovuk: "🪨 Küçük kovuk", arena: "⚔️ Arena katı: yaratıklar çok, taş az", ozel: "" };
+export const KAT_BICIM_AD: Record<KatBicimi, string> = { magara: "", yilan: "🐍 Kıvrılan yol", nehir: "🌉 Köprülü kat", odalar: "🚪 Odalı kat", kovuk: "🪨 Küçük kovuk", arena: "🕊️ Kalabalık kat: yaratıklar çok, taş az", ozel: "" };
 /** `KAT_BICIM_AD`ın İngilizcesi. */
-export const KAT_BICIM_AD_EN: Record<KatBicimi, string> = { magara: "", yilan: "🐍 Winding path", nehir: "🌉 Bridge floor", odalar: "🚪 Rooms floor", kovuk: "🪨 Little cave", arena: "⚔️ Arena floor: many creatures, few stones", ozel: "" };
+export const KAT_BICIM_AD_EN: Record<KatBicimi, string> = { magara: "", yilan: "🐍 Winding path", nehir: "🌉 Bridge floor", odalar: "🚪 Rooms floor", kovuk: "🪨 Little cave", arena: "🕊️ Busy floor: many creatures, few stones", ozel: "" };
 
 // ---- 🧱 Kat taslağı (saf; yalnız katUret kullanır) --------------------------------------
 const DUV = 0, ZEM = 1, UCU = 2;
@@ -2258,7 +2258,7 @@ export const ATOLYE: AtolyeTarif[] = [
   { id: "balta3", ikon: "🪓", ad: "Gümüş balta", aciklama: "Her kütükten 4 odun", adEn: "Silver axe", aciklamaEn: "4 wood from every log", bedel: { gumus: 8, yildiz: 10 }, altin: 600, tek: true, seviye: 13 },
   { id: "balta4", ikon: "🪓", ad: "Altın balta", aciklama: "Her kütükten 6 odun", adEn: "Gold axe", aciklamaEn: "6 wood from every log", bedel: { altin: 8, yildiz: 20 }, altin: 1500, tek: true, seviye: 15 },
   { id: "capa3", ikon: "⛏️", ad: "Kristal çapa", aciklama: "Bir vuruşta 5 kareyi çapalar (altın çapadan sonra)", adEn: "Crystal hoe", aciklamaEn: "Hoes 5 squares in one hit (after the gold hoe)", bedel: { altin: 8, beyaz: 2, yildiz: 25 }, altin: 1800, tek: true, seviye: 14 },
-  { id: "kova4", ikon: "🪣", ad: "Kristal kova", aciklama: "Bir dökmede 5 kareyi sular, 100 su alır (sihirli kovadan sonra)", adEn: "Crystal bucket", aciklamaEn: "Waters 5 squares at once and holds 100 water (after the magic bucket)", bedel: { altin: 8, mavi: 6, yildiz: 25 }, altin: 1800, tek: true, seviye: 16 },
+  { id: "kova4", ikon: "🪣", ad: "Kristal kova", aciklama: "Bir dökmede 5 kareyi sular, 100 su alır (büyük kovadan sonra)", adEn: "Crystal bucket", aciklamaEn: "Waters 5 squares at once and holds 100 water (after the magic bucket)", bedel: { altin: 8, mavi: 6, yildiz: 25 }, altin: 1800, tek: true, seviye: 16 },
   { id: "eldiven", ikon: "🧤", ad: "Hasat eldiveni", aciklama: "Hasat sorusunu bilince 3 yerine 5 ürün", adEn: "Harvest gloves", aciklamaEn: "5 crops, not 3, when you know the harvest question", bedel: { gumus: 10, yildiz: 30 }, altin: 3000, tek: true, seviye: 18 },
   { id: "madalyon", ikon: "🏅", ad: "Yıldız madalyonu", aciklama: "Doğru bildiğin her yeni karttan 2 yıldız", adEn: "Star medal", aciklamaEn: "2 stars for every new card you know", bedel: { beyaz: 6, yildiz: 40 }, altin: 5000, tek: true, seviye: 19 },
   { id: "kolye", ikon: "💍", ad: "Kristal yüzük", aciklama: "Her Pıtırcık sever — hediye et", adEn: "Crystal ring", aciklamaEn: "Every Pıtırcık loves it — give it as a gift", bedel: { pembe: 3, bakir: 1 }, altin: 0, tek: false },

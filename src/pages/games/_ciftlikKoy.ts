@@ -10,7 +10,7 @@
 // Köşelerde dört SAKLI SANDIK var (her biri bir kez): köyü dolaşan çocuk ödüllenir.
 // Çiftlikteki satış sandığı her şeyi taban fiyata alır; köydeki alıcılar %25 fazla öder — köye gitmek
 // KAZANDIRIR ama zorunlu değildir.
-import { anahtarCoz, anahtarFiyati, enerjiAzamiD, seviyeOf, YEMEK_SIRASI, YEMEKLER, EKINLER, EKIN_SIRASI, URUNLER, type CiftlikDurum, type UrunId } from "./_ciftlikMantik";
+import { HAMAM_ACIK, anahtarCoz, anahtarFiyati, enerjiAzamiD, seviyeOf, YEMEK_SIRASI, YEMEKLER, EKINLER, EKIN_SIRASI, URUNLER, type CiftlikDurum, type UrunId } from "./_ciftlikMantik";
 import { anitHucresiMi, ustaYeri, type OnarimId } from "./_ciftlikOnarim";
 import { KX, KZ } from "./_ciftlikKoyOlcek";
 
@@ -183,7 +183,7 @@ const icinde = (d: Dort, x: number, z: number) => x >= d.x0 && x <= d.x1 && z >=
 /** (x, z) hücresi köyün içinde mi (kenar duvarları hariç). */
 export const koydeMi = (x: number, z: number) => x >= 0 && z >= 0 && x < KOY.gen && z < KOY.uzun;
 /** Yürünmez yapılar: süs evleri, komşu evleri, müze, gölet. */
-export const koyYapilari = (): Dort[] => [...KOY_EVLERI, ...KOMSU_SIRASI.map((k) => KOMSULAR[k].ev), KOY_MUZE, KOY_GOLET, KAPLICA, KOY_MARANGOZ, { x0: KOY_CINAR.x, z0: KOY_CINAR.z, x1: KOY_CINAR.x, z1: KOY_CINAR.z }];
+export const koyYapilari = (): Dort[] => [...KOY_EVLERI, ...KOMSU_SIRASI.map((k) => KOMSULAR[k].ev), KOY_MUZE, KOY_GOLET, ...(HAMAM_ACIK ? [KAPLICA] : []), KOY_MARANGOZ, { x0: KOY_CINAR.x, z0: KOY_CINAR.z, x1: KOY_CINAR.x, z1: KOY_CINAR.z }];
 /** Hücre yürünür mü: içeride, yapı/tezgâh/anıt/sandık değil. Kaplıca yürünür. */
 export function koyGecer(x: number, z: number): boolean {
   if (!koydeMi(x, z)) return false;
@@ -198,8 +198,8 @@ export function koyGecer(x: number, z: number): boolean {
 }
 export const kaplicadaMi = (x: number, z: number) => x >= KAPLICA.x0 && x < KAPLICA.x1 + 1 && z >= KAPLICA.z0 && z < KAPLICA.z1 + 1;
 /** (x, z) yerel noktası hamamın kapısının önünde mi. */
-export const hamamKapisinda = (x: number, z: number) => x > KAPLICA.x0 + 0.8 && x < KAPLICA.x1 + 0.2 && z > KAPLICA.z1 + 0.8 && z < KAPLICA.z1 + 2.6;
-export const hamamVarMi = (d: CiftlikDurum) => !!d.esya.hamam;
+export const hamamKapisinda = (x: number, z: number) => HAMAM_ACIK && x > KAPLICA.x0 + 0.8 && x < KAPLICA.x1 + 0.2 && z > KAPLICA.z1 + 0.8 && z < KAPLICA.z1 + 2.6;
+export const hamamVarMi = (d: CiftlikDurum) => HAMAM_ACIK && !!d.esya.hamam;
 export const hamamBugunKullanildiMi = (d: CiftlikDurum) => d.sayac.hamamGun === d.gun;
 /** Hamama gir: enerji dolar, bir saat geçer; günde bir kez. Dolan enerjiyi döndürür (kullanılamadıysa 0). */
 export function hamamKullan(d: CiftlikDurum): number {

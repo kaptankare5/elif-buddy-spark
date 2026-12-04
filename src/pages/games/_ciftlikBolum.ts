@@ -46,7 +46,7 @@ export const BOLUMLER: Bolum[] = [
     { ikon: "⛏️", metin: "Gümüş kazma yap", metinEn: "Make a silver pickaxe", tamam: (d) => d.magara.kazma >= 3 },
     { ikon: "🎁", metin: "Köydeki dört saklı sandığı bul", metinEn: "Find the four hidden chests in the village", tamam: (d) => d.koyGezi.sandik.length >= 4 },
     { ikon: "🏠", metin: "Evini büyüt", metinEn: "Make your house bigger", tamam: (d) => d.evKademe >= 2 },
-    { ikon: "⚔️", metin: "Bir arena katını temizle", metinEn: "Clear one arena floor", tamam: (d) => sayac(d, "arena") >= 1 },
+    { ikon: "🕊️", metin: "Kalabalık bir katta hepsini güvercine çevir", metinEn: "Turn everyone into doves on a busy floor", tamam: (d) => sayac(d, "arena") >= 1 },
     anitHedefi("orman"),
   ] },
   { no: 5, ikon: "🌾", ad: "Bereket", adEn: "Harvest Time", anit: "degirmen", hedefler: [
@@ -59,7 +59,7 @@ export const BOLUMLER: Bolum[] = [
   { no: 6, ikon: "🗼", ad: "Işık Kulesi", adEn: "Light Tower", anit: "isik", hedefler: [
     { ikon: "💖", metin: "Madenin dibindeki Kristal Kalbi'ni bul", metinEn: "Find the Crystal Heart at the bottom of the mine", tamam: (d) => d.magara.kalbi },
     { ikon: "🏡", metin: "Evini konağa çevir", metinEn: "Make your house a mansion", tamam: (d) => d.evKademe >= 3 },
-    { ikon: "⚔️", metin: "Beş arena katı temizle", metinEn: "Clear five arena floors", tamam: (d) => sayac(d, "arena") >= 5 },
+    { ikon: "🕊️", metin: "Beş kalabalık katta hepsini güvercine çevir", metinEn: "Turn everyone into doves on five busy floors", tamam: (d) => sayac(d, "arena") >= 5 },
     { ikon: "🕳️", metin: "Dipsiz Kuyu'da 60. kata in", metinEn: "Go down to floor 60 in the Deep Well", tamam: (d) => d.magara.enDerin >= 60 },
     anitHedefi("isik"),
   ] },

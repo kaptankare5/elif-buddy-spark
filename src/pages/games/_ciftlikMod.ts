@@ -11,9 +11,9 @@ export type OyunModu = "sakin" | "macera" | "kahraman";
 export const OYUN_MODLARI: OyunModu[] = ["sakin", "macera", "kahraman"];
 
 export const MOD_BILGI: Record<OyunModu, { ikon: string; ad: string; yas: string; metin: string }> = {
-  sakin: { ikon: "🌼", ad: "Sakin", yas: "3-7 yaş", metin: "Savaş yok. Ormanın derininde Ateşböceği Korusu." },
+  sakin: { ikon: "🌼", ad: "Sakin", yas: "3-7 yaş", metin: "Yaratık yok. Ormanın derininde Ateşböceği Korusu." },
   macera: { ikon: "🗺️", ad: "Macera", yas: "7+ yaş", metin: "Gölge Mağarası açılır: gölgecikler fenerle dost olur." },
-  kahraman: { ikon: "⚔️", ad: "Kahraman", yas: "11+ yaş", metin: "Daha çok, daha hızlı gölgecik; 10. katta Büyük Gölge." },
+  kahraman: { ikon: "🌟", ad: "Kahraman", yas: "11+ yaş", metin: "Daha çok, daha hızlı gölgecik; 10. katta Büyük Gölge." },
 };
 
 export const gecerliMod = (v: unknown): OyunModu => (OYUN_MODLARI.includes(v as OyunModu) ? (v as OyunModu) : "sakin");

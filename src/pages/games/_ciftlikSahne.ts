@@ -56,6 +56,7 @@ import {
   ekinEvresi, olgunMu, kareAl, dostlar, mevsimOf, senlikMi, bahceDurumu, bahceBuyume, agacMeyveVarMi,
   HAYVANLAR, kareAnahtari,
   type CiftlikDurum, type HayvanTuru, type Mevsim, type EvcilTuru, type EkinId,
+  HAMAM_ACIK,
 } from "./_ciftlikMantik";
 import {
   ModelDunyasi, ekinSablonu, meyveSablonu, digerSablon, esyaSablon, sablonGeo, bitkiMalzemesiKur, meyveMalzemesi,
@@ -543,6 +544,26 @@ function pivot(x: number, y: number, z: number, ...cocuk: THREE.Object3D[]): THR
   g.position.set(x, y, z);
   for (const c of cocuk) g.add(c);
   return g;
+}
+/**
+ * 🕊️ BEYAZ GÜVERCİN (ELİF BA kuralı — CLAUDE.md "Elif Ba Macerası": canavar öldürülmez, ışığa/Nur'a değen canavar
+ * güvercine dönüşüp uçar). Taşçığın kristal kelebeğinin ve gölgeciğin "Işıltı"sının yerine bu çizilir.
+ * Başı +Z'de; kanatlar yanlarda menteşeli (`rotation.z` ile çırpar).
+ */
+function guvercinModeli(): { g: THREE.Group; kanatlar: THREE.Group[] } {
+  const g = new THREE.Group();
+  const beyaz = renkMat("#fbfbf7"), kanatUcu = renkMat("#dfe3e8"), gaga = renkMat("#f0a24a"), goz = renkMat("#2b2b33");
+  g.add(kutu(0.2, 0.17, 0.34, beyaz, 0, 0, 0));
+  g.add(kutu(0.14, 0.14, 0.14, beyaz, 0, 0.09, 0.2));
+  g.add(kutu(0.05, 0.04, 0.07, gaga, 0, 0.07, 0.3));
+  for (const sx of [-1, 1]) g.add(kutu(0.02, 0.03, 0.03, goz, 0.07 * sx, 0.12, 0.24));
+  g.add(kutu(0.16, 0.03, 0.14, kanatUcu, 0, 0.02, -0.22));
+  const kanatlar = [-1, 1].map((sx) => {
+    const k = pivot(0.09 * sx, 0.05, 0, kutu(0.3, 0.025, 0.22, beyaz, 0.15 * sx, 0, 0), kutu(0.12, 0.026, 0.16, kanatUcu, 0.27 * sx, 0, -0.02));
+    g.add(k);
+    return k;
+  });
+  return { g, kanatlar };
 }
 
 /**
@@ -1545,7 +1566,7 @@ export class CiftlikSahne {
   private golgeKatV: GolgeKat | null = null;
   private golgeAyar: ZindanAyari | null = null;
   private golgeMerdiven = false;
-  private golgecikler: Array<{ g: Golgecik; grup: THREE.Group; mat: THREE.MeshLambertMaterial; gozMat: THREE.MeshBasicMaterial; halka: THREE.Mesh; isik: THREE.Sprite; uc: number }> = [];
+  private golgecikler: Array<{ g: Golgecik; grup: THREE.Group; mat: THREE.MeshLambertMaterial; gozMat: THREE.MeshBasicMaterial; halka: THREE.Mesh; isik: THREE.Sprite; uc: number; govde: THREE.Object3D[]; guvercin: THREE.Group; kanatlar: THREE.Group[] }> = [];
   private golgeOlay: Array<{ tur: "vur"; x: number; z: number }> = [];
   private fenerKoni?: THREE.Mesh;
   private fenerKoniT = 0;
@@ -4266,15 +4287,10 @@ export class CiftlikSahne {
       for (const a of ayaklar) govde.add(a);
       g.add(govde);
       const yildizlar = [0, 1, 2].map(() => { const sp = new THREE.Sprite(this.yildizMat); sp.scale.setScalar(0.24); sp.visible = false; g.add(sp); return sp; });
-      // Kristal kelebek (gizli): gövde + iki kanat (menteşeli).
-      const kelebek = new THREE.Group();
-      const renk = renkler[t.id % renkler.length] ?? "#4fc3f7";
-      kelebek.add(kutu(0.07, 0.07, 0.26, renkMat("#4a3a5c"), 0, 0, 0));
-      const kanatlar = [-1, 1].map((sx) => {
-        const k = pivot(0.035 * sx, 0, 0, kutu(0.3, 0.025, 0.26, renkMat(renk), 0.16 * sx, 0, 0.02), kutu(0.18, 0.026, 0.12, renkMat("#ffffff"), 0.2 * sx, 0, 0.04));
-        kelebek.add(k);
-        return k;
-      });
+      // ⚠️ ELİF BA: kristal kelebek yerine BEYAZ GÜVERCİN (gizli; alan adı `kelebek` eski kodla uyumlu kaldı).
+      // `renkler` artık yalnız bırakılan kristalin rengini taşır (CiftlikGame `PILOT_MADEN`).
+      void renkler;
+      const { g: kelebek, kanatlar } = guvercinModeli();
       kelebek.visible = false;
       g.add(kelebek);
       const golge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.golgeMat);
@@ -4354,7 +4370,7 @@ export class CiftlikSahne {
         const u = t.t;
         c.kelebek.position.set(Math.sin(u * 3.2) * 0.5 * u, 0.45 + u * 1.7, Math.cos(u * 3.2) * 0.35 * u);
         c.kelebek.rotation.y = u * 3.2;
-        const ac = Math.sin(this.zaman * 26) * 0.9;
+        const ac = Math.sin(this.zaman * 18) * 0.9;
         c.kanatlar[0].rotation.z = ac; c.kanatlar[1].rotation.z = -ac;
         c.kelebek.scale.setScalar(Math.min(1.3, 0.5 + u * 2) * Math.max(0.001, Math.min(1, (1.8 - u) / 0.35)));
       }
@@ -5094,7 +5110,7 @@ export class CiftlikSahne {
     const eg = Math.sin(u.cek * Math.PI) * 0.26 * k;
     u.m.rotation.z -= (dx / du) * eg;
     u.m.rotation.x = (dz / du) * eg;
-    // Parıltı: dev ürün sihirli — arada bir çevresinde parıldar.
+    // Parıltı: dev ürün — arada bir çevresinde parıldar.
     if (Math.floor(u.t * 3) !== Math.floor((u.t - dt) * 3)) this.parcacik("parilti", u.x + (Math.random() - 0.5) * 0.9, ZEMIN_Y + 0.4 + Math.random() * u.h * 0.8, u.z + (Math.random() - 0.5) * 0.9, 1);
   }
   /** Sulanan kare: kuru toprak örtüsü 0.3 sn'de söner — toprak gözün önünde koyulaşır. */
@@ -6453,7 +6469,8 @@ export class CiftlikSahne {
       }
     }
     // ♨️ Köy hamamı: KAPALI taş bina, kubbeli çatı. Açılmadıysa kapısı tahtayla çakılı; açıksa bacasından buhar çıkar.
-    {
+    // ⚠️ ELİF BA: hamam kapalı (`HAMAM_ACIK`), bina hiç çizilmez; yeri boş köy zemini.
+    if (HAMAM_ACIK) {
       const e = KAPLICA, kx = KOY_HAMAM_ONU.x, acik = this.koyEk.hamam;
       kutuEkle(opak, this.atlas, "tas", e.x0, 0, e.z0, e.x1 + 1, 2.3, e.z1 + 1);
       kutuEkle(opak, this.atlas, "cati", e.x0 - 0.25, 2.3, e.z0 - 0.2, e.x1 + 1.25, 2.6, e.z1 + 1.25);
@@ -6704,7 +6721,7 @@ export class CiftlikSahne {
       }
       for (const id of KOY_TEZGAH_SIRASI) { const t = KOY_TEZGAHLARI[id]; koy(t.ikon, TEZGAHCILAR[id].ad, RENK[id], t.x + t.gen / 2, 3.25, t.z + 0.5, 1, TEZGAHCILAR[id].adEn); }
       koy("🏛️", "Müze", "#7e57c2", (KOY_MUZE.x0 + KOY_MUZE.x1 + 1) / 2, 4.5, KOY_MUZE.z1 + 1.2);
-      koy("♨️", "Hamam", "#26a69a", (KAPLICA.x0 + KAPLICA.x1 + 1) / 2, 4.3, KAPLICA.z1 + 1);
+      if (HAMAM_ACIK) koy("♨️", "Hamam", "#26a69a", (KAPLICA.x0 + KAPLICA.x1 + 1) / 2, 4.3, KAPLICA.z1 + 1);
       koy("⛰️", "Maden", "#5d4037", (KOY_MADEN.x0 + KOY_MADEN.x1 + 1) / 2, 4.2, KOY_MADEN.z + 1);
       for (const id of KOMSU_SIRASI) { const k = KOMSULAR[id], e = k.ev; koy(k.ikon, k.ad.split(" ").slice(-1)[0], "#90a4ae", (e.x0 + e.x1 + 1) / 2, 3.55, e.z1 + 1, 0.72, k.adEn.split(" ").slice(-1)[0]); }
       // 🚪 Girilebilen dükkân binaları: kapısının üstünde adı (komşu evlerinin tabelası yukarıda).
@@ -7158,6 +7175,11 @@ export class CiftlikSahne {
       const goz = new THREE.Mesh(kutuGeo(0.14, 0.16, 0.04), gozMat); goz.position.set(0.14 * sx, 0.42, 0.3); grup.add(goz);
       const etek = new THREE.Mesh(kutuGeo(0.18, 0.12, 0.18), mat); etek.position.set(0.18 * sx, 0.08, 0.14 * sx); grup.add(etek);
     }
+    const govde = [...grup.children];
+    // 🕊️ ELİF BA: ışıkla aydınlanan gölgecik BEYAZ GÜVERCİN olup uçar (gizli; başı oyuncudan uzağa).
+    const { g: guvercin, kanatlar } = guvercinModeli();
+    guvercin.rotation.y = Math.PI; guvercin.visible = false; guvercin.scale.setScalar(1.5);
+    grup.add(guvercin);
     if (g.buyuk) grup.scale.setScalar(1.8);
     const halka = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.62, 28), new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide }));
     halka.rotation.x = -Math.PI / 2;
@@ -7167,7 +7189,7 @@ export class CiftlikSahne {
     isik.scale.set(0.01, 0.01, 1);
     grup.add(isik); isik.position.y = 0.4;
     this.scene.add(grup);
-    this.golgecikler.push({ g, grup, mat, gozMat, halka, isik, uc: 0 });
+    this.golgecikler.push({ g, grup, mat, gozMat, halka, isik, uc: 0, govde, guvercin, kanatlar });
   }
   /** Kata gir (ya da merdivenle in). */
   golgeyeGir(k: GolgeKat, ayar: ZindanAyari) {
@@ -7283,15 +7305,20 @@ export class CiftlikSahne {
       }
       let y = 0, titre = 0;
       if (g.hal === "dost") {
-        // Işıltı: sarıya döner, parlar, yükselip kaybolur.
+        // ⚠️ ELİF BA: ışıkta parlar, sonra BEYAZ GÜVERCİN olup kanat çırparak yükselir ve uzaklaşır.
         c.uc += dt;
-        c.mat.color.lerp(new THREE.Color(0xfff1a6), Math.min(1, dt * 3));
-        c.gozMat.color.set(0x5a3e10);
-        y = c.uc * 0.9;
-        const s = Math.max(0, 1 - Math.max(0, c.uc - 1.2) / 0.8);
+        const u = c.uc;
+        c.mat.color.lerp(new THREE.Color(0xfff1a6), Math.min(1, dt * 6));
+        for (const m of c.govde) m.visible = u < 0.3;
+        c.guvercin.visible = u >= 0.2;
+        c.guvercin.position.set(Math.sin(u * 2.2) * 0.3 * u, 0.25, -u * 0.6);
+        const ac = Math.sin(this.zaman * 18) * 0.9;
+        c.kanatlar[0].rotation.z = ac; c.kanatlar[1].rotation.z = -ac;
+        y = 0.2 + u * 1.3;
+        const s = Math.max(0, Math.min(1, (2.4 - u) / 0.4));
         c.grup.scale.setScalar((g.buyuk ? 1.8 : 1) * Math.max(0.01, s));
-        c.isik.scale.set(1.6 * s + 0.01, 1.6 * s + 0.01, 1);
-        if (c.uc > 2.1) c.grup.visible = false;
+        c.isik.scale.set(1.6 * Math.max(0, 1 - u / 0.6) + 0.01, 1.6 * Math.max(0, 1 - u / 0.6) + 0.01, 1);
+        if (u > 2.4) c.grup.visible = false;
       } else {
         const hazir = g.hal === "hazir";
         c.gozMat.color.set(hazir || g.hal === "atil" ? 0xff5a5a : g.hal === "dinlen" ? 0x8c86b8 : 0xd6d0ff);

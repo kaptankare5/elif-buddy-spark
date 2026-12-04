@@ -1100,7 +1100,7 @@ export function sula(d: CiftlikDurum, x: number, z: number): boolean {
 }
 
 /**
- * GENİŞ ALET: altın çapa / sihirli kova ÖNDEKİ kare + iki yanındaki kareye işler
+ * GENİŞ ALET: altın çapa / büyük kova ÖNDEKİ kare + iki yanındaki kareye işler
  * (bakış yönüne DİK). Tek kare aletinde yalnız öndeki.
  */
 /** Aletin işlediği kareler: önündeki kare + bakışa DİK yönde iki yanı. `genis`: false = 1 · true = 3 · sayı = o kadar kare (tek sayı). */
@@ -1264,6 +1264,12 @@ export const dukkanSaticisi = (id: string): DukkanSatici => (MARANGOZ_ISLERI.has
 /** ♨️ Köy hamamı: fiyatı ve açıldığı seviye (geç oyun). */
 export const HAMAM_FIYAT = 8000;
 export const HAMAM_SEVIYE = 12;
+/**
+ * ⚠️ ELİF BA: KÖY HAMAMI KAPALI (kullanıcı kararı, 4 Aralık 2026 — soyunma/duş/havuz içeriği uygun görülmedi).
+ * Tek kapı bu: dükkânda satılmaz, köyde bina çizilmez, kapısı ve iç mekânı yoktur, hamam dinlenmesi tetiklenmez.
+ * Hiçbir görev/bölüm hamama bağlı değil (ölçüldü), ilerleme kilitlenmez. Eski kayıttaki `esya.hamam` zararsız kalır.
+ */
+export const HAMAM_ACIK: boolean = false;
 /** 🌐 Dükkândaki tohumun İngilizce adı ("Carrot seeds"); Türkçesi `${ad} tohumu`. */
 export const tohumAdiEn = (e: EkinId) => `${EKINLER[e].adEn} seeds`;
 /** 🌐 Fidanın İngilizce adı ("Orange sapling"); Türkçesi `${ad} fidanı`. */
@@ -1301,7 +1307,7 @@ export function dukkanListesi(d: CiftlikDurum): DukkanUrunu[] {
   // 🏗️ Kümes, ahır, ağıl ve at ahırı dükkândan kalktı: Çiftçi'den kurulur (`_ciftlikBina.ts`). Hayvan "önce bina kur" (once) gösterir.
   out.push({ id: "at", ikon: "🐎", ad: "At (bin, hızlı koş!)", adEn: "Horse (ride it and run fast!)", fiyat: AT_FIYAT, seviye: AT_SEVIYE, tek: true, engel: d.at ? "sahip" : binaKurulumda(binaAl(d, "atAhiri")) ? "yapim" : !binaVarMi(d, "atAhiri") ? "once" : engel(AT_FIYAT, AT_SEVIYE), kategori: "hayvan" });
   out.push({ id: "kova2", ikon: "🪣", ad: "Büyük kova (40 su)", adEn: "Big bucket (40 water)", fiyat: 60, seviye: 2, tek: true, engel: d.aletler.kova >= 2 ? "sahip" : engel(60, 2), kategori: "alet" });
-  out.push({ id: "kova3", ikon: "🪣", ad: "Sihirli kova (3 kareyi sular)", adEn: "Magic bucket (waters 3 squares)", fiyat: 400, seviye: 8, tek: true, engel: d.aletler.kova >= 3 ? "sahip" : d.aletler.kova < 2 ? "once" : engel(400, 8), kategori: "alet" });
+  out.push({ id: "kova3", ikon: "🪣", ad: "Büyük kova (3 kareyi sular)", adEn: "Big bucket (waters 3 squares)", fiyat: 400, seviye: 8, tek: true, engel: d.aletler.kova >= 3 ? "sahip" : d.aletler.kova < 2 ? "once" : engel(400, 8), kategori: "alet" });
   out.push({ id: "maske", ikon: "🤿", ad: "Dalış maskesi (iskelenin ucundan Mercan Koyu'na dal)", adEn: "Diving mask (dive into Coral Cove from the end of the pier)", fiyat: MASKE_FIYAT, seviye: MASKE_SEVIYE, tek: true, engel: d.esya.maske ? "sahip" : engel(MASKE_FIYAT, MASKE_SEVIYE), kategori: "alet" });
   out.push({ id: "capa2", ikon: "⛏️", ad: "Altın çapa (3 kare çapalar)", adEn: "Golden hoe (hoes 3 squares)", fiyat: 300, seviye: 6, tek: true, engel: d.aletler.capa >= 2 ? "sahip" : engel(300, 6), kategori: "alet" });
   for (const k of [2, 3, 4] as const) {
@@ -1313,7 +1319,7 @@ export function dukkanListesi(d: CiftlikDurum): DukkanUrunu[] {
   }
   out.push({ id: "ev2", ikon: "🏠", ad: "Evi büyüt: rahat ev (en çok enerji +15)", adEn: "Bigger house: cozy house (max energy +15)", fiyat: 1500, seviye: 6, tek: true, engel: d.evKademe >= 2 ? "sahip" : engel(1500, 6), kategori: "ev" });
   out.push({ id: "ev3", ikon: "🏡", ad: "Evi büyüt: konak (en çok enerji +15 daha)", adEn: "Bigger house: mansion (max energy +15 more)", fiyat: 6000, seviye: 13, tek: true, engel: d.evKademe >= 3 ? "sahip" : sev < 13 ? "seviye" : d.evKademe < 2 ? "once" : engel(6000, 13), kategori: "ev" });
-  out.push({ id: "hamam", ikon: "♨️", ad: "Köy hamamını aç (günde bir kez enerjini doldurur)", adEn: "Open the village bathhouse (fills your energy once a day)", fiyat: HAMAM_FIYAT, seviye: HAMAM_SEVIYE, tek: true, engel: d.esya.hamam ? "sahip" : engel(HAMAM_FIYAT, HAMAM_SEVIYE), kategori: "gelisim" });
+  if (HAMAM_ACIK) out.push({ id: "hamam", ikon: "♨️", ad: "Köy hamamını aç (günde bir kez enerjini doldurur)", adEn: "Open the village bathhouse (fills your energy once a day)", fiyat: HAMAM_FIYAT, seviye: HAMAM_SEVIYE, tek: true, engel: d.esya.hamam ? "sahip" : engel(HAMAM_FIYAT, HAMAM_SEVIYE), kategori: "gelisim" });
   for (const k of DEKOR_SIRASI) {
     const t = DEKORLAR[k];
     out.push({ id: `dekor:${k}`, ikon: t.ikon, ad: t.ad, adEn: t.adEn, fiyat: t.fiyat, seviye: t.seviye, tek: true, engel: d.dekor[k] ? "sahip" : engel(t.fiyat, t.seviye), kategori: "ev" });
@@ -1366,7 +1372,7 @@ export function satinAl(d: CiftlikDurum, id: DukkanId): boolean {
   } else if (id === "maske") {
     d.esya.maske = 1;
     say(d, "maske");
-  } else if (id === "hamam") {
+  } else if (id === "hamam" && HAMAM_ACIK) {
     d.esya.hamam = 1;
     say(d, "hamam");
     xpEkle(d, 30);
@@ -2066,7 +2072,7 @@ export function gunuBitir(d: CiftlikDurum, rng: () => number = Math.random, kisa
     }
     say(d, "civciv");
   }
-  // ⛲ Meydan Çeşmesi onarıldıysa her sabah bir kelime yıldızı (çeşmeye atılan dilek).
+  // ⛲ Meydan Çeşmesi onarıldıysa her sabah bir kelime yıldızı (akan çeşmenin hediyesi; ELİF BA: dilek dili yok).
   if (d.onarim.includes("cesme")) d.kaynak.yildiz += CESME_SABAH_YILDIZ;
   // 🌾 Yel Değirmeni onarıldıysa yem hiç bitmez: bütün hayvanlar tok (saman harcanmaz).
   const degirmen = d.onarim.includes("degirmen");
@@ -3189,8 +3195,8 @@ export const DIYAR_GOREVLERI: DiyarGorev[] = [
   { id: "anit6", ikon: "🗼", metin: "Altı anıtın hepsini onar", metinEn: "Fix all six monuments", hedef: 6, odul: 1000, ilerleme: (d) => d.onarim.length },
   { id: "yildiz50", ikon: "🌟", metin: "50 kelime yıldızı kazan", metinEn: "Earn 50 word stars", hedef: 50, odul: 100, ilerleme: sy("kaynak:yildiz") },
   { id: "yildiz200", ikon: "🌟", metin: "200 kelime yıldızı kazan", metinEn: "Earn 200 word stars", hedef: 200, odul: 400, ilerleme: sy("kaynak:yildiz") },
-  { id: "arena1", ikon: "⚔️", metin: "Bir arena katını temizle (7. kat)", metinEn: "Clear an arena floor (floor 7)", hedef: 1, odul: 80, ilerleme: sy("arena") },
-  { id: "arena5", ikon: "⚔️", metin: "Beş arena katı temizle", metinEn: "Clear five arena floors", hedef: 5, odul: 300, ilerleme: sy("arena") },
+  { id: "arena1", ikon: "🕊️", metin: "Kalabalık katta hepsini güvercine çevir (7. kat)", metinEn: "Turn everyone into doves on a busy floor (floor 7)", hedef: 1, odul: 80, ilerleme: sy("arena") },
+  { id: "arena5", ikon: "🕊️", metin: "Beş kalabalık katta hepsini güvercine çevir", metinEn: "Turn everyone into doves on five busy floors", hedef: 5, odul: 300, ilerleme: sy("arena") },
   { id: "ev2", ikon: "🏠", metin: "Evini büyüt", metinEn: "Make your house bigger", hedef: 2, odul: 150, ilerleme: (d) => d.evKademe },
   { id: "ev3", ikon: "🏡", metin: "Evini konağa çevir", metinEn: "Turn your house into a mansion", hedef: 3, odul: 500, ilerleme: (d) => d.evKademe },
   { id: "ormanHayvan", ikon: "🦊", metin: "Fısıltı Ormanı'nda 4 farklı hayvan gör", metinEn: "See 4 different animals in the Whisper Forest", hedef: 4, odul: 80, ilerleme: (d) => Object.keys(d.defter).filter((k) => k.startsWith("orman:")).length },

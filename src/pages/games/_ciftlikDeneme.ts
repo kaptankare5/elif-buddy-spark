@@ -15,7 +15,7 @@ import { NOKTALAR, KOY_YOLU, KOY_TETIK_Z, GUNEY_YOLU, GUNEY_KAPISI, MEYVE_SLOTLA
 import { KX, KZ } from "./_ciftlikKoyOlcek";
 import { KOY_ANITLARI } from "./_ciftlikOnarim";
 import { bekleyenDostSahneleri, dostSahneKimligi } from "./_ciftlikHikaye";
-import { KOY, KOY_TEZGAHLARI, KOY_YOL_SATIRLARI, KOY_HAMAM_ONU, KOY_MADEN_ONU, KOY_MUZE_ONU, KOY_SANDIKLARI, komsuKapisi } from "./_ciftlikKoy";
+import { KOY, KOY_TEZGAHLARI, KOY_YOL_SATIRLARI, KOY_MADEN_ONU, KOY_MUZE_ONU, KOY_SANDIKLARI, komsuKapisi } from "./_ciftlikKoy";
 import { KOY_KUTUKLERI } from "./_ciftlikKaynak";
 import { IC_MEKANLAR, IC_SIRASI, icKapisi, type IcId } from "./_ciftlikIcMekan";
 import { KISILER } from "./_ciftlikKisi";
@@ -1113,16 +1113,6 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
     },
   },
   {
-    id: "kaplica", bolum: "🆕 Yeni · köy, odun ve anıtlar", ikon: "♨️", ad: "Köy hamamı (açık)",
-    gor: "Hamamın İÇİNDESİN (enerjin 5). Havuzun önünde kordon var. Soldaki kabinlerde 'Üstünü değiştir' → sağdaki duşta 'Duş al' → kordon kalkar, basamaklardan havuza in: suyun içinde durursun, birkaç saniyede enerjin dolar. Aşağıdan çık.",
-    kur: (d) => {
-      d.esya.hamam = 1; delete d.sayac.hamamGun;
-      d.enerji.deger = 5;
-      if (!d.gorulenSahne.includes("koy")) d.gorulenSahne.push("koy");
-      return { x: KOY.x0 + KOY_HAMAM_ONU.x, z: KOY.z0 + KOY_HAMAM_ONU.z, yon: Math.PI, koy: true, eylem: true };
-    },
-  },
-  {
     id: "koyInsanlar", bolum: "🆕 Yeni · köy, odun ve anıtlar", ikon: "🧑‍🤝‍🧑", ad: "Köyün insanları (herkes ayrı)",
     gor: "Demirci ile Marangoz tezgâhlarının arasındasın. Sağında Demirci Hasan (bıyıklı, deri önlüklü, elinde çekiç), solunda Çırak Ali (kabarık saçlı, çilli, elinde testere). Köyü dolaş: Aşçı Mehmet tombul ve aşçı şapkalı, Manav Zehra örgülü ve hasır şapkalı, Madenci Bekir kızıl sakallı ve baretli, Tohumcu Elif topuzlu; komşuların her biri de ayrı.",
     kur: (d) => {
@@ -1222,7 +1212,7 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
   },
   {
     id: "marangoz", bolum: "🆕 Yeni · köy, odun ve anıtlar", ikon: "🪚", ad: "Marangoz Atölyesi",
-    gor: "Köyün batısında ahşap atölyenin önündesin. 'Marangoz' → üç sekme: Ev · Mobilya, Hamam · Arazi, 🔨 Çiftlik işleri (kümes, ahır, ağıl, at ahırı kur, büyüt, taşı; çok büyük engeller). Altının ve odunun var: bir şey yaptır. Altta odun satılır.",
+    gor: "Köyün batısında ahşap atölyenin önündesin. 'Marangoz' → üç sekme: Ev · Mobilya, Arazi, 🔨 Çiftlik işleri (kümes, ahır, ağıl, at ahırı kur, büyüt, taşı; çok büyük engeller). Altının ve odunun var: bir şey yaptır. Altta odun satılır.",
     kur: (d) => {
       d.altin = Math.max(d.altin, 3000); d.xp = Math.max(d.xp, SEVIYE_XP[6]);
       d.kaynak.odun = Math.max(d.kaynak.odun, 200); d.kaynak.tas = Math.max(d.kaynak.tas, 120);
@@ -1240,15 +1230,6 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
       d.magara.acik = true;
       if (!d.gorulenSahne.includes("koy")) d.gorulenSahne.push("koy");
       return { x: KOY.x0 + KOY_TEZGAHLARI.madenci.x + 1, z: KOY.z0 + KOY_TEZGAHLARI.madenci.z + 1.6, yon: Math.PI, koy: true, eylem: true };
-    },
-  },
-  {
-    id: "hamamKapali", bolum: "🆕 Yeni · köy, odun ve anıtlar", ikon: "🔒", ad: "Köy hamamı (kapalı)",
-    gor: "Hamamın kapısı tahtayla çakılı, buhar yok. Basınca neyle açıldığını söyler (dükkân: ⭐12, 8000 🪙, odun, taş, gümüş).",
-    kur: (d) => {
-      delete d.esya.hamam;
-      if (!d.gorulenSahne.includes("koy")) d.gorulenSahne.push("koy");
-      return { x: KOY.x0 + KOY_HAMAM_ONU.x, z: KOY.z0 + KOY_HAMAM_ONU.z, yon: Math.PI, koy: true };
     },
   },
   {
@@ -1800,7 +1781,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     tur: 29, tarih: "12 Kasım 2026", baslik: "Herkes ayrı bir insan, girilebilir evler, gerçek alışveriş",
     maddeler: [
       { deneme: "koyInsanlar", ad: "🧑‍🤝‍🧑 Satıcılar ve komşular ayrı ayrı insanlar", ne: "Köydeki 14 kişinin her birinin kendi teni, saçı (kısa, kel, uzun, topuz, örgü, kabarık), yüzü (bıyık, sakal, gözlük, çil), giysisi (önlük, yelek, etek, fular), başlığı, boyu ve eni var; elinde işinin aleti durur (çekiç, kazma, testere, kepçe, sepet, fidan, olta, kitap, değnek)." },
-      { deneme: "ic_ev_nine", ad: "🚪 Her binaya girilir", ne: "Beş komşu evi, Demirhane, Manav Dükkânı, Lokanta, Marangoz Atölyesi ve Oduncu Kulübesi'nin kapısından içeri girilir (Müze ve Hamam zaten giriliyordu). Her odanın eşyası sahibini anlatır: Nine'de dokuma tezgâhı ve yün, Balıkçı'da kayık ve ağ, Öğretmen'de kara tahta ve sıralar, Çoban'da peynir rafı ve süt güğümleri, Demirhane'de kor ocağı ve örs." },
+      { deneme: "ic_ev_nine", ad: "🚪 Her binaya girilir", ne: "Beş komşu evi, Demirhane, Manav Dükkânı, Lokanta, Marangoz Atölyesi ve Oduncu Kulübesi'nin kapısından içeri girilir (Müze zaten giriliyordu). Her odanın eşyası sahibini anlatır: Nine'de dokuma tezgâhı ve yün, Balıkçı'da kayık ve ağ, Öğretmen'de kara tahta ve sıralar, Çoban'da peynir rafı ve süt güğümleri, Demirhane'de kor ocağı ve örs." },
       { deneme: "ic_asci", ad: "🍲 Dükkânın içinde alışveriş", ne: "Lokanta, Manav Dükkânı, Demirhane ve Atölye'de sahibi tezgâhın arkasında durur; tezgâhın önüne gelince 'Alışveriş' düğmesi çıkar." },
       { deneme: "asciTicaret", ad: "🛒 Aşçı ve Manav ile gerçek alışveriş", ne: "Tek tuşla 'hepsini sat' yerine pencere açılır. 'Ona sat': sepetteki her kalem ayrı satır, tanesinin fiyatı yazar, '1 sat' ya da 'Hepsi'. 'Ondan al': Aşçı'da bugünün üç yemeği, Manav'da üç taze ürün; her birinden günde 3 tane, fiyatı satış fiyatının 2,2 katı." },
       { deneme: "ic_oduncu", ad: "🪓 Oduncu Rıza", ne: "Doğu Korusu'ndaki kulübenin sahibi artık içeride: her gün ilk ziyarette 3 odun verir ve koruyla ilgili bir ipucu söyler." },
@@ -1822,11 +1803,11 @@ export const GUNCELLEMELER: Guncelleme[] = [
       { deneme: "yabani2", ad: "🧭 Tarla neden büyümüyor, artık söylüyor", ne: "Tarlanın dışındaki kareye basınca kalan engeller sayıyla yazar: kaç çalı, taş, kütük, kaya kaldı ve hangisi bakır balta ya da kazma istiyor. Halka boşaldıysa tarla o an büyür. Aynı pankart üst üste üç kez çıkmaz." },
       { deneme: "yabani2", ad: "🥕 Yabani bölgedeki ekin sahipsiz kalmaz", ne: "Tarlanın dışında kalan bölge sürülmez ve ekilmez; ama orada zaten büyüyen ekin sulanır ve hasat edilir." },
       { deneme: "koyGiris", ad: "🧑‍🍳 Her tezgâhta bir usta", ne: "Demirci örse vurur (çın), Madenci kazma döver (tak), Marangoz testere çeker; kıvılcım ve talaş saçılır. Manav ve Aşçı yaklaşınca sana döner, arada seslenir. Sesler yalnız yakındayken duyulur." },
-      { deneme: "madenci", ad: "🪧 Neresi ne, uzaktan belli", ne: "Her tezgâhın, müzenin, hamamın, madenin ve komşu evlerinin üstünde simgeli tabela var. Tabela bir çatının arkasında kalsa da görünür (Madenci artık gizlenmiyor)." },
+      { deneme: "madenci", ad: "🪧 Neresi ne, uzaktan belli", ne: "Her tezgâhın, müzenin, madenin ve komşu evlerinin üstünde simgeli tabela var. Tabela bir çatının arkasında kalsa da görünür (Madenci artık gizlenmiyor)." },
       { deneme: "koyMuze", ad: "🧑‍🏫 Müzeci Bilge", ne: "Müzede bağış masasının yanında durur, girince seni karşılar." },
       { deneme: "muze", ad: "🚪 Evdeki müze kapısı sonradan açılır", ne: "Evdeki 'Koleksiyon' kapısı artık bir kestirme: müzeye 8 bağış yapınca Müzeci açar. Ondan önce müzeye köyden girilir." },
       { deneme: "hasatSoru", ad: "🎯 Hasat sorusunda şık önceliği ve ışık", ne: "Soru açıkken 'Topla' düğmesi önce kartlı ekinlere gider (yanındaki kartsız ekine değil). Seçilecek şık önceden görünür: kartı büyür, yerdeki halkası parlar. Soru artık yoldan geçerken gelmez: önce 2 ürün toplamış olman gerekir." },
-      { deneme: "marangoz", ad: "🌿 Araziyi parayla temizlet", ne: "Marangoz → Hamam · Arazi sekmesi: 'Tarlanın çevresini temizlet'. Sıradaki halkanın kalanını parayla temizler (kare başı 25, ikinci halkada 60 altın), tarla hemen büyür; balta, kazma ve enerji istemez." },
+      { deneme: "marangoz", ad: "🌿 Araziyi parayla temizlet", ne: "Marangoz → Arazi sekmesi: 'Tarlanın çevresini temizlet'. Sıradaki halkanın kalanını parayla temizler (kare başı 25, ikinci halkada 60 altın), tarla hemen büyür; balta, kazma ve enerji istemez." },
       { deneme: "koyGiris", ad: "🧪 Deneme menüsü tek dokunuş", ne: "Veli sorusunu bu cihazda bir kez geçince ekranın üstünde 🧪 düğmesi kalır, bir daha soru sorulmaz (yönetici hesabında hep var). Deneme sürerken yanında '↩️ Gerçek oyun' düğmesi durur: tek dokunuşla kaldığın yere dönersin." },
     ],
   },
@@ -1837,10 +1818,9 @@ export const GUNCELLEMELER: Guncelleme[] = [
     ],
   },
   {
-    tur: 25, tarih: "12 Kasım 2026", baslik: "Köy büyüdü ve hamamın içi",
+    tur: 25, tarih: "12 Kasım 2026", baslik: "Köy büyüdü",
     maddeler: [
       { deneme: "evDisi", ad: "🏡 Evin dışı kademeyle değişir", ne: "Rahat ev: kapıya sundurma, pencereye çiçeklik, çatıya pencere gelir. Konak: çatının üstüne ikinci kat, kule çatısı, balkon ve bayrak eklenir. Marangoz evi büyütür büyütmez görünür." },
-      { deneme: "kaplica", ad: "♨️ Hamamın içi gezilir", ne: "Hamam artık pencere değil, gezilen bir salon: batıda üç soyunma kabini, doğuda duşlar, kuzeyde sütunlu gömme havuz. Sıra uygulanır: önce üstünü değiştir, sonra duş al; ancak o zaman havuzun kordonu kalkar. Havuzda çocuk suyun içinde durur (üstünde yürümez), birkaç saniyede enerjisi dolar." },
       { deneme: "koyDogu", ad: "🌲 Doğu Korusu", ne: "Köy doğuya doğru üçte bir büyüdü. Yeni bölgede 12 kesilebilir ağaç, 8 kütük (üçü büyük), oduncu kulübesi, koru çeşmesi ve beşinci saklı sandık var." },
     ],
   },
@@ -1864,19 +1844,17 @@ export const GUNCELLEMELER: Guncelleme[] = [
     tur: 22, tarih: "12 Kasım 2026", baslik: "Her işin ayrı ustası ve köy yolu",
     maddeler: [
       { deneme: "koyYolu", ad: "🛤️ Köye inen yol", ne: "Tarlanın güneyinden denize doğru inen bir yol var. Sonuna kadar yürüyünce köye varırsın (düğme yok). Köyden çıkınca bu yolun başına dönersin. Dağdaki geçit kestirme olarak duruyor." },
-      { deneme: "marangoz", ad: "🪚 Marangoz Atölyesi", ne: "Köyün batısında kendi binası var. Kümes ve ahır onarımı/büyütmesi, ev kademeleri, mobilya, Doğu Adası köprüsü ve hamam artık onda. Odunu da o alır." },
+      { deneme: "marangoz", ad: "🪚 Marangoz Atölyesi", ne: "Köyün batısında kendi binası var. Kümes ve ahır onarımı/büyütmesi, ev kademeleri, mobilya, Doğu Adası köprüsü artık onda. Odunu da o alır." },
       { deneme: "madenci", ad: "⛏️ Madenci", ne: "Maden ağzının yanında. Kazmaları o yapar; cevher, kristal ve taşı o satın alır." },
       { deneme: "koyGiris", ad: "⚒️ Demirci ve 🛒 dükkân", ne: "Demirci'de balta, çapa, kova ve öteki aletler kaldı. Çiftlikteki dükkân yalnız tohum, fidan, hayvan ve basit alet satar; altında kimin ne yaptığı yazar." },
     ],
   },
   {
-    tur: 21, tarih: "12 Kasım 2026", baslik: "Usta, ışıldayan anıtlar ve köy hamamı",
+    tur: 21, tarih: "12 Kasım 2026", baslik: "Usta ve ışıldayan anıtlar",
     maddeler: [
       { deneme: "usta", ad: "🔨 Anıtı usta onarır", ne: "Anıt artık bir dokunuşta onarılmıyor: bedeli verince usta gelir, iskele kurar ve günlerce çekiç vurur (çeşme 2 gün … Işık Kulesi 7 gün). Aynı anda tek anıt." },
       { deneme: "anitBitti", ad: "✨ Biten anıt ışıldar", ne: "Usta bitirince köye geldiğinde anıttan gökyüzüne ışık sütunu yükselir, konfeti patlar. Onarılan anıt daha uzun ve hep ışıklı kalır." },
       { deneme: "kuleBitti", ad: "🗼 Işık Kulesi gerçek bir kule", ne: "Son anıt bitince taş kule yükselir, tepesinden kalın bir ışık çıkar." },
-      { deneme: "kaplica", ad: "♨️ Köy hamamı", ne: "Açık havuz kaldırıldı. Yerinde kapalı bir hamam var: soyunma odası, duş, sıcak havuz. Günde bir kez enerjiyi doldurur, bir saat sürer." },
-      { deneme: "hamamKapali", ad: "🔒 Hamam geç açılır", ne: "Hamam baştan kapalı; dükkânın Gelişim bölümünden ⭐12. seviyede 8000 altın, 150 odun, 150 taş ve 10 gümüşle açılır. Koltukta dinlenme yok." },
       { deneme: "anit", ad: "⛲ Çeşmenin yeni ödülü", ne: "Meydan Çeşmesi onarılınca her sabah bir kelime yıldızı gelir (eskiden kaplıcaya su getiriyordu)." },
     ],
   },
@@ -1896,7 +1874,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     tur: 18, tarih: "12 Kasım 2026", baslik: "Kristal çapa ve kristal kova",
     maddeler: [
       { deneme: "atolye", ad: "⛏️ Kristal çapa", ne: "Demirci'de ⭐14: bir vuruşta 5 kareyi çapalar (altın çapa 3 kare). Altın cevheri, beyaz kristal ve 25 yıldız ister." },
-      { deneme: "atolye", ad: "🪣 Kristal kova", ne: "Demirci'de ⭐16: bir dökmede 5 kareyi sular ve 100 su alır (sihirli kova 3 kare, 60 su)." },
+      { deneme: "atolye", ad: "🪣 Kristal kova", ne: "Demirci'de ⭐16: bir dökmede 5 kareyi sular ve 100 su alır (büyük kova 3 kare, 60 su)." },
     ],
   },
   {
@@ -2007,7 +1985,6 @@ export const GUNCELLEMELER: Guncelleme[] = [
       { deneme: "magara1", ad: "🪨 Madenden taş", ne: "Madende kırılan her düz taş 1 taş verir (sağ üstte 🪨 sayacı artar)." },
       { deneme: "elmaSoru", ad: "🌟 Kelime yıldızı", ne: "Bir kart o gün ilk kez doğru bilinince +1 🌟. Aynı kart aynı gün ikinci kez vermez; yanlış cevap yıldız götürmez." },
       { deneme: "anit", ad: "🗿 Anıt Yolu", ne: "Altı anıt sırayla onarılır; altın, malzeme ve yıldız ister. Her biri kalıcı bir şey açar." },
-      { deneme: "kaplica", ad: "♨️ Kaplıcanın suyu", ne: "(Değişti, bkz. tur 21) Eski açık havuz kaldırıldı; yerinde kapalı Köy Hamamı var." },
     ],
   },
   {
