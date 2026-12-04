@@ -1,5 +1,5 @@
 // Basit ebeveyn kapısı: küçük çocukların geçemeyeceği aritmetik soru.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ShieldCheck, X } from "lucide-react";
 
 interface Props {
@@ -7,9 +7,11 @@ interface Props {
   onPass: () => void;
   onCancel: () => void;
   title?: string;
+  /** Kapının NEYİ açtığını yetişkine anlatan kısa not (isteğe bağlı). */
+  aciklama?: ReactNode;
 }
 
-export function ParentGate({ open, onPass, onCancel, title = "Ebeveyn Doğrulaması" }: Props) {
+export function ParentGate({ open, onPass, onCancel, title = "Ebeveyn Doğrulaması", aciklama }: Props) {
   const { a, b } = useMemo(() => ({
     a: 4 + Math.floor(Math.random() * 6),
     b: 4 + Math.floor(Math.random() * 6),
@@ -31,6 +33,7 @@ export function ParentGate({ open, onPass, onCancel, title = "Ebeveyn Doğrulama
           <h2 className="text-lg font-extrabold flex-1">{title}</h2>
           <button onClick={onCancel} className="p-1 rounded-full hover:bg-muted"><X className="h-5 w-5" /></button>
         </div>
+        {aciklama && <div className="mb-3 text-xs font-semibold leading-snug text-foreground">{aciklama}</div>}
         <p className="text-xs text-muted-foreground mb-4">
           Yalnızca yetişkinler devam edebilir. Aşağıdaki işlemi yapın.
         </p>

@@ -17,6 +17,10 @@ const GAMES: GameDef[] = [
   { id: "puzzle", title: "Yapboz", emoji: "🧩", color: "tus-altin", desc: "Parçaları birleştir, sesi duy", diff: "kolay" },
   { id: "triple", title: "Üçlü Eşle", emoji: "🔗", color: "tus-gok", desc: "3'lü eşle, sesi duy", diff: "kolay" },
   { id: "quiz", title: "Hızlı Quiz", emoji: "⚡", color: "tus-zumrut", desc: "60 saniyede skor", diff: "kolay" },
+  // Harf Çiftliği: blok dünyada sakin çiftlik; ✨ parıltılı ürün ve 🐾 Pıtırcık soruları SRS'e yazılır.
+  { id: "ciftlik", title: "Harf Çiftliği", emoji: "🌾", color: "tus-zumrut", desc: "Ek, sula, topla; Pıtırcıklarla dost ol", diff: "kolay" },
+  // Survival Academy'nin SAKİN sürümü (dövüşsüz hazır paket). Rota /oyunlar/survival (App.tsx, ayrı sayfa).
+  { id: "survival", title: "Survival Academy", emoji: "🏕️", color: "tus-altin", desc: "Blok dünyayı keşfet, ev yap, harfi bul", diff: "kolay" },
   // — Zor —
   { id: "subway", title: "ElifBa Koşusu", emoji: "🏃", color: "tus-gok", desc: "3D koşu! Doğru harfin rayına geç", diff: "zor" },
   { id: "platform", title: "Elif Ba Macerası", emoji: "🕌", color: "tus-gul", desc: "10 bölüm! Zıpla, koş, harf topla", diff: "zor" },

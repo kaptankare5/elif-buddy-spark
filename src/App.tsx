@@ -9,6 +9,7 @@ const Topic = lazy(() => import("./pages/Topic.tsx"));
 const Flashcard = lazy(() => import("./pages/Flashcard.tsx"));
 const Games = lazy(() => import("./pages/Games.tsx"));
 const Game = lazy(() => import("./pages/Game.tsx"));
+const SurvivalAcademy = lazy(() => import("./pages/SurvivalAcademy.tsx"));
 const Progress = lazy(() => import("./pages/Progress.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const Olcum = lazy(() => import("./pages/Olcum.tsx"));
@@ -63,6 +64,8 @@ const AppShell = () => {
               <Route path="/konu/:subjectId/:topicId" element={<Topic />} />
               <Route path="/konu/:subjectId/:topicId/flashcard" element={<Flashcard />} />
               <Route path="/oyunlar" element={<Games />} />
+              {/* Survival Academy'nin SAKİN sürümü (dövüşsüz hazır paket): public/games/survival-academy. */}
+              <Route path="/oyunlar/survival" element={<SurvivalAcademy />} />
               <Route path="/oyunlar/:gameId" element={<Game />} />
               <Route path="/ezber" element={<Ezber />} />
               <Route path="/ezber/:suraId" element={<EzberCalis />} />

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, Navigate, Link } from "react-router-dom";
+import { useParams, Navigate, Link, useNavigate } from "react-router-dom";
 import { getTopic, getTopicById, findItem, subjectOfTopic } from "@/data/subjects";
 import { PageHeader } from "@/components/PageHeader";
 import { RouteHead } from "@/components/RouteHead";
 import { playItem, playFeedback } from "@/lib/audio";
-import { Volume2, Check, X, Eye, SkipForward } from "lucide-react";
+import { Volume2, Check, X, Eye, SkipForward, Hand } from "lucide-react";
 import {
   pickNextLetterFromTopic,
   recordSrsAnswer,
@@ -31,6 +31,11 @@ import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
 import { useSubscription } from "@/hooks/useSubscription";
 import { isTopicFree } from "@/lib/premium";
 import { oyunSorusuCevaplandi } from "@/lib/soruTemposu";
+import { TurCubugu } from "@/components/TurCubugu";
+import { DersTamam } from "@/components/DersTamam";
+import { SeriEkrani } from "@/components/SeriEkrani";
+import { TUR_SORU, yeniTur, turIsle, turBitti, type TurDurum } from "@/lib/tur";
+import { seriEkraniBekliyor, seriEkraniGosterildi } from "@/lib/streak";
 
 const NS = "quiz" as const;
 
@@ -70,6 +75,26 @@ const Flashcard = () => {
   const [ayarlar] = useSettings();
   const sade = ayarlar.flashcardSade;
   const sadeIdx = useRef(0);
+  /**
+   * DERS TURU — testle aynı (lib/tur.ts): 10 kartta "Ders tamam", günün ilk
+   * turundan sonra seri ekranı. Tur YALNIZ GÖRÜNÜM; kayıt kart kart yapılıyor.
+   * ⚠️ SADE MODDA TUR YOK: tur çubuğu, Ders tamam ve seri ekranı motivasyon
+   * ögesidir; sade çalışmanın sözü "yalnız kart ve cevap".
+   * "Pas geç" tura SAYILMAZ (cevap değil).
+   */
+  const navigate = useNavigate();
+  const turRef = useRef<TurDurum>(yeniTur());
+  const [tur, setTur] = useState<TurDurum>(turRef.current);
+  const [turSonu, setTurSonu] = useState<TurDurum | null>(null);
+  const [seriGoster, setSeriGoster] = useState(false);
+  const turuBaslat = () => { const t = yeniTur(); turRef.current = t; setTur(t); setTurSonu(null); };
+  const turaIsle = (dogru: boolean) => {
+    if (sade) return;
+    const t = turIsle(turRef.current, dogru);
+    turRef.current = t;
+    setTur(t);
+    if (turBitti(t)) setTurSonu(t);
+  };
 
   const pickNext = () => {
     if (itemIds.length === 0) return;
@@ -198,6 +223,7 @@ const Flashcard = () => {
     noteQuestion();   // denetim sayacı
     await playFeedback(correct);
     setDone((d) => d + 1);
+    turaIsle(correct);
     setDrag(correct ? 600 : -600);
     setTimeout(() => {
       pickNext();
@@ -283,30 +309,35 @@ const Flashcard = () => {
         path={`/konu/${subjectId}/${topicId}/flashcard`}
       />
       <main className="container mx-auto max-w-lg px-4 pb-24">
-        <PageHeader
-          title={`${topic.title} • Flashcard`}
-          backTo={`/konu/elifba/${topic.id}`}
-          centered
-        />
-
-        {/* ⚠️ SADE MODDA MOTİVASYON ÖGESİ YOK: seviye rozeti (yıldızlar) ve
-            oturum sayacı gizlenir — geriye yalnız kart ve cevap kalır. */}
-        {!sade && (
-        <div className="mb-3 flex items-center justify-center gap-2 text-xs font-bold">
-          <span className={cn(
-            "rounded-full px-2.5 py-0.5 border",
-            level === 1 && "bg-info/10 border-info/40 text-info",
-            level === 2 && "bg-warning/10 border-warning/40 text-warning",
-            level === 3 && "bg-secondary border-secondary text-secondary-foreground",
-            level === 4 && "bg-success/10 border-success/40 text-success",
-            level === 5 && "bg-gold/15 border-gold/50 text-gold-foreground",
-          )}>
-            Seviye {level} {"⭐".repeat(level)}
-          </span>
-          <span className="rounded-full px-2.5 py-0.5 border border-border bg-card text-muted-foreground">
-            Bu oturum: {done} kart
-          </span>
-        </div>
+        {/* ⚠️ SADE MODDA MOTİVASYON ÖGESİ YOK: tur çubuğu, seviye yıldızları
+            ve oturum sayacı gizlenir — geriye yalnız kart ve cevap kalır. */}
+        {sade ? (
+          <PageHeader
+            title={`${topic.title} • Flashcard`}
+            backTo={`/konu/elifba/${topic.id}`}
+            centered
+          />
+        ) : (
+          <>
+            <TurCubugu
+              soru={tur.soru}
+              toplam={TUR_SORU}
+              dogru={tur.dogru}
+              onKapat={() => navigate(`/konu/elifba/${topic.id}`)}
+            />
+            <div className="mb-3 flex items-center justify-center">
+              <span className={cn(
+                "rounded-full px-3 py-1 text-xs font-extrabold border-2",
+                level === 1 && "bg-info/10 border-info/30 text-info",
+                level === 2 && "bg-warning/10 border-warning/30 text-[hsl(36_88%_32%)]",
+                level === 3 && "bg-secondary border-secondary text-secondary-foreground",
+                level === 4 && "bg-success/10 border-success/30 text-success",
+                level === 5 && "bg-gold/15 border-gold/40 text-gold-foreground",
+              )}>
+                Seviye {level} {"⭐".repeat(level)}
+              </span>
+            </div>
+          </>
         )}
 
         {/* ⚠️ DENETİM KARTI DA EKRANI DOLDURUR. Normal kartın kabı sabit
@@ -320,6 +351,7 @@ const Flashcard = () => {
             question={denetim}
             onDone={(dogru) => {
               recordAudit(dogru);
+              turaIsle(dogru);
               setDenetim(null);
               pickNext();
             }}
@@ -352,7 +384,7 @@ const Flashcard = () => {
                 aria-label="Harfi çevir"
               >
                 {/* Ön yüz */}
-                <div className="absolute inset-0 backface-hidden rounded-3xl bg-card border-4 border-primary/25 shadow-elegant flex flex-col overflow-hidden">
+                <div className="absolute inset-0 backface-hidden rounded-3xl bg-card border-2 border-border shadow-[0_6px_0_0_hsl(45_20%_82%)] flex flex-col overflow-hidden">
                   {!sade && <LevelBadge itemId={current.id} topicId={curTopicId} className="absolute right-2 top-2" />}
                   <div className="flex-1 min-h-0 flex items-center justify-center px-4">
                     <span className="font-arabic text-emerald-800 leading-[1.6] text-[clamp(5rem,24vw,8rem)]">
@@ -361,12 +393,12 @@ const Flashcard = () => {
                   </div>
                   <div className="shrink-0 pb-5 text-center">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-4 py-2 text-xs font-extrabold text-muted-foreground">
-                      👆 Karta dokun — cevabı gör
+                      <Hand className="h-4 w-4" /> Karta dokun, cevabı gör
                     </span>
                   </div>
                 </div>
                 {/* Arka yüz */}
-                <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-primary-soft border-4 border-emerald-300 flex flex-col overflow-hidden">
+                <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-primary-soft border-2 border-emerald-300 shadow-[0_6px_0_0_hsl(156_40%_72%)] flex flex-col overflow-hidden">
                   <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 px-4">
                     <span className="font-arabic text-emerald-800 leading-[1.6] text-6xl">{current.emoji}</span>
                     <span className="text-4xl font-extrabold text-emerald-950">{current.translit || current.label}</span>
@@ -375,13 +407,13 @@ const Flashcard = () => {
                       tabIndex={0}
                       onClick={(e) => { e.stopPropagation(); playItem(current); }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); playItem(current); } }}
-                      className="mt-2 inline-flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-white font-extrabold shadow-soft transition-bouncy cursor-pointer"
+                      className="tus tus-gok mt-2 inline-flex items-center gap-2 rounded-2xl px-5 py-3 font-extrabold cursor-pointer"
                     >
                       <Volume2 className="h-5 w-5" /> Tekrar Dinle
                     </div>
                   </div>
                   <div className="shrink-0 pb-4 text-center text-[11px] font-bold text-emerald-700/70">
-                    ← sola kaydır: Bilmiyorum • sağa kaydır: Biliyorum →
+                    ← sola kaydır: Bilmiyorum · sağa kaydır: Biliyorum →
                   </div>
                 </div>
               </div>
@@ -410,7 +442,7 @@ const Flashcard = () => {
               {!flipped ? (
                 <button
                   onClick={flip}
-                  className="flex h-full w-full items-center justify-center gap-2 rounded-2xl bg-primary text-lg font-extrabold text-primary-foreground shadow-card transition-bouncy active:scale-95"
+                  className="tus tus-zumrut tus-kalin flex h-[calc(100%-6px)] w-full items-center justify-center gap-2 rounded-2xl text-lg font-extrabold uppercase tracking-wide"
                 >
                   <Eye className="h-6 w-6" /> Cevabı Gör
                 </button>
@@ -419,14 +451,16 @@ const Flashcard = () => {
                   <button
                     onClick={() => answer(false)}
                     disabled={busy}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-destructive text-lg font-extrabold text-destructive-foreground shadow-card transition-bouncy disabled:opacity-50"
+                    // ⚠️ "Bilmiyorum" KIRMIZI DEĞİL: bilmediğini dürüstçe söylemek hata değil,
+                    // ölçüm verisidir. Kırmızı tuş onu cezalandırılan seçenek gibi gösteriyordu.
+                    className="tus tus-beyaz tus-kalin flex h-[calc(100%-6px)] items-center justify-center gap-2 rounded-2xl text-lg font-extrabold text-foreground disabled:opacity-50"
                   >
                     <X className="h-7 w-7" /> Bilmiyorum
                   </button>
                   <button
                     onClick={() => answer(true)}
                     disabled={busy}
-                    className="flex items-center justify-center gap-2 rounded-2xl bg-success text-lg font-extrabold text-success-foreground shadow-card transition-bouncy disabled:opacity-50"
+                    className="tus tus-dogru tus-kalin flex h-[calc(100%-6px)] items-center justify-center gap-2 rounded-2xl text-lg font-extrabold disabled:opacity-50"
                   >
                     <Check className="h-7 w-7" /> Biliyorum
                   </button>
@@ -438,7 +472,7 @@ const Flashcard = () => {
               <button
                 onClick={pickNext}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-full bg-card border-2 border-border px-4 py-2 text-xs font-extrabold text-muted-foreground shadow-soft disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold uppercase tracking-wide text-muted-foreground disabled:opacity-50"
               >
                 <SkipForward className="h-3.5 w-3.5" /> Pas geç
               </button>
@@ -446,12 +480,25 @@ const Flashcard = () => {
           </>
         )}
 
-        <div className="mt-6 text-center">
-          <Link to={`/konu/elifba/${topic.id}`} className="text-xs font-bold text-primary underline">
-            ← Konuya dön
-          </Link>
-        </div>
+        {sade && (
+          <div className="mt-6 text-center">
+            <Link to={`/konu/elifba/${topic.id}`} className="text-xs font-bold text-primary underline">
+              ← Konuya dön
+            </Link>
+          </div>
+        )}
       </main>
+      {turSonu && !seriGoster && (
+        <DersTamam
+          tur={turSonu}
+          onDevam={() => {
+            if (seriEkraniBekliyor()) { seriEkraniGosterildi(); setSeriGoster(true); return; }
+            turuBaslat();
+          }}
+          onKonuyaDon={() => navigate(`/konu/elifba/${topic.id}`)}
+        />
+      )}
+      {seriGoster && <SeriEkrani onDevam={() => { setSeriGoster(false); turuBaslat(); }} />}
     </div>
   );
 };

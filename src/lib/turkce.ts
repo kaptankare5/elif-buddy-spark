@@ -65,3 +65,13 @@ export function iyelikBelirtme(kelime: string): string {
   if (UNLULER.includes(son)) return `${kelime}s${v}n${v}`;
   return `${yumusat(kelime)}${v}n${v}`;
 }
+
+/**
+ * Özel adın ilgi (tamlayan) eki, kesme işaretiyle: "Damla" → "Damla'nın", "Filiz" → "Filiz'in".
+ * ⚠️ Özel adda ünsüz YUMUŞAMAZ ("Ayçığ'ın" değil). (Harf Çiftliği için Endless Mum'dan.)
+ */
+export function ozelAdIlgi(ad: string): string {
+  const v = ekUnlusu(ad);
+  const son = ad[ad.length - 1].toLocaleLowerCase("tr");
+  return UNLULER.includes(son) ? `${ad}'n${v}n` : `${ad}'${v}n`;
+}

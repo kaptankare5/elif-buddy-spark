@@ -66,6 +66,8 @@ export function useGameMode(): [GameMode, (m: GameMode) => void] {
 export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter", "quiz", "flappy", "subway", "platform", "party", "kart",
   // Kelime Çiftliği: parıltılı ürün ve Pıtırcık soruları SRS'e yazılır.
   "ciftlik",
+  // Survival Academy (sakin sürüm): 🌳 ağaç ve 🧨 dinamit soruları SRS'e yazılır (_survivalSoru.ts).
+  "survival",
   // Kavram oyunları: cevap SRS'e yazılır (2 şık → kanıt yarım), süper modda görünür.
   "dev", "kopru", "firlat", "bardak", "terazi", "saklan",
   "sikis", "semsiye", "gaz", "kalabalik", "atesbuz", "inis", "eslesme"]);

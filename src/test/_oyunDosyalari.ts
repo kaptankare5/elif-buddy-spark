@@ -29,5 +29,7 @@ export function oyunDosyalari(): string[] {
  * ⚠️ Sayı BİLEREK sabit: yeni oyun eklenip kapsama bağlanmayı unutmak ya da
  * bir oyunu silip kaydını unutmak burada yakalanır.
  * (İki Yol Koşusu kullanıcı isteğiyle kaldırıldı: 15 → 14.)
+ * (Harf Çiftliği — CiftlikGame.tsx — Endless Mum'dan taşındı: 14 → 15. Survival Academy
+ *  src/pages/ altında ayrı sayfa olduğu için sayılmaz.)
  */
-export const OYUN_SAYISI = 14;
+export const OYUN_SAYISI = 15;
