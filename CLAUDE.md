@@ -8,7 +8,7 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 518 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+**tsc 0 hata · vitest 522 geçti / 2 atlandı · eslint 38 sorun (15 hata,
 23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
@@ -281,6 +281,18 @@ tersine: seçici BECERİ seçer, `pickItemForSkill` o beceriyi taşıyan
   eşleşmesi başarısız olursa nedeni bu (tek satır anchor veya node kullan).
 
 ### Bahçe (`Bahce.tsx`)
+- ⚠️ **BAHÇE 3B BLOK ADACIK** (`_bahce3b.ts`, kullanıcı 4 Aralık 2026: "Minecraft gibi 3B olsun, içinde
+  gezebilelim"). Düz three.js; her usta harf küp çiçek, L3 filiz, biten konu ağaç, ustalıkla kelebek. Sahne
+  yalnız GÖSTERİR — içerik yine `buildGarden` ile SRS'ten türetilir, sahne hiçbir yere yazmaz.
+  · Bütün küpler TEK `InstancedMesh` (667 çiçek × ~7 küp). Çiçeğin yeri öğe kimliğinin karmasından
+    (`cicekHucreleri`, 900 hücre): aynı harf hep aynı yerde, iki çiçek üst üste binmez.
+  · İki kip: genel bakış (ada ağır ağır döner, sürükleyince çevrilir) ve **Bahçede gez** (parmağın bastığı yer
+    yön çubuğu; PC'de WASD/ok). Gezerken kamera yönü SABİT ve yüksekte; yürüme alanı ağaç halkasının içinde
+    biter (kamera yaprağa gömülüyordu).
+  · ⚠️ Açılma animasyonu GERÇEK süreyle sayılır (`zaman += min(dtHam, 0.25)`), fizik dt'siyle değil: 7 fps'lik
+    önizlemede çiçekler dakikalarca açmıyordu. Çok çiçek birden açarsa toplam gecikme 3 sn ile sınırlı.
+  · `?bahce=dolu` YALNIZ geliştirmede dolu bahçe gösterir (görsel denetim, kayda dokunmaz).
+  Bekçi: `bahce3b.test.ts`. Aşağıdaki `drawKid` notu eski 2B sahneye aittir; Mim artık blok model, palet aynı.
 - ⚠️ **BAHÇEDEKİ ÇOCUK = ANA SAYFADAKİ MİM** (kullanıcı isteği: "bahçeye ana
   sayfadaki çocuğu ekle"). Eskiden turuncu tişörtlü, mavi şortlu BAŞKA bir
   çocuk çiziliyordu; iki ayrı çocuk çocuğun gözünde iki ayrı kişi demek.
