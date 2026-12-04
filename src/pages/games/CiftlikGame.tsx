@@ -40,9 +40,10 @@ import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
 import { useSecenekTuslari } from "@/lib/klavye";
 import { bulutKayitOyunu } from "@/lib/bulutIlerleme";
 import { EmojiView } from "@/components/EmojiView";
+import { KostebekSoru } from "./_ciftlikKostebek";
 import { OkunurMetin } from "@/components/OkunurMetin";
 import { adi, type IkiDil } from "./_ciftlikDil";
-import type { Lang } from "@/data/types";
+import type { ContentItem, Lang } from "@/data/types";
 import { M3, S3, KULCE_AD_EN, SATICI_BASLIK_IKI, SEKME_EN, DEFTER_GRUP_EN } from "./_ciftlikMetin3";
 import { BOLUMLER_EN, muzeAdEn, gunlukMetni } from "./_ciftlikMantik";
 import {
@@ -120,7 +121,7 @@ import { EV_ICI, EV_ESYALARI, esyaVarMi, esyaOnu, evdenCiktiMi, type EvEsya } fr
 import type { DigerSablon, MeyveSablonu } from "./_ciftlikModel";
 import {
   MAGARA_SEVIYE, MAGARA_KAT, MADEN_SIRASI, MADEN_FIYAT, madenBirimFiyat, madenSat, KAT_BICIM_AD, katBicimi, arenaOdulu, ARENA_ODUL, KRISTAL_KELIME, ATOLYE, atolyeSaticisi, magaraAc, magarayaGir, magaradanCik as magaraDurumCik, gunceKat,
-  hucreKir, madenEkle, soruPatlat, kucukPatlat, sikTaslari, soruTasiBitti, yurumeAdimlari, tasaAdim, merdivenIn, cesmeDokun, kalbiDokun, bocekYakala, vurusSayisi, kirilirMi, dinlenmeMi, tascikKatiMi, tascikSayisi,
+  hucreKir, madenEkle, soruPatlat, kucukPatlat, KOSTEBEK_KAZI, soruTasiBitti, yurumeAdimlari, tasaAdim, merdivenIn, cesmeDokun, kalbiDokun, bocekYakala, vurusSayisi, kirilirMi, dinlenmeMi, tascikKatiMi, tascikSayisi,
   asansorleGit, asansorVarMi, asansorVarisYeri, kuyuAgzindanIn, onSalonKati, onSalonMu, ON_SALON_KAT, ON_SALON_MERDIVEN, ASANSOR_YERI, sandikAc, sandikAcildiMi, bolgeOf, sandikKatiMi,
   madenIkon, madenAd, madenAdet, atolyeEngel, atolyeYap, hucreYurunur, hxz, hix, MAGARA,
   type Kat, type MadenId, type KristalRenk, type AtolyeId,
@@ -348,6 +349,11 @@ interface MadenSoru {
   tarla?: Array<{ x: number; z: number }>;
   /** 🐔 Hayvan sorusu: kartlar ürünü hazır bu hayvanların başında (şık sırasıyla; `_ciftlikHayvanSoru.ts`). */
   hayvan?: HayvanKart[];
+  /**
+   * 🐾 Köstebek sorusu (madende yıldızlı taş): Elif Ba harfi taşın üstüne konup kazmayla VURULMAZ — kartlar
+   * köstebeğin üstünde HAVADA durur (ekran katmanı, `KostebekSoru`), çocuk karta DOKUNUR. `hucreler` boş.
+   */
+  kostebek?: { secilen: number | null };
   baslangic: number; acik: boolean; acikAt: number | null;
   bitti: boolean; dogru: boolean | null;
   sesNo: number; sesBitis: number | null;
@@ -1982,8 +1988,11 @@ function CiftlikOyunu() {
     window.addEventListener("orientationchange", yaz);
     return () => { vv?.removeEventListener("resize", yaz); window.removeEventListener("resize", yaz); window.removeEventListener("orientationchange", yaz); };
   }, []);
-  const [madenHud, setMadenHud] = useState<{ no: number; acik: boolean; bitti: boolean; dogru: boolean | null; dovus: boolean; tarla: boolean; hayvan: boolean } | null>(null);
-  const madenHudYaz = useCallback((m: MadenSoru | null) => setMadenHud(m ? { no: m.no, acik: m.acik, bitti: m.bitti, dogru: m.dogru, dovus: !!m.yaratik, tarla: !!m.tarla, hayvan: !!m.hayvan } : null), []);
+  const [madenHud, setMadenHud] = useState<{ no: number; acik: boolean; bitti: boolean; dogru: boolean | null; dovus: boolean; tarla: boolean; hayvan: boolean; kostebek: { secenekler: ContentItem[]; dogruI: number; secilen: number | null } | null } | null>(null);
+  const madenHudYaz = useCallback((m: MadenSoru | null) => setMadenHud(m ? {
+    no: m.no, acik: m.acik, bitti: m.bitti, dogru: m.dogru, dovus: !!m.yaratik, tarla: !!m.tarla, hayvan: !!m.hayvan,
+    kostebek: m.kostebek ? { secenekler: m.s.secenekler, dogruI: m.s.secenekler.findIndex((o) => o.id === m.s.hedef.id), secilen: m.kostebek.secilen } : null,
+  } : null), []);
   const madenSesi = useCallback((m: MadenSoru) => {
     const no = ++m.sesNo;
     m.sesBitis = null;
@@ -1993,11 +2002,11 @@ function CiftlikOyunu() {
    * Taşı patlat (mantık hemen, görüntü DALGA DALGA): önce merkez, sonra her halka 90 ms arayla
    * kırılmış görünür — patlama içeriden dışarı yayılır. Madenler ödül olarak uçar.
    */
-  const madenPatlat = useCallback((i: number, buyuk: boolean) => {
+  const madenPatlat = useCallback((i: number, buyuk: boolean, yaricap?: number) => {
     const d = durumRef.current, s = sahneRef.current;
     if (!s || !s.magarada) return;
     const once = katRef.current;
-    const r = buyuk ? soruPatlat(d, i) : kucukPatlat(d, i);
+    const r = buyuk ? soruPatlat(d, i, Math.random, yaricap) : kucukPatlat(d, i);
     const son = gunceKat(d);
     if (!son) return;
     katRef.current = son; vurusRef.current = null;
@@ -2048,40 +2057,25 @@ function CiftlikOyunu() {
     const izin = soruAcilabilir({ sinema: !!gosteriRef.current }) && (soruZorlaRef.current || soruIzni("araya"));
     soruZorlaRef.current = false;
     const q = izin ? soruKur(lang, 3) : null;
-    const ox = Math.floor(s.oyuncuX - MAGARA.x0), oz = Math.floor(s.oyuncuZ - MAGARA.z0);
-    const hucreler = q ? sikTaslari(k, i, hix(Math.max(0, Math.min(MAGARA.gen - 1, ox)), Math.max(0, Math.min(MAGARA.der - 1, oz))), q.secenekler.length) : null;
     const p = s.magaraDunya(i);
-    if (!q || !hucreler) {
-      // Soru yok (tempo izin vermedi / havuz boş / yakında şık taşı yok): PATLAMA DA YOK. Kullanıcı
-      // (11 Kasım 2026): *"patlama sadece soru sorarken olması lazım… sürekli patlama"*. Eskiden
-      // sorusuz yıldızlı taş da 8 komşusunu patlatıyordu: taşların beşte biri bedava bomba olunca
-      // kat kendi kendine açılıyordu. Yıldız söner, taş sıradan taş olarak kırılmayı bekler.
+    if (!q) {
+      // Soru yok (tempo izin vermedi / havuz boş): PATLAMA DA YOK. Kullanıcı (11 Kasım 2026): *"patlama sadece
+      // soru sorarken olması lazım… sürekli patlama"*. Yıldız söner, taş sıradan taş olarak kırılmayı bekler.
       return;
     }
-    // Aday taş azsa şık AZ olur — hedef her zaman şıklarda, yeri rastgele.
-    let secenekler = q.secenekler;
-    if (hucreler.length < secenekler.length) {
-      const yanlis = secenekler.filter((o) => o.id !== q.hedef.id).slice(0, hucreler.length - 1);
-      secenekler = [q.hedef, ...yanlis];
-      for (let a = secenekler.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [secenekler[a], secenekler[b]] = [secenekler[b], secenekler[a]]; }
-    }
+    // 🐾 Köstebek çıkar, kartlar HAVADA (ekran katmanı) — taşın üstüne harf konmaz, kazmayla harfe vurulmaz.
     const m: MadenSoru = {
-      no: ++soruNoRef.current, s: { hedef: q.hedef, secenekler }, yildiz: i, hucreler, kat: d.magara.kat ?? 0,
+      no: ++soruNoRef.current, s: q, yildiz: i, hucreler: [], kat: d.magara.kat ?? 0, kostebek: { secilen: null },
       baslangic: performance.now(), acik: false, acikAt: null, bitti: false, dogru: null, sesNo: 0, sesBitis: null,
     };
     madenSoruRef.current = m;
-    s.madenSoruKur(hucreler, secenekler.map((o) => kartResmi(o.emoji ?? "")), i);
+    s.parcacik("parilti", p.x, ZEMIN_Y + 1, p.z, 22);
+    s.parcacik("altin", p.x, ZEMIN_Y + 0.9, p.z, 12);
     soruSoruldu();
     SES.yildizPatla();
-    // Çocuk bir adım geri seker: art arda düğmeye vuran parmak kazara cevap veremez, seçtiği taşa
-    // YÜRÜMEK zorunda (yön taştan çocuğa; arkası kapalıysa yerinde kalır — şıklar zaten kapalı).
-    const dx = s.oyuncuX - p.x, dz = s.oyuncuZ - p.z;
-    const yatay = Math.abs(dx) >= Math.abs(dz);
-    const tx = s.oyuncuX + (yatay ? Math.sign(dx) || 1 : 0) * 0.9, tz = s.oyuncuZ + (yatay ? 0 : Math.sign(dz) || 1) * 0.9;
-    if (!s.carpisirMi(tx, tz)) { s.geriSek(tx, tz); mutluZipla(2.6); yolRef.current = null; }
     madenHudYaz(m);
     madenSesi(m);
-  }, [lang, madenHudYaz, madenSesi, mutluZipla]);
+  }, [lang, madenHudYaz, madenSesi]);
   // ---- ⚔️ KELİME DÖVÜŞÜ (`_ciftlikZipla.ts` → DOVUS) ------------------------------------
   const dovusRef = useRef({ sonra: 0, zincir: 0, kat: -1 });
   /** Yaratıklı katta, soru yokken: yeterince yaratık varsa ve tempo izin veriyorsa soruyu kur. */
@@ -2325,6 +2319,32 @@ function CiftlikOyunu() {
     soruCevaplandi(dogru, m.acikAt !== null ? performance.now() - m.acikAt : undefined);
     m.dogru = dogru;
     s.madenSoruSonuc(n, dogruI);
+    if (m.kostebek) {
+      // 🐾 Köstebek: doğruysa sevinir, dalar ve GENİŞ bir alanı kazar; yanlışta ceza yok — doğru kart yeşil,
+      // harf bir daha söylenir, köstebek biraz kazıp gider.
+      m.kostebek.secilen = n;
+      const p = s.magaraDunya(m.yildiz);
+      if (dogru) {
+        sfx("kutlama"); mutluZipla(3.4);
+        setTimeout(() => {
+          if (madenSoruRef.current !== m) return;
+          madenPatlat(m.yildiz, true, KOSTEBEK_KAZI);
+          ucur(p.x, ZEMIN_Y + 2.2, p.z, t3(M3.kostebekDogru, lang), "#ffd84a");
+          madenKapat(m, 1100);
+        }, 700);
+      } else {
+        setTimeout(() => { if (madenSoruRef.current === m) void playItem(m.s.hedef); }, 650);
+        setTimeout(() => {
+          if (madenSoruRef.current !== m) return;
+          madenPatlat(m.yildiz, false);
+          madenKapat(m, 900);
+        }, 2300);
+      }
+      madenHudYaz(m);
+      sonrasi(once);
+      tazele();
+      return;
+    }
     const hi = m.hucreler[n];
     const p = s.magaraDunya(hi);
     s.yuzunuDondur(p.x, p.z);
@@ -2357,7 +2377,7 @@ function CiftlikOyunu() {
     madenHudYaz(m);
     sonrasi(once);
     tazele();
-  }, [madenHudYaz, madenKapat, madenPatlat, mutluZipla, sonrasi, tazele, ucur, yildizVer]);
+  }, [lang, madenHudYaz, madenKapat, madenPatlat, mutluZipla, sonrasi, tazele, ucur, yildizVer]);
   /** Cevapsız kaldı (süre doldu / çocuk uzaklaştı): doğru taş yeşil yanar, kelime söylenir, küçük patlar — YAZILMAZ. */
   const madenZaman = useCallback(() => {
     const m = madenSoruRef.current, s = sahneRef.current;
@@ -2369,11 +2389,20 @@ function CiftlikOyunu() {
     void playItem(m.s.hedef);
     setTimeout(() => {
       if (madenSoruRef.current !== m) return;
-      madenPatlat(m.hucreler[dogruI], false);
+      madenPatlat(m.kostebek ? m.yildiz : m.hucreler[dogruI], false);
       madenKapat(m, 700);
     }, 1500);
     madenHudYaz(m);
   }, [madenHudYaz, madenKapat, madenPatlat]);
+  /** 🐾 Köstebek katmanı: yıldızlı taşın ekran konumu (her karede okunur) ve şıkların açılış anı. */
+  const kostebekKonum = useCallback(() => {
+    const m = madenSoruRef.current, s = sahneRef.current;
+    if (!m?.kostebek || !s || !s.magarada) return null;
+    const p = s.magaraDunya(m.yildiz);
+    return s.ekranKonumu(p.x, ZEMIN_Y + 1.05, p.z);   // taşın tepesi: köstebek taşın ÜSTÜNDE oturur
+  }, []);
+  const tuvalKutusu = useCallback(() => canvasRef.current?.getBoundingClientRect() ?? null, []);
+  const kostebekAcikAt = useCallback(() => madenSoruRef.current?.acikAt ?? null, []);
   const madenTekrar = useCallback(() => {
     const m = madenSoruRef.current;
     if (!m || m.bitti) return;
@@ -2387,7 +2416,6 @@ function CiftlikOyunu() {
     const bas = hix(MAGARA.giris.x, MAGARA.giris.z - 1);
     const adim = yurumeAdimlari(k, bas);
     // 🗺️ Büyük katta yıldızlı taş girişten uzak olabilir: girişten yürüyerek varılan en yakın yıldızlı taş,
-    // önce şık taşı da bulunanlar (yalnız yıldızın kendisi olmasın: `sikTaslari`).
     const aday: Array<{ i: number; j: number; a: number }> = [];
     k.hucreler.forEach((c, i) => {
       if (c.tur !== "tas" || !c.soru) return;
@@ -2401,7 +2429,7 @@ function CiftlikOyunu() {
       }
     });
     aday.sort((p, q) => p.a - q.a);
-    const en = aday.find((c) => sikTaslari(k, c.i, c.j, 3, () => 0.5)) ?? aday[0];
+    const en = aday[0];   // 🐾 köstebek sorusu şık taşı istemez
     if (!en) { bildir("🧪", yz(YAZI.yildizliTasYok)); return; }
     const { i, j } = en;
     const pj = s.magaraDunya(j), pi = s.magaraDunya(i);
@@ -6268,7 +6296,7 @@ function CiftlikOyunu() {
         pilot: () => { const p = pilotRef.current; return p && { dalga: p.dalga, basilan: p.basilan, hedef: p.hedef, liste: p.liste.map((t) => ({ id: t.id, x: t.x, z: t.z, durum: t.durum })) }; },
         maden: () => { const m = madenSoruRef.current; return m && { acik: m.acik, bitti: m.bitti, dogru: m.dogru, hucreler: m.hucreler, yildiz: m.yildiz, yaratik: m.yaratik ?? null, dogruI: m.s.secenekler.findIndex((o) => o.id === m.s.hedef.id), kirilan: [...d.magara.kirilan] }; },
         madenDene: () => madenSoruDene(),
-        madenVur: (n: number) => { const m = madenSoruRef.current; if (m) eylemYap({ tur: "magara", i: m.hucreler[n] }); },
+        madenVur: (n: number) => { const m = madenSoruRef.current; if (m?.kostebek) madenCevapla(n); else if (m) eylemYap({ tur: "magara", i: m.hucreler[n] }); },
         tabla: () => { const t = tablaRef.current; return t && { acik: t.acik, bitti: t.bitti, dogru: t.dogru, yerler: t.yerler, dogruI: t.s.secenekler.findIndex((o) => o.id === t.s.hedef.id) }; },
         koru: () => ({ iceride: s.korude, bocekler: s.koruBocekleri().map((i) => ({ i, ...s.koruBocekKonumu(i) })), durum: d.golge.koru, toz: madenAdet(d, "isik") }),
       };
@@ -7132,7 +7160,7 @@ function CiftlikOyunu() {
         </div>
       )}
 
-      {madenHud && !soru && !modal && (
+      {madenHud && !madenHud.kostebek && !soru && !modal && (
         <div className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3">
           <div className={cn(
             "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
@@ -7144,7 +7172,9 @@ function CiftlikOyunu() {
               </button>
             )}
             <span className="text-base font-extrabold text-indigo-950">
-              {madenHud.bitti
+              {madenHud.kostebek
+                ? t3(madenHud.bitti ? (madenHud.dogru ? M3.kostebekDogru : M3.kostebekYesil) : madenHud.acik ? M3.kostebekAcik : M3.dinleNokta, lang)
+                : madenHud.bitti
                 ? t3(madenHud.tarla ? (madenHud.dogru ? M3.madenTarlaDogru : M3.madenKartYesil)
                   : madenHud.hayvan ? (madenHud.dogru ? M3.madenHayvanDogru : M3.madenKartYesil)
                   : madenHud.dogru ? M3.madenDogru : madenHud.dogru === false ? M3.madenTasYesil : M3.madenTasBuydu, lang)
@@ -7152,6 +7182,23 @@ function CiftlikOyunu() {
             </span>
           </div>
         </div>
+      )}
+
+      {madenHud?.kostebek && !soru && !modal && (
+        <KostebekSoru
+          key={madenHud.no}
+          konum={kostebekKonum}
+          tuval={tuvalKutusu}
+          secenekler={madenHud.kostebek.secenekler}
+          acik={madenHud.acik}
+          acikAt={kostebekAcikAt}
+          bitti={madenHud.bitti}
+          dogruI={madenHud.kostebek.dogruI}
+          secilen={madenHud.kostebek.secilen}
+          onSec={madenCevapla}
+          onDinle={madenTekrar}
+          dinleEtiket={t3(M3.soruyuTekrar, lang)}
+        />
       )}
 
       {/* Soru kartı */}

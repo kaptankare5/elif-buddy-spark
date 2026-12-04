@@ -2133,9 +2133,16 @@ export function tasPatlat(d: CiftlikDurum, i: number, yaricap: number, hediye: n
   for (let n = 0; n < hediye; n++) { const m = havuz[Math.floor(rng() * havuz.length)]; madenEkle(d, m); out.push(m); }
   return { madenler: out, merdiven, halkalar };
 }
-/** Doğru cevap: BÜYÜK patlama + iki kristal hediye. */
-export function soruPatlat(d: CiftlikDurum, i: number, rng: () => number = Math.random): PatlamaSonucu {
-  const r = tasPatlat(d, i, PATLAMA_BUYUK, 2, rng);
+/**
+ * 🐾 KÖSTEBEK SORUSU (kullanıcı, 4 Aralık 2026: *"Ayak altı Elif Ba harfi olmaz… havada sorsun, bir köstebek
+ * gelsin, doğru cevaplarsan toprağı baya kazsın"*). Elif Ba harfi taşın üstüne konup kazmayla VURULMAZ: yıldızlı
+ * taştan köstebek çıkar, harf kartları HAVADA durur, çocuk karta DOKUNUR. Doğruysa köstebek madenin yardımcısı
+ * olur ve geniş bir alanı kazar (yarıçap 3.2 → ~32 hücre; eski doğru taş patlaması 2.3 → ~20 hücre).
+ */
+export const KOSTEBEK_KAZI = 3.2;
+/** Doğru cevap: BÜYÜK patlama (köstebekte daha geniş kazı) + iki kristal hediye. */
+export function soruPatlat(d: CiftlikDurum, i: number, rng: () => number = Math.random, yaricap: number = PATLAMA_BUYUK): PatlamaSonucu {
+  const r = tasPatlat(d, i, yaricap, 2, rng);
   say(d, "magaraSoru");
   return r;
 }

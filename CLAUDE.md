@@ -8,7 +8,7 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 510 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+**tsc 0 hata · vitest 518 geçti / 2 atlandı · eslint 38 sorun (15 hata,
 23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
@@ -1149,6 +1149,13 @@ alınmadığı orada yazılı (Mario'nun kayganlığı, MK'nin drift kademeleri�
   ile cihaza göre yazılır (telefonda "SPACE" yazmak kafa karıştırıyor).
 
 ### Oyunlar
+- ⚠️ **ELİF BA HARFİ AYAK ALTINA / KAZMA ALTINA KONMAZ** (kullanıcı, 4 Aralık 2026: "ayak altı Elif Ba
+  harfi olmaz"). Harf Çiftliği Endless Mum'dan geldi; orada resimli İngilizce kelime kartları taşın üstüne
+  konup KAZMAYLA kırılıyordu. Madende artık **köstebek sorusu** (`_ciftlikKostebek.tsx`): yıldızlı taştan
+  madenci köstebek çıkar, kartlar HAVADA (ekran katmanı, taşa bağlı), çocuk karta DOKUNUR; doğruda köstebek
+  `KOSTEBEK_KAZI` (3.2) yarıçapta kazar — kazıyı kolaylaştıran yardımcı. Bekçi `kostebek.test.ts`.
+  ⚠️ AYNI SORUN HÂLÂ VAR: kelime dövüşü ("doğru resmin kafasına ZIPLA"), altın elma tablası (harfin
+  altındaki tablaya BAS), hasat/hayvan (kart ekinin/hayvanın üstünde). Kullanıcıya soruldu.
 - ⚠️ **HAFIZA'DA SÜPER MOD = SES↔RESİM** (kullanıcı fikri): çift artık iki
   aynı glif değil; "a" yüzü GLİF (sessiz açılır), "b" yüzü 🔊 (açılınca
   gerçek kaydı çalar). Normal modda eski hâli. **İlerleme sayımı kuralı**:

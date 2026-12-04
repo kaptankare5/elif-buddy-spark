@@ -202,7 +202,7 @@ export const M2 = {
   parilti: { tr: "✨ Parıltı Böceği!", en: "✨ Sparkle Bug!" },
   kelebek: { tr: "🕊️ Güvercin oldu, uçtu!", en: "🕊️ It became a dove and flew away!" },
   boing: { tr: "⭐ Boing!", en: "⭐ Boing!" },
-  catladi: { tr: "💥 Çatladı! Bir daha", en: "💥 It cracked! Again" },
+  catladi: { tr: "✨ Tık! Bir daha zıpla", en: "✨ Tap! Jump again" },
   basinDondu: { tr: "Başın döndü! Girişte dinlendin — kalplerin doldu", en: "You got dizzy! You rested at the entrance — your hearts are full" },
   hopKafasina: { tr: "⬆️ Hop! Kafasına zıpla", en: "⬆️ Hop! Jump on its head" },
   tascikCikti: (ad: string): IkiDil => ({ tr: `${ad} çıktı! Kafasına zıpla`, en: `A ${ad} came out! Jump on its head` }),

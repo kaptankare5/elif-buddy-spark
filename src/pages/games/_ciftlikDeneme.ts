@@ -364,8 +364,8 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
     },
   },
   {
-    id: "madenPatlama", bolum: "B · Kristal Mağarası", ikon: "🧨", ad: "Madende soru: doğru taşı kır → patlama",
-    gor: "Yıldızlı taşa vurulur: kartlar yakındaki taşlara uçar, kelime sorulur. Ses bitince doğru resmin taşına yürü ve kır → büyük patlama. Yanlış taş fıss der, doğrusu yeşil yanar ve küçük patlar.",
+    id: "madenPatlama", bolum: "B · Kristal Mağarası", ikon: "🧨", ad: "Madende soru: köstebek sorar → geniş kazı",
+    gor: "Yıldızlı taşa vurulur: taştan köstebek çıkar, harf kartları başının üstünde HAVADA durur, harf sesle sorulur. Ses bitince doğru karta dokun → köstebek geniş bir alanı kazar. Yanlışta doğru kart yeşil yanar, köstebek biraz kazar.",
     kur: (d) => {
       enAzSeviye(d, MAGARA_SEVIYE);
       d.magara.acik = true; d.magara.enDerin = Math.max(1, Math.min(4, d.magara.enDerin)); d.magara.kat = null; d.magara.kirilan = []; d.magara.bocek = [];
