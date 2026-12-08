@@ -1620,6 +1620,12 @@ sınırının çok altında, ses dosyalarını KÜÇÜLTME.
   kasıtlı, her karede React render etmemek için. Bunları rAF'a çevirme.
 
 ## Git / dağıtım
+- ⚠️ **LOVABLE ARTIK KULLANILMIYOR** (kullanıcı, 8 Aralık 2026: "Ben artık Lovable'ı kullanmıyorum").
+  **GitHub'a push YAYIN DEĞİLDİR**: elifmim.com yalnız `npx vite build && npx wrangler deploy` ile güncellenir.
+  Kullanıcı "push et, internetten bakalım" dedi; push + yalnız önizleme sürümü (`wrangler versions upload`)
+  yapıldı, kullanıcı siteye bakıp "internet sitesinde yok" dedi — "internetten bakalım" = elifmim.com'a yayın.
+  Aşağıdaki Lovable notları (araya commit atar, commit-tree yöntemi, cerrahi alım) ESKİ düzene aittir;
+  main dalın atasıysa düz ileri push (`git push origin HEAD:main`) yeterli.
 - ⚠️ **YAYIN CLOUDFLARE, VERİTABANI ORTAK** (Aralık 2026, Endless Mum ile aynı düzen):
   web `npx vite build && npx wrangler deploy` (`wrangler.jsonc`; önizleme
   elifmim.endless-mum.workers.dev). Supabase artık `oyunlar-ortak`
