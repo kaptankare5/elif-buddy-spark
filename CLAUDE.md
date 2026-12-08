@@ -8,7 +8,7 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 522 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+**tsc 0 hata · vitest 527 geçti / 2 atlandı · eslint 38 sorun (15 hata,
 23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
@@ -292,6 +292,21 @@ tersine: seçici BECERİ seçer, `pickItemForSkill` o beceriyi taşıyan
   · ⚠️ Açılma animasyonu GERÇEK süreyle sayılır (`zaman += min(dtHam, 0.25)`), fizik dt'siyle değil: 7 fps'lik
     önizlemede çiçekler dakikalarca açmıyordu. Çok çiçek birden açarsa toplam gecikme 3 sn ile sınırlı.
   · `?bahce=dolu` YALNIZ geliştirmede dolu bahçe gösterir (görsel denetim, kayda dokunmaz).
+  ⚠️ **ÖDÜL EŞYALARI VE DÜZEN** (`lib/bahceDuzen.ts`, kullanıcı 8 Aralık 2026: "ödüllerden biri cami olsun… yerlerini
+  değiştirebilsin, ama hiç uğraşmak istemiyorsa da güzel yerleşsin"). HANGİ eşyanın açık olduğu ustalaşılan harf
+  sayısından TÜRETİLİR (`ODULLER` merdiveni: yol 2 · bank 5 · fener 8 · … · **cami 28** · … 170) — ayrı "kazanılan
+  ödül" kaydı yok. Her eşyanın ELLE TASARLANMIŞ varsayılan yeri var (cami arkada, yol Mim'den camiye, şadırvan
+  avluda, banklar yola dönük); çocuk "Düzenle" ile taşır/döndürürse YALNIZ taşıdığı eşya kaydedilir
+  (`elifba-bahce-duzen-v1`, öğrenciye özel; seviyeye dokunmaz). Biten konu ağaçları da taşınabilir (`agac-N`).
+  ⚠️ Katı eşyalar iç içe giremez, Mim'in doğduğu orta kare boş kalır; DÜZ eşyalar (yol, kaldırım) her şeyin altına
+  girer. Kayıtlı yer artık uygun değilse eşya varsayılanına döner (`duzenUygula`). Çiçekler eşya izlerinin
+  altına düşmez (`cicekHucreleri(tohum, ayrik)`) — eşya taşınınca bazı çiçekler yer değiştirir, bu kabul edildi.
+  ⚠️ Gök Survival Academy'nin Derin Diyar gölgelendiricisinden (ufuk→tepe eğrisi + güneş hâlesi + pus), adacık
+  gökte yüzer (katmanlı kaya, uzak adacıklar, bulut denizi). Gölge haritası `autoUpdate = false`: yalnız bir şey
+  değişince çizilir; bu yüzden Mim ve kelebekler gölge düşürmez (yuvarlak gölge lekesi var).
+  ⚠️ `.tus` sınıfı `position: relative` koyar — mutlak konumlu düğmeyi bir `div` ile sar (tam ekran düğmesi
+  sol üste kaymıştı). Tam ekran: kutu `fixed inset-0` + tarayıcının kendi tam ekranı (iPhone'da yalnız kutu büyür).
+  Geliştirmede `?evre=noon|morning|evening|night` saati zorlar.
   Bekçi: `bahce3b.test.ts`. Aşağıdaki `drawKid` notu eski 2B sahneye aittir; Mim artık blok model, palet aynı.
 - ⚠️ **BAHÇEDEKİ ÇOCUK = ANA SAYFADAKİ MİM** (kullanıcı isteği: "bahçeye ana
   sayfadaki çocuğu ekle"). Eskiden turuncu tişörtlü, mavi şortlu BAŞKA bir
