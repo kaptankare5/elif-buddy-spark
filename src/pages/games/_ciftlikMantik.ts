@@ -2272,7 +2272,7 @@ export const GOREVLER: GorevTanimi[] = [
   { bolum: 5, ikon: "💰", metin: "Toplam 10.000 altın kazan", metinEn: "Earn 10,000 gold in total", hedef: 10000, sayac: "kazanc", odul: 300, isaret: "yok" },
   { bolum: 5, ikon: "🐋", metin: "Bir balina gör", metinEn: "See a whale", hedef: 1, sayac: "canli:balina", odul: 300, isaret: "iskele" },
   { bolum: 5, ikon: "🏡", metin: "Evini 6 süsle doldur", metinEn: "Fill your house with 6 decorations", hedef: 6, sayac: "dekor", odul: 300, isaret: "dukkan" },
-  { bolum: 5, ikon: "👩‍🍳", metin: "Bütün tarifleri pişir", metinEn: "Cook every recipe", hedef: YEMEK_SIRASI.length, sayac: "yemekTur", odul: 300, isaret: "ocak", id: "tumTarifler" },
+  { bolum: 5, ikon: "🍲", metin: "Bütün tarifleri pişir", metinEn: "Cook every recipe", hedef: YEMEK_SIRASI.length, sayac: "yemekTur", odul: 300, isaret: "ocak", id: "tumTarifler" },
   { bolum: 5, ikon: "📖", metin: "Defterin tamamını doldur", metinEn: "Fill your whole notebook", hedef: DEFTER_TOPLAM, sayac: "defter", odul: 500, isaret: "yok", id: "defterTam" },
   { bolum: 5, ikon: "⭐", metin: "20. seviyeye ulaş", metinEn: "Reach level 20", hedef: AZAMI_SEVIYE, sayac: "seviye", odul: 500, isaret: "yok", id: "seviyeSon" },
 ];

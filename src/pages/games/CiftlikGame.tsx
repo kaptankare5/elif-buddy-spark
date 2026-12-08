@@ -91,6 +91,7 @@ import {
   soruKur, soruAcikMi, tazeDokunusMu, cevapYaz, soruSesiCal, urunKelimesi, SORU_SONUC_MS, type CiftlikSorusu,
 } from "./_ciftlikSoru";
 import { CIFTLIK_KART_OLCEK, CiftlikSahne, type Varlik } from "./_ciftlikSahne";
+import { OYUNCU_GORUNUMLERI, oyuncuGorunumOku, oyuncuGorunumYaz, oyuncuGorunumu, type OyuncuGorunum } from "@/lib/karakter";
 
 /**
  * 💥 Taşçık çarpmasının SES ve HUD ayarları (görüntüsü `_ciftlikSahne.ts` → `CARPMA`). Kural (kalp, dokunulmazlık,
@@ -277,7 +278,7 @@ type Modal =
   | { tur: "sat" } | { tur: "pano"; sekme?: "siparis" | "sepet" } | { tur: "gorevler" } | { tur: "uyu" }
   | { tur: "gece"; ozet: GunOzeti; rekor: boolean; otomatik: boolean }
   | { tur: "pitir"; id: PitirId }
-  | { tur: "sepet" } | { tur: "mutfak" } | { tur: "defter" } | { tur: "evcil" }
+  | { tur: "sepet" } | { tur: "mutfak" } | { tur: "defter" } | { tur: "evcil" } | { tur: "karakter" }
   | { tur: "takvim" } | { tur: "gunluk" } | { tur: "deneme" } | { tur: "mod" } | { tur: "tuccar" } | { tur: "asansor" } | { tur: "enerji" } | { tur: "muze" } | { tur: "onarim" };
 
 /**
@@ -861,6 +862,16 @@ function CiftlikOyunu() {
     if (m && m.tur !== "gece" && yerlesKilidiRef.current()) return;
     modalRef.current = m; setModalState(m);
   }, []);
+  // 🧒 Karakter normalde ana sayfada ilk girişte seçilir (`lib/karakter.ts`). Oyuna doğrudan bağlantıyla gelinip hiç
+  //    seçilmemişse burada sorulur; başka pencere açıksa o kapanınca bir daha denenir.
+  useEffect(() => {
+    if (oyuncuGorunumOku() !== null) return;
+    const id = window.setInterval(() => {
+      if (oyuncuGorunumOku() !== null) { window.clearInterval(id); return; }
+      if (!modalRef.current && !soruRef.current) { setModal({ tur: "karakter" }); if (modalRef.current) window.clearInterval(id); }
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [setModal]);
   const [soru, setSoruState] = useState<SoruUI | null>(null);
   const soruRef = useRef<SoruUI | null>(null);
   const setSoru = useCallback((s: SoruUI | null) => { soruRef.current = s; setSoruState(s); }, []);
@@ -7454,6 +7465,12 @@ function CiftlikOyunu() {
           setModal(null);
           sonrasi(once); tazele();
         }}
+        onKarakter={(g) => {
+          oyuncuGorunumYaz(g);
+          sahneRef.current?.oyuncuGorunumYenile();
+          sfx("topla");
+          setModal(null);
+        }}
         onDeneme={denemeUygula}
         onBinaKur={(tur) => yerlesBaslat(tur, false)}
         onBinaTasi={(tur) => yerlesBaslat(tur, true)}
@@ -7884,11 +7901,35 @@ function parcaIkonu(pc: SepetParca): string {
   return pc.ikon;
 }
 
+/**
+ * 🧒 Karakter seçimi: iki büyük kart, üstünde karakterin oyundaki 3B modelinin önden resmi (okuma bilmeyen çocuk
+ * resimden seçer). İlk girişte bir kez açılır; sonra Görevler penceresinin altındaki 🧒 düğmesinden.
+ */
+function KarakterPenceresi({ kapat, sec }: { kapat: () => void; sec: (g: OyuncuGorunum) => void }) {
+  const simdiki = oyuncuGorunumu();
+  return (
+    <PencereKabugu kapat={kapat} baslik="Karakterini seç">
+      <div className="grid grid-cols-2 gap-3" data-karakter-sec="">
+        {(["mim", "kiz"] as OyuncuGorunum[]).map((g) => (
+          <button key={g} onClick={() => sec(g)} data-karakter={g}
+            className={cn("flex flex-col items-center rounded-3xl border-4 bg-white/90 p-2 shadow-card active:scale-95",
+              g === simdiki ? "border-emerald-500" : "border-white")}>
+            <img src={OYUNCU_GORUNUMLERI[g].resim} alt="" className="h-36 w-36 object-contain" draggable={false} />
+            <span className="mt-1 text-lg font-extrabold text-foreground">{OYUNCU_GORUNUMLERI[g].ad}</span>
+          </button>
+        ))}
+      </div>
+    </PencereKabugu>
+  );
+}
+
 function Pencere(p: {
   modal: NonNullable<Modal>; d: CiftlikDurum; kapat: () => void; setModal: (m: Modal) => void; soruVar: boolean;
   onSat: (anahtar?: string) => void; onAl: (id: DukkanId, adet: number) => void; onTeslim: () => void;
   onUyu: () => void; onBesle: (id: PitirId) => void; onGunaydin: () => void; onTohumSec: (t: EkinId) => void;
   onPisir: (y: YemekId) => void; onKelime: (ikon: string) => void; onEvcil: (t: EvcilTuru) => void;
+  /** 🧒 Karakter seçimi (Mim ya da başörtülü kız): yalnız görünüm, kayda dokunmaz. */
+  onKarakter: (g: OyuncuGorunum) => void;
   /** 🪚 Marangoz'da "Kur": kuyu, ambar ya da civciv yuvası için kuşbakışı yer seçme kipi açılır. */
   onYapiKur: (id: YapiId) => void;
   onAtolye: (id: AtolyeId) => void;
@@ -8404,6 +8445,8 @@ function Pencere(p: {
     );
   }
 
+  if (modal.tur === "karakter") return <KarakterPenceresi kapat={() => p.onKarakter(oyuncuGorunumu())} sec={p.onKarakter} />;
+
   if (modal.tur === "evcil") {
     return (
       <PencereKabugu kapat={kapat} baslik={t3(M3.dostGeldi, dil)}>
@@ -8553,6 +8596,12 @@ function Pencere(p: {
           <button onClick={p.onDenemeAc} data-deneme-ac=""
             className="flex-1 rounded-2xl bg-white/70 py-2 text-xs font-extrabold text-muted-foreground shadow-soft active:scale-95">
             🧪 Büyükler için: deneme menüsü
+          </button>
+          {/* 🧒 Karakterini değiştir (Mim ↔ başörtülü kız). */}
+          <button onClick={() => p.setModal({ tur: "karakter" })} data-karakter-ac=""
+            aria-label="Karakterin"
+            className="shrink-0 rounded-2xl bg-white/70 px-3 py-2 text-xs font-extrabold text-muted-foreground shadow-soft active:scale-95">
+            🧒
           </button>
           {/* 🎵 Müzik sesi: dokundukça Kapalı → Kısık → Normal → Yüksek. */}
           <button onClick={() => { const v = ciftlikMuzik.sonrakiKademe(); ciftlikMuzik.duzeyAyarla(v); setMuzikDuzey(v); }}

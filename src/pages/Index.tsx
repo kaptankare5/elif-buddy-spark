@@ -11,6 +11,8 @@ import { getTopicSrs, useSrsTick, type Level } from "@/data/srs";
 import { getStreak, STREAK_EVENT } from "@/lib/streak";
 import { useStudents } from "@/lib/students";
 import { StudentSwitcher } from "@/components/StudentSwitcher";
+import { KarakterSecimPenceresi } from "@/components/KarakterSecimi";
+import { useKarakterSecimi } from "@/lib/karakter";
 import type { ContentTopic } from "@/data/types";
 import { cn } from "@/lib/utils";
 import { skillIdsOf } from "@/lib/skills";
@@ -39,6 +41,8 @@ const Index = () => {
   const [streak, setStreak] = useState(() => getStreak());
   
   const { active: activeStudent } = useStudents();
+  // 🧒 İlk girişte karakter seçimi (Mim ya da başörtülü Elif). Öğrenci değişince o öğrencinin seçimi okunur.
+  const karakter = useKarakterSecimi();
 
   useEffect(() => {
     const refresh = () => { setUnlocked(getUnlockedTopicIds()); setStreak(getStreak()); };
@@ -66,6 +70,7 @@ const Index = () => {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
+      {karakter === null && <KarakterSecimPenceresi />}
       <RouteHead
         title="ElifMim — Çocuklar için Elifbâ Öğrenme Uygulaması"
         description="ElifMim ile 3-8 yaş çocuklar Kur'an harflerini, harekeleri ve okuma kurallarını eğlenceli oyunlarla ve gerçek hoca sesiyle öğrenir."

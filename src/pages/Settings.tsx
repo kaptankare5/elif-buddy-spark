@@ -22,10 +22,13 @@ import { toast } from "sonner";
 import { useTestUnlock, useDebugMode, useTestPanel, tryUnlockWithCode, closeTestPanel } from "@/lib/testUnlock";
 import { KeyRound, Users, Ruler, Layers } from "lucide-react";
 import { useStudents, addStudent, removeStudent, switchStudent } from "@/lib/students";
+import { KarakterKartlari } from "@/components/KarakterSecimi";
+import { oyuncuGorunumYaz, useKarakterSecimi } from "@/lib/karakter";
 
 
 const Settings = () => {
   const [s, set] = useSettings();
+  const karakter = useKarakterSecimi();
   const [mode, setMode] = useGameMode();
   const [ask, setAsk] = useAskMode();
   const [zorluk, setZorluk] = useZorluk();
@@ -153,6 +156,14 @@ const Settings = () => {
               </div>
             </div>
           </Link>
+
+          {/* 🧒 KARAKTER — Mim ya da başörtülü Elif (lib/karakter.ts). İlk girişte ana sayfada sorulur,
+              burada değişir. Harf Çiftliği ve ElifBa Koşusu bu seçimi kullanır; seviyeye dokunmaz. */}
+          <div className="rounded-2xl bg-card p-4 shadow-card border-2 border-border/40" data-ayar-karakter="">
+            <h3 className="text-base font-extrabold text-foreground">Karakterin</h3>
+            <p className="mb-3 text-xs text-muted-foreground">Harf Çiftliği ve ElifBa Koşusu'nda bu karakterle oynanır</p>
+            <KarakterKartlari kucuk secili={karakter ?? "mim"} onSec={(g) => { oyuncuGorunumYaz(g); playFeedback(true); }} />
+          </div>
 
           <div className="flex items-center gap-4 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
             <Volume2 className="h-7 w-7 text-primary" />

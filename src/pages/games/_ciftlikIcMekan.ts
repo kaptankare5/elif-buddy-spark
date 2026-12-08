@@ -70,7 +70,7 @@ export const IC_MEKANLAR: Record<IcId, IcMekan> = {
       e("hali", 3, 2.9, "#b5462f", 3, 1.9), e("masa", 0.9, 4.7), e("sandalye", 2.7, 4.9), e("tablo", 1.6, 0.02, "#4f9d5a")],
   },
   ev_nine: {
-    ad: "Gülsüm Nine'nin evi", adEn: "Granny Gülsüm's house", ikon: "👵", kisi: "k_nine", is: "komsu", komsu: "nine", bina: KOMSULAR.nine.ev,
+    ad: "Gülsüm Nine'nin evi", adEn: "Granny Gülsüm's house", ikon: "🧕", kisi: "k_nine", is: "komsu", komsu: "nine", bina: KOMSULAR.nine.ev,
     gen: 9, der: 7, zemin: "parke", duvar: "#f3d0da", supurgelik: "#c97a98", kisiYeri: { x: 2.7, z: 2.4 },
     selam: "Gel yavrum, gel. Tezgâhımda sana atkı dokuyorum.", selamEn: "Come in, my dear, come in. I am making a scarf for you on my loom.",
     esyalar: [e("dokuma", 0.6, 0.7), e("yun", 2.2, 0.8, "#e0559a"), e("yun", 0.6, 2.0, "#8e5bb5"), e("soba", 4.1, 0.6), e("sedir", 5.6, 0.6, "#8e5bb5"), e("yatak", 7.3, 2.6, "#e9a4c2"),

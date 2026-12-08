@@ -32,6 +32,7 @@ import { sfx, titre } from "@/lib/juice";
 import { gorevIlerlet, useGorevler, gorevMetni } from "@/lib/gorevler";
 import type { ContentItem } from "@/data/types";
 import { cn } from "@/lib/utils";
+import { oyuncuGorunumu, MIM_RENK, KIZ_RENK } from "@/lib/karakter";
 import { Volume2, Heart, Pause, Play } from "lucide-react";
 import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
@@ -482,6 +483,9 @@ function Ground() {
 
 // ================= oyuncu =================
 
+/** Elif'in bacak salınımı (eteğin içinde kalsın diye). */
+const ETEK_SALINIM = 0.45;
+
 function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
   const g = useRef<THREE.Group>(null!);
   const body = useRef<THREE.Group>(null!);
@@ -494,6 +498,14 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
   const flameR = useRef<THREE.Mesh>(null!);
   const shadow = useRef<THREE.Mesh>(null!);
   const saydam = useRef(1);
+  /**
+   * 🧒 Karakter (lib/karakter.ts): Mim ya da başörtülü Elif — oyuna girerken bir kez okunur.
+   * ⚠️ ELİF'TE BACAK ETEĞİN İÇİNDE KALIR: etek aşağı doğru genişleyen çan; bacak salınımı küçültülür
+   * (`ETEK_SALINIM`) ki ayak eteği delip çıkmasın — dışarıdan yalnız ayakkabı uçları sırayla görünür.
+   * Zıplarken etek HAVALANMAZ (gövdeye bağlı, bacaklara değil).
+   */
+  const kiz = useMemo(() => oyuncuGorunumu() === "kiz", []);
+  const salinim = kiz ? ETEK_SALINIM : 1;
 
   /**
    * ⚠️ `transparent` BİR KEZ, mount'ta açılır — çalışma anında değiştirmek
@@ -560,8 +572,8 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
     }
     // koşu animasyonu
     const swing = !s.grounded ? 0.55 : Math.sin(t * 12) * 0.8 * (running ? 1 : 0.1);
-    legL.current.rotation.x = !s.grounded ? -0.5 : swing;
-    legR.current.rotation.x = !s.grounded ? 0.5 : -swing;
+    legL.current.rotation.x = (!s.grounded ? -0.5 : swing) * salinim;
+    legR.current.rotation.x = (!s.grounded ? 0.5 : -swing) * salinim;
     armL.current.rotation.x = -swing * 0.8;
     armR.current.rotation.x = swing * 0.8;
     jet.current.visible = s.jetT > 0;
@@ -580,46 +592,86 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
     <>
       <group ref={g}>
         <group ref={body}>
+          {/* Gövde: Mim'de sırtı zümrüt yelek, Elif'te krem üst (etek ve örtü aşağıda) */}
           <mesh position={[0, 1.0, 0]}>
             <capsuleGeometry args={[0.3, 0.5, 4, 12]} />
-            <meshLambertMaterial color="#a855f7" />
+            <meshLambertMaterial color={kiz ? KIZ_RENK.gomlek : MIM_RENK.yelek} />
           </mesh>
           <mesh position={[0, 1.72, 0]}>
             <sphereGeometry args={[0.26, 14, 12]} />
-            <meshLambertMaterial color="#ffd9b3" />
+            <meshLambertMaterial color={MIM_RENK.ten} />
           </mesh>
-          <mesh position={[0, 1.9, 0]}>
-            <sphereGeometry args={[0.24, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshLambertMaterial color="#ef4444" />
-          </mesh>
+          {kiz ? (
+            <>
+              {/* 🧕 Başörtüsü: başı saran küre, yalnız yüz açık (önde, −Z) + omuzlara inen örtü */}
+              <mesh position={[0, 1.74, 0.01]}>
+                <sphereGeometry args={[0.29, 16, 12, Math.PI * 1.5 + 0.8, Math.PI * 2 - 1.6]} />
+                <meshLambertMaterial color={KIZ_RENK.basortu} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 1.42, 0]}>
+                <cylinderGeometry args={[0.22, 0.43, 0.42, 16, 1, true]} />
+                <meshLambertMaterial color={KIZ_RENK.basortu} side={THREE.DoubleSide} />
+              </mesh>
+              {/* Bol, bileğe inen çan etek — bacaklar içinde kalır */}
+              <mesh position={[0, 0.49, 0]}>
+                <cylinderGeometry args={[0.31, 0.5, 0.74, 18, 1, true]} />
+                <meshLambertMaterial color={KIZ_RENK.elbise} side={THREE.DoubleSide} />
+              </mesh>
+            </>
+          ) : (
+            <>
+              {/* Mim: kahve saç (başın arka yarısı) + altın şeritli yeşil takke */}
+              <mesh position={[0, 1.73, 0.01]}>
+                <sphereGeometry args={[0.268, 14, 10, 0, Math.PI]} />
+                <meshLambertMaterial color={MIM_RENK.sac} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, 1.93, 0]}>
+                <cylinderGeometry args={[0.235, 0.25, 0.16, 18]} />
+                <meshLambertMaterial color={MIM_RENK.takke} />
+              </mesh>
+              <mesh position={[0, 1.86, 0]}>
+                <cylinderGeometry args={[0.258, 0.258, 0.05, 18]} />
+                <meshLambertMaterial color={MIM_RENK.serit} />
+              </mesh>
+            </>
+          )}
+          {/* Sırt çantası (kameraya dönük) */}
           <mesh position={[0, 1.15, 0.28]}>
             <boxGeometry args={[0.4, 0.5, 0.22]} />
-            <meshLambertMaterial color="#f59e0b" />
+            <meshLambertMaterial color={MIM_RENK.serit} />
           </mesh>
           <group ref={armL} position={[-0.42, 1.32, 0]}>
-            <mesh position={[0, -0.24, 0]}>
-              <boxGeometry args={[0.15, 0.5, 0.15]} />
-              <meshLambertMaterial color="#9333ea" />
+            <mesh position={[0, -0.22, 0]}>
+              <boxGeometry args={[0.15, 0.44, 0.15]} />
+              <meshLambertMaterial color={MIM_RENK.gomlek} />
+            </mesh>
+            <mesh position={[0, -0.48, 0]}>
+              <boxGeometry args={[0.13, 0.09, 0.13]} />
+              <meshLambertMaterial color={MIM_RENK.ten} />
             </mesh>
           </group>
           <group ref={armR} position={[0.42, 1.32, 0]}>
-            <mesh position={[0, -0.24, 0]}>
-              <boxGeometry args={[0.15, 0.5, 0.15]} />
-              <meshLambertMaterial color="#9333ea" />
+            <mesh position={[0, -0.22, 0]}>
+              <boxGeometry args={[0.15, 0.44, 0.15]} />
+              <meshLambertMaterial color={MIM_RENK.gomlek} />
+            </mesh>
+            <mesh position={[0, -0.48, 0]}>
+              <boxGeometry args={[0.13, 0.09, 0.13]} />
+              <meshLambertMaterial color={MIM_RENK.ten} />
             </mesh>
           </group>
-          <group ref={legL} position={[-0.15, 0.62, 0]}>
-            <mesh position={[0, -0.28, 0]}>
-              <boxGeometry args={[0.17, 0.55, 0.2]} />
-              <meshLambertMaterial color="#3b82f6" />
-            </mesh>
-          </group>
-          <group ref={legR} position={[0.15, 0.62, 0]}>
-            <mesh position={[0, -0.28, 0]}>
-              <boxGeometry args={[0.17, 0.55, 0.2]} />
-              <meshLambertMaterial color="#3b82f6" />
-            </mesh>
-          </group>
+          {[legL, legR].map((ref, i) => (
+            <group key={i} ref={ref} position={[i === 0 ? -0.15 : 0.15, 0.62, 0]}>
+              <mesh position={[0, -0.26, 0]}>
+                <boxGeometry args={[kiz ? 0.14 : 0.17, 0.5, kiz ? 0.15 : 0.2]} />
+                <meshLambertMaterial color={kiz ? KIZ_RENK.elbise : MIM_RENK.pantolon} />
+              </mesh>
+              <mesh position={[0, -0.54, -0.03]}>
+                <boxGeometry args={[0.18, 0.08, 0.26]} />
+                <meshLambertMaterial color="#5a3a24" />
+              </mesh>
+            </group>
+          ))}
         </group>
         <group ref={jet} visible={false}>
           <mesh position={[-0.14, 1.1, 0.42]}>

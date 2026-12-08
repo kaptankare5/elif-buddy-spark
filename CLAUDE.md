@@ -8,7 +8,7 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 527 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+**tsc 0 hata · vitest 543 geçti / 2 atlandı · eslint 38 sorun (15 hata,
 23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
@@ -1175,14 +1175,68 @@ alınmadığı orada yazılı (Mario'nun kayganlığı, MK'nin drift kademeleri�
   `matchMedia("(pointer: fine)")`; ipucu metni `ipucu(dokunmatik, klavye)`
   ile cihaza göre yazılır (telefonda "SPACE" yazmak kafa karıştırıyor).
 
+### ⚠️ DİNÎ HASSASİYET — İngilizce uygulamadan (Endless Mum) oyun taşırken
+Kullanıcı şartı (8 Aralık 2026): İngilizce uygulamanın oyunları Elif Ba'ya her taşındığında bu bölüm baştan
+sona uygulanır. Tam denetim raporu, oyun oyun bulgular ve açık işler: `docs/dini-hassasiyet-denetimi-2026-12-08.md`.
+Neden: orada soru kartı İNGİLİZCE RESİMDİ, burada KUR'AN HARFİ oluyor (`kartResmi(item.emoji)` Elifbâ'da
+glifi çizer). Resme yapılabilen her şey (kırmak, ezmek, yemek, kafasına basmak) harfe yapılamaz.
+- **Kontrol listesi** (her yeni/taşınan oyunda):
+  1. Harf/hece/ayet ayak altında, yerde, zeminde yazılı durmaz; üstüne basılmaz, zıplanmaz.
+  2. Harf kırılmaz, vurulmaz, ateş edilmez, patlatılmaz, yenmez, fırlatılmaz, araçla ezilmez.
+  3. Cevap harfe DOKUNARAK ya da ekrandaki şık panelinden verilir. Harfi TAŞIYAN nesneye zarar vermek
+     (kartın yapıştığı taşı kırmak, yaratığın kafasına zıplamak, harfin altındaki diske basmak) cevap olmaz.
+  4. Domuz (hayvan ya da et), alkol, kumar/şans çarkı, büyü/sihir/dilek/tılsım, haç/Noel/Cadılar Bayramı,
+     put yok. Köpek EVCİL ve EV İÇİNDE olmaz (çoban/bekçi köpeği dışarıda kalabilir — öneri, karar bekliyor).
+  5. Müzik ve çalgı sesi (piyano dekoru dahil) varsayılan KAPALI; efekt sesi melodi çalmaz.
+  6. Dövüş/öldürme yok; "düşman" ışıkla aydınlanıp beyaz güvercine döner (Macera kuralı).
+  7. Cami ve dinî mekânlar oyun mekaniğinin nesnesi olmaz (çarpılmaz, yıkılmaz, üstüne çıkılmaz).
+- **Yöntem — harfi koru, eğlenceli fiili NÖTR nesneye taşı**: kazma yine taş kırar, ama harf havada
+  durur ve çocuk ona dokunur (köstebek sorusu bunun örneği). Patlama → toplanıp rafa uçma; yemek → vagona
+  binme (kervan); ateş → yalnız meteorlara, harf yakalanır. Oyunu silmek son çaredir.
+- **Taşırken tarama**: soru kartının NEREYE konduğunu ve cevabın hangi FİİLLE verildiğini kodda izle
+  (metin dosyalarındaki ipucu cümleleri en hızlı yol: "kır", "kafasına zıpla", "patlat"). Sonra geniş grep:
+  `pig|domuz|dog|köpek|wine|şarap|magic|sihir|büyü|dilek|wish|witch|cadı|skull|ghost|church|cross|
+  music|müzik|piyano|dans|hamam|kill|sword|silah|patla|explode|shoot|stomp|🎃|🍹|🐷|🐕`.
+  Kod okumakla yetinme: kartın hangi yüze geldiği gibi şeyler OYNAYARAK doğrulanır.
+- **Derlenmiş oyun DOĞRUDAN KOPYALANMAZ** (Survival Academy `public/games/` altına derlenmiş paket olarak
+  kopyalandı; içinde domuz, kılıç, TNT ve kazmayla kırılan harf plakası kaldı). Düzeltme KAYNAKTA yapılır
+  (`C:\Users\G911\Claude Projeleri\Survival Academy\repo`), Elif Ba'ya özel ayarla yeniden derlenir.
+  İngilizce uygulamanın kaynağı `Claude Projeleri\Survival Academy\ingilizce` — orası YALNIZ OKUNUR.
+- **Şimdiye kadar yapılmış uyarlamalar (örnek olarak kullan)**: Harf Çiftliği'nde hamam kapalı
+  (`HAMAM_ACIK = false`), taşçık/gölgecik güvercine döner, "sihirli kova" → "büyük kova", dilek dili yok,
+  madende köstebek sorusu, çiftlik müziği varsayılan kapalı (bd71db6, 5dbf842). Macera'da canavar güvercine
+  döner, Nur ışığı silah değil, bölüm sonu cami. `gameMusic.ts` varsayılan kapalı. Bahçe'de ödül cami.
+- 🧕 **KADIN KARAKTERLER BAŞÖRTÜLÜ** (kullanıcı, 8 Aralık 2026). Harf Çiftliği köylüleri: `Kisi.basortu` (renk)
+  verilen kişide saç HİÇ çizilmez (3B model `kisiKur` + yüz dokusu `kisiYuzDokusu`), örtü başı, enseyi, yüzün
+  yanlarını ve çene altını sarar, omza iner; şapka örtünün üstüne oturur; fular çizilmez. Beş kadın: Zehra yeşil,
+  Zeynep (Tohumcu) pembe, Gülsüm Nine gül, Ayla mavi, Bilge bej. Simgeler: 👵 → 🧕, 👩‍🍳 → 🍲. Öteki oyunlarda kadın karakter
+  YOK (tarandı). Yeni kadın karakter ya da emoji eklenirken aynı kural; bekçi `basortu.test.ts` başı açık kadın
+  emojisini (👵 👩 💃 👸 👰) bütün kaynakta yasaklar.
+  ⚠️ **TESETTÜR** (kullanıcı: "el, ayak ve yüz harici açık olmaz, pantolon da sıkıntı, vücut hatları belli olmaz"):
+  başörtülü kişide kollar bileğe kadar, bacak ten DEĞİL etek renginde ve ince, `uzunEtekEkle` bol A kesim etek bileğe iner.
+- 🧒 **OYUNCU KARAKTERİ = MİM (erkek) ya da BAŞÖRTÜLÜ ELİF (kız)** (`lib/karakter.ts`, kullanıcı 8 Aralık 2026). Uygulamaya
+  İLK GİRİŞTE ana sayfada sorulur (`KarakterSecimPenceresi`, kapatma düğmesi yok — tek dokunuşla seçilir), Ayarlar →
+  "Karakterin" satırından değişir; Harf Çiftliği (görevlerdeki 🧒 düğmesi de var, oyuna doğrudan gelinmişse orada sorulur)
+  ve ElifBa Koşusu bu TEK seçimi okur. Anahtar `elifba-karakter-v1` (öğrenciye özel), kimlikler `mim`/`kiz`. YALNIZ
+  görünüm, kayda dokunmaz. Tohumcu köylünün adı bu yüzden Elif → Zeynep oldu (oyunda iki Elif olmasın).
+  Seçim resimleri `public/karakter/*.png`, çiftlik modelinden `node tools/karakterResim.mjs public/karakter` ile üretilir.
+  ⚠️ **KOŞUDA ETEK**: kullanıcı "kadın etekli, koşarken göze hoş gözükmeyebilir" diye çekindi. Çözüm aşağı genişleyen ÇAN
+  etek (açık uçlu silindir 0.31→0.5) + bacak salınımı `ETEK_SALINIM` (0.45) ile küçültülür: ayak eteği delmez, yalnız
+  ayakkabı uçları görünür; zıplarken etek havalanmaz (gövdeye bağlı). Başörtüsü yüzü açık bırakan küre + omza inen örtü.
+  Bekçi `karakter.test.ts`.
+- **Kullanıcı kararları (8 Aralık 2026)**: Macera'nın sonundaki cami hedef olarak KALIR. Kuyruk Atölyesi'ndeki harf
+  yüzleri KALIR. Survival Academy'ye DOKUNMA — kullanıcı kaynağında domuzu kaldırmış, Elif Ba kopyasını kendisi ayarlayacak.
+- **Ters yön de geçerli**: Elif Ba'dan İngilizce uygulamaya bir şey götürülürken DİNÎ öğe çıkarılır
+  (cami → saat kulesi/kale, şadırvan → düz fıskiye). Bahçe böyle istendi (8 Aralık 2026).
+
 ### Oyunlar
 - ⚠️ **ELİF BA HARFİ AYAK ALTINA / KAZMA ALTINA KONMAZ** (kullanıcı, 4 Aralık 2026: "ayak altı Elif Ba
   harfi olmaz"). Harf Çiftliği Endless Mum'dan geldi; orada resimli İngilizce kelime kartları taşın üstüne
   konup KAZMAYLA kırılıyordu. Madende artık **köstebek sorusu** (`_ciftlikKostebek.tsx`): yıldızlı taştan
   madenci köstebek çıkar, kartlar HAVADA (ekran katmanı, taşa bağlı), çocuk karta DOKUNUR; doğruda köstebek
   `KOSTEBEK_KAZI` (3.2) yarıçapta kazar — kazıyı kolaylaştıran yardımcı. Bekçi `kostebek.test.ts`.
-  ⚠️ AYNI SORUN HÂLÂ VAR: kelime dövüşü ("doğru resmin kafasına ZIPLA"), altın elma tablası (harfin
-  altındaki tablaya BAS), hasat/hayvan (kart ekinin/hayvanın üstünde). Kullanıcıya soruldu.
+  ⚠️ AYNI SORUN HÂLÂ VAR: kelime dövüşü ("doğru resmin kafasına ZIPLA") ve altın elma tablası (harfin
+  altındaki diske BAS). Hasat/hayvan sorularında kart havada, temiz sayıldı. Bkz. "DİNÎ HASSASİYET" bölümü.
 - ⚠️ **HAFIZA'DA SÜPER MOD = SES↔RESİM** (kullanıcı fikri): çift artık iki
   aynı glif değil; "a" yüzü GLİF (sessiz açılır), "b" yüzü 🔊 (açılınca
   gerçek kaydı çalar). Normal modda eski hâli. **İlerleme sayımı kuralı**:

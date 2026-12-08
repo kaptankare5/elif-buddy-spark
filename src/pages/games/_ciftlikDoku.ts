@@ -575,13 +575,13 @@ export function suDokusu(): HTMLCanvasElement {
 
 /** Büyük, parlak gözlü chibi yüz (Pokopia'nın sevimli dili). */
 export type YuzTuru =
-  | "oyuncu" | "dukkanci"
+  | "oyuncu" | "oyuncuKiz" | "dukkanci"
   | "damla" | "filiz" | "pofu" | "piril" | "kipir" | "vizviz" | "kartopu" | "aycik"
   | "tavuk" | "inek" | "koyun" | "at" | "kedi" | "kopek"
   | "tilki" | "tavsan" | "ayi" | "kus" | "baykus" | "karga"
   | "tascik" | "tascikSersem" | "tascikHamle";
 const YUZ_TEN: Record<YuzTuru, string> = {
-  oyuncu: "#ffd9b8", dukkanci: "#f7cfa8",
+  oyuncu: "#fcd9b8", oyuncuKiz: "#fcd9b8", dukkanci: "#f7cfa8",
   damla: "#5ec8ff", filiz: "#8fdc6a", pofu: "#fff6fb", piril: "#ffcf3f",
   kipir: "#ff9a5c", vizviz: "#ffd54a", kartopu: "#f2f8ff", aycik: "#b9a6ff",
   tavuk: "#fbfbf6", inek: "#fbfbf6", koyun: "#3a3232", at: "#a8693a", kedi: "#f2a65a", kopek: "#d9b07a",
@@ -598,7 +598,9 @@ export function kisiYuzDokusu(k: Kisi): HTMLCanvasElement {
     c.kutu(0, 0, 16, 16, k.ten);
     const goz = "#2a2438";
     // saç perçemi (kel: yalnız şakaklar; yazma/aşçı şapkası zaten üstünü örter)
-    if (k.sacBicim === "kel") { c.kutu(0, 2, 2, 4, k.sac); c.kutu(14, 2, 2, 4, k.sac); }
+    // 🧕 başörtülü: saç yerine yüzü çerçeveleyen örtü (alın bandı + iki yanak kenarı)
+    if (k.basortu) { c.kutu(0, 0, 16, 3, k.basortu); c.kutu(0, 3, 2, 13, k.basortu); c.kutu(14, 3, 2, 13, k.basortu); }
+    else if (k.sacBicim === "kel") { c.kutu(0, 2, 2, 4, k.sac); c.kutu(14, 2, 2, 4, k.sac); }
     else {
       c.kutu(0, 0, 16, k.sacBicim === "kabarik" ? 4 : 3, k.sac);
       c.kutu(0, 3, 2, k.sacBicim === "uzun" || k.sacBicim === "orgu" ? 13 : 3, k.sac);
@@ -636,8 +638,19 @@ export function yuzDokusu(tur: YuzTuru): HTMLCanvasElement {
     k.kutu(0, 0, 16, 16, ten);
     const goz = "#2a2438";
     const iriGoz = (x: number) => { k.kutu(x, 6, 3, 4, goz); k.p(x, 6, "#ffffff"); k.p(x + 1, 7, "#ffffff"); k.p(x + 2, 9, "#4a4060"); };
+    // 🧕 Başörtülü kız (`lib/karakter.ts`): saç yok; yüzü gül örtü çerçeveler, kirpikli gözler.
+    if (tur === "oyuncuKiz") {
+      const ortu = "#ef7aa1";
+      k.kutu(0, 0, 16, 3, ortu); k.kutu(0, 3, 2, 13, ortu); k.kutu(14, 3, 2, 13, ortu);
+      k.kutu(4, 7, 2, 3, goz); k.kutu(10, 7, 2, 3, goz); k.p(4, 7, "#ffffff"); k.p(10, 7, "#ffffff");
+      k.p(3, 6, goz); k.p(12, 6, goz);
+      k.p(3, 11, "#ffa3b4"); k.p(12, 11, "#ffa3b4");
+      k.kutu(7, 12, 2, 1, "#c0504d"); k.p(6, 11, "#c0504d"); k.p(9, 11, "#c0504d");
+      return;
+    }
     if (tur === "oyuncu" || tur === "dukkanci") {
-      const sac = tur === "oyuncu" ? "#6b3f22" : "#c7c7c7";
+      // oyuncu = Mim: saçı Buddy/Bahçe ile aynı kahve (`MIM_RENK.sac`)
+      const sac = tur === "oyuncu" ? "#5a4632" : "#c7c7c7";
       k.kutu(0, 0, 16, 3, sac); k.kutu(0, 3, 2, 3, sac); k.kutu(14, 3, 2, 3, sac); k.kutu(5, 3, 3, 1, sac);
       k.kutu(4, 7, 2, 3, goz); k.kutu(10, 7, 2, 3, goz); k.p(4, 7, "#ffffff"); k.p(10, 7, "#ffffff");
       k.p(3, 11, "#ffa3b4"); k.p(12, 11, "#ffa3b4");

@@ -22,6 +22,7 @@ import { yabaniSimdi, yabaniBoy, yabaniEngelMaskesi, ulasilan } from "./_ciftlik
 import { DEV_ENGEL_TUR, aktifDevEngeller, devEngelBul, devEngelCalisiliyorMu, devEngelIlerleme, devEngelIslenirMi, devEngelKalan, devEngelKutulari, devEngelOrtasi, devEngelSimgeYuksek, devEngelUstaYeri, ustaninIsi, marangozCiftlikteMi, type DevEngelAlet } from "./_ciftlikDevEngel";
 import { ONARIMLAR, KOY_ANITLARI, ustaYeri, type OnarimId } from "./_ciftlikOnarim";
 import { KISILER, type Kisi, type KisiId } from "./_ciftlikKisi";
+import { oyuncuGorunumu, MIM_RENK, KIZ_RENK, type OyuncuGorunum } from "@/lib/karakter";
 import { ANIT_KAIDE_Y, KisiSurucu, OLAY_KOKEN, type OlayAlan } from "./_ciftlikOlay";
 import { IC_MEKANLAR, IC_SIRASI, icGiris, icKapisi, icNoktaGecer, type IcId, type IcOda } from "./_ciftlikIcMekan";
 import { icMekanCiz } from "./_ciftlikIcCizim";
@@ -567,23 +568,51 @@ function guvercinModeli(): { g: THREE.Group; kanatlar: THREE.Group[] } {
 }
 
 /**
+ * 🧕 Başörtüsü: kafa kutusu 0.56×0.52×0.5 (taban kafa pivotunda) için. Başı, enseyi, yanakların yanını ve çene
+ * altını örter; yüzün çevresinde ince çerçeve kalır; örtü omuzlara ve göğse iner (gövdeye eklenir).
+ * Köylü kadınlar da oyuncu kız da bunu kullanır (Elif Ba kuralı: kadın karakterler başörtülü).
+ */
+function basortuEkle(kafa: THREE.Object3D, govde: THREE.Object3D, renk: string) {
+  const O = renkMat(renk);
+  kafa.add(
+    kutu(0.62, 0.08, 0.58, O, 0, 0.56, 0),
+    kutu(0.62, 0.66, 0.06, O, 0, 0.25, -0.28),
+    kutu(0.05, 0.62, 0.58, O, -0.305, 0.25, 0), kutu(0.05, 0.62, 0.58, O, 0.305, 0.25, 0),
+    kutu(0.62, 0.06, 0.05, O, 0, 0.535, 0.265),
+    kutu(0.05, 0.5, 0.05, O, -0.29, 0.26, 0.265), kutu(0.05, 0.5, 0.05, O, 0.29, 0.26, 0.265),
+    kutu(0.62, 0.1, 0.58, O, 0, -0.03, 0),
+  );
+  govde.add(kutu(0.52, 0.1, 0.33, O, 0, 0.84, 0), kutu(0.3, 0.2, 0.03, O, 0, 0.73, 0.16));
+}
+
+/** 🧕 Tesettürlü etek: bol, A kesim, bileğe iner (pantolon yok; vücut hattı belli olmaz). */
+function uzunEtekEkle(govde: THREE.Object3D, renk: string) {
+  govde.add(kutu(0.5, 0.28, 0.38, renkMat(renk), 0, 0.48, 0), kutu(0.6, 0.31, 0.42, renkMat(renk), 0, 0.225, 0));
+}
+
+/**
  * 🧑 Köy insanı (`_ciftlikKisi.ts`): beden `insanKur` ile aynı iskelet (yürüyüş ve kol animasyonu ortak),
  * ama saç biçimi, başlık, önlük/yelek/etek/fular ve eldeki ALET kişiye göre kurulur.
  */
 function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" | "tur" | "evre"> {
   const govde = new THREE.Group();
+  // 🧕 Tesettür (başörtülü kadın): el, ayak ve yüz dışında hiçbir yer açık değil, vücut hattı belli olmaz —
+  // kollar bileğe kadar, BOL ve bileğe inen A kesim etek (pantolon yok), bacak etekle aynı renkte ve ince
+  // (yürürken sallanan bacak eteğin kıvrımı gibi görünür, ten görünmez). Kullanıcı, 8 Aralık 2026.
+  const tesettur = !!k.basortu;
   const bacaklar = [-0.1, 0.1].map((x) => pivot(x, 0.42, 0,
-    kutu(0.17, 0.42, 0.2, renkMat(k.etek ? k.ten : k.alt), 0, -0.21, 0),
+    kutu(tesettur ? 0.15 : 0.17, 0.42, tesettur ? 0.17 : 0.2, renkMat(tesettur ? k.alt : k.etek ? k.ten : k.alt), 0, -0.21, 0),
     kutu(0.19, 0.09, 0.25, renkMat("#4a3020"), 0, -0.38, 0.02)));
   const kollar = [-0.29, 0.29].map((x) => pivot(x, 0.82, 0,
     kutu(0.13, 0.36, 0.15, renkMat(k.gomlek), 0, -0.16, 0),
     kutu(0.13, 0.1, 0.15, renkMat(k.ten), 0, -0.38, 0)));
   govde.add(...bacaklar, ...kollar);
   govde.add(kutu(0.44, 0.44, 0.27, renkMat(k.gomlek), 0, 0.64, 0));
-  if (k.etek) govde.add(kutu(0.52, 0.34, 0.36, renkMat(k.alt), 0, 0.33, 0), kutu(0.56, 0.06, 0.4, renkMat(k.alt), 0, 0.18, 0));
+  if (tesettur) uzunEtekEkle(govde, k.alt);
+  else if (k.etek) govde.add(kutu(0.52, 0.34, 0.36, renkMat(k.alt), 0, 0.33, 0), kutu(0.56, 0.06, 0.4, renkMat(k.alt), 0, 0.18, 0));
   if (k.yelek) govde.add(kutu(0.46, 0.4, 0.29, renkMat(k.yelek), 0, 0.66, -0.005), kutu(0.14, 0.36, 0.03, renkMat(k.gomlek), 0, 0.66, 0.145));
-  if (k.onluk) govde.add(kutu(0.34, 0.5, 0.03, renkMat(k.onluk), 0, 0.5, 0.15), kutu(0.05, 0.14, 0.03, renkMat(k.onluk), -0.12, 0.8, 0.15), kutu(0.05, 0.14, 0.03, renkMat(k.onluk), 0.12, 0.8, 0.15));
-  if (k.fular) govde.add(kutu(0.34, 0.08, 0.31, renkMat(k.fular), 0, 0.85, 0), kutu(0.1, 0.14, 0.03, renkMat(k.fular), 0.06, 0.76, 0.15));
+  if (k.onluk) govde.add(kutu(0.34, 0.5, 0.03, renkMat(k.onluk), 0, 0.5, tesettur ? 0.225 : 0.15), kutu(0.05, 0.14, 0.03, renkMat(k.onluk), -0.12, 0.8, 0.15), kutu(0.05, 0.14, 0.03, renkMat(k.onluk), 0.12, 0.8, 0.15));
+  if (k.fular && !k.basortu) govde.add(kutu(0.34, 0.08, 0.31, renkMat(k.fular), 0, 0.85, 0), kutu(0.1, 0.14, 0.03, renkMat(k.fular), 0.06, 0.76, 0.15));
   // 👷 İş yeleğinin parlak şeritleri (göğüste ve belde, önde açık kalan gömlek şeridinin iki yanında).
   if (k.yelek && k.yelekSerit) {
     const S = renkMat(k.yelekSerit);
@@ -599,8 +628,11 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
   }
   const kafa = pivot(0, 0.86, 0, yuzluKutu(0.56, 0.52, 0.5, k.ten, yuz, 0, 0.26, 0));
   const S = renkMat(k.sac), B = renkMat(k.baslikRenk);
-  // saç
-  if (k.sacBicim === "kel") kafa.add(kutu(0.58, 0.2, 0.2, S, 0, 0.2, -0.17));
+  // 🧕 Başörtüsü (`Kisi.basortu`): başı, ensesi, yanakların yanı ve çene altı örtülür, örtü omuzlara ve göğse iner;
+  // yüzün çevresinde ince bir çerçeve kalır. Saç HİÇ çizilmez (yüz dokusunda da yok, `kisiYuzDokusu`).
+  if (k.basortu) basortuEkle(kafa, govde, k.basortu);
+  // saç (başörtülüde yok)
+  if (k.basortu) { /* saç örtünün altında: çizilmez */ } else if (k.sacBicim === "kel") kafa.add(kutu(0.58, 0.2, 0.2, S, 0, 0.2, -0.17));
   else {
     kafa.add(kutu(0.58, 0.36, 0.12, S, 0, 0.33, -0.21), kutu(0.58, 0.07, 0.52, S, 0, 0.545, 0));
     if (k.sacBicim === "uzun") kafa.add(kutu(0.6, 0.62, 0.12, S, 0, 0.12, -0.23), kutu(0.07, 0.5, 0.3, S, -0.3, 0.2, -0.06), kutu(0.07, 0.5, 0.3, S, 0.3, 0.2, -0.06));
@@ -609,16 +641,19 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
     if (k.sacBicim === "kabarik") kafa.add(kutu(0.66, 0.2, 0.6, S, 0, 0.6, -0.01), kutu(0.5, 0.1, 0.44, S, 0, 0.74, -0.02));
   }
   if (k.sakal) kafa.add(kutu(0.42, 0.16, 0.1, S, 0, -0.05, 0.2));
-  // başlık
+  // başlık (başörtülüde örtünün ÜSTÜNE oturur: hepsi biraz yukarı)
+  const kafaBas = new THREE.Group();
+  if (k.basortu) kafaBas.position.y = 0.05;
+  kafa.add(kafaBas);
   switch (k.baslik) {
-    case "kasket": kafa.add(kutu(0.62, 0.12, 0.56, B, 0, 0.6, -0.01), kutu(0.5, 0.04, 0.22, B, 0, 0.55, 0.35)); break;
-    case "asci": kafa.add(kutu(0.5, 0.16, 0.46, B, 0, 0.62, 0), kutu(0.66, 0.3, 0.6, B, 0, 0.84, 0), kutu(0.4, 0.1, 0.4, B, 0, 1.02, 0)); break;
-    case "yazma": kafa.add(kutu(0.64, 0.2, 0.58, B, 0, 0.53, -0.02), kutu(0.62, 0.56, 0.12, B, 0, 0.22, -0.24), kutu(0.07, 0.4, 0.4, B, -0.31, 0.28, -0.04), kutu(0.07, 0.4, 0.4, B, 0.31, 0.28, -0.04), kutu(0.16, 0.1, 0.06, B, 0, -0.03, 0.26)); break;
-    case "hasir": kafa.add(kutu(1.0, 0.05, 0.96, B, 0, 0.56, 0), kutu(0.52, 0.2, 0.5, B, 0, 0.67, 0), kutu(0.54, 0.06, 0.52, renkMat("#8a5a2c"), 0, 0.62, 0)); break;
-    case "baret": kafa.add(kutu(0.64, 0.2, 0.58, B, 0, 0.62, 0), kutu(0.68, 0.05, 0.3, B, 0, 0.54, 0.3), kutu(0.14, 0.12, 0.08, renkMat("#fff59d"), 0, 0.64, 0.32)); break;
-    case "bere": kafa.add(kutu(0.62, 0.22, 0.56, B, 0, 0.62, 0), kutu(0.64, 0.07, 0.58, renkMat("#f4f1e8"), 0, 0.53, 0), kutu(0.16, 0.14, 0.16, renkMat("#f4f1e8"), 0, 0.8, 0)); break;
-    case "bant": kafa.add(kutu(0.6, 0.08, 0.54, B, 0, 0.46, 0)); break;
-    case "kova": kafa.add(kutu(0.56, 0.2, 0.52, B, 0, 0.64, 0), kutu(0.84, 0.06, 0.8, B, 0, 0.53, 0)); break;
+    case "kasket": kafaBas.add(kutu(0.62, 0.12, 0.56, B, 0, 0.6, -0.01), kutu(0.5, 0.04, 0.22, B, 0, 0.55, 0.35)); break;
+    case "asci": kafaBas.add(kutu(0.5, 0.16, 0.46, B, 0, 0.62, 0), kutu(0.66, 0.3, 0.6, B, 0, 0.84, 0), kutu(0.4, 0.1, 0.4, B, 0, 1.02, 0)); break;
+    case "yazma": kafaBas.add(kutu(0.64, 0.2, 0.58, B, 0, 0.53, -0.02), kutu(0.62, 0.56, 0.12, B, 0, 0.22, -0.24), kutu(0.07, 0.4, 0.4, B, -0.31, 0.28, -0.04), kutu(0.07, 0.4, 0.4, B, 0.31, 0.28, -0.04), kutu(0.16, 0.1, 0.06, B, 0, -0.03, 0.26)); break;
+    case "hasir": kafaBas.add(kutu(1.0, 0.05, 0.96, B, 0, 0.56, 0), kutu(0.52, 0.2, 0.5, B, 0, 0.67, 0), kutu(0.54, 0.06, 0.52, renkMat("#8a5a2c"), 0, 0.62, 0)); break;
+    case "baret": kafaBas.add(kutu(0.64, 0.2, 0.58, B, 0, 0.62, 0), kutu(0.68, 0.05, 0.3, B, 0, 0.54, 0.3), kutu(0.14, 0.12, 0.08, renkMat("#fff59d"), 0, 0.64, 0.32)); break;
+    case "bere": kafaBas.add(kutu(0.62, 0.22, 0.56, B, 0, 0.62, 0), kutu(0.64, 0.07, 0.58, renkMat("#f4f1e8"), 0, 0.53, 0), kutu(0.16, 0.14, 0.16, renkMat("#f4f1e8"), 0, 0.8, 0)); break;
+    case "bant": kafaBas.add(kutu(0.6, 0.08, 0.54, B, 0, 0.46, 0)); break;
+    case "kova": kafaBas.add(kutu(0.56, 0.2, 0.52, B, 0, 0.64, 0), kutu(0.84, 0.06, 0.8, B, 0, 0.53, 0)); break;
     default: break;
   }
   govde.add(kafa);
@@ -644,32 +679,38 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
   return { govde, kafa, kolSol: kollar[0], kolSag: kollar[1], bacaklar, ekstra: [], aletler: undefined, boy: 1.6 };
 }
 
-function insanKur(tur: "oyuncu" | "dukkanci", yuz: THREE.Material): Omit<Karakter, "grup" | "golge" | "tur" | "evre"> {
+/**
+ * 🧒 Oyuncu ve eski dükkâncı. Oyuncunun iki görünümü var (`lib/karakter.ts`, kullanıcı 8 Aralık 2026):
+ *  · **mim**: ana sayfadaki Mim — krem gömlek, zümrüt yelek, lacivert pantolon, altın şeritli yeşil takke.
+ *  · **kiz**: başörtülü kız — uzun kollu krem gömlek, bileğe inen bol zümrüt elbise, gül başörtüsü (saç yok).
+ * İskelet (bacak/kol pivotları, kafa, alet yuvaları) ikisinde de AYNI: yürüyüş, eylem ve aletler değişmez.
+ */
+function insanKur(tur: "oyuncu" | "dukkanci", yuz: THREE.Material, gorunum: OyuncuGorunum = "mim"): Omit<Karakter, "grup" | "golge" | "tur" | "evre"> {
   const govde = new THREE.Group();
-  const tulum = tur === "oyuncu" ? "#3f6fd8" : "#6b5a48";
-  const gomlek = tur === "oyuncu" ? "#e45b4b" : "#5aa86a";
-  const ten = tur === "oyuncu" ? "#ffd9b8" : "#f7cfa8";
+  const oy = tur === "oyuncu", kiz = oy && gorunum === "kiz";
+  const alt = oy ? (kiz ? KIZ_RENK.elbise : MIM_RENK.pantolon) : "#6b5a48";
+  const gomlek = oy ? MIM_RENK.gomlek : "#5aa86a";
+  const ten = oy ? MIM_RENK.ten : "#f7cfa8";
   const bacaklar = [-0.1, 0.1].map((x) => pivot(x, 0.42, 0,
-    kutu(0.17, 0.42, 0.2, renkMat(tulum), 0, -0.21, 0),
+    kutu(kiz ? 0.15 : 0.17, 0.42, kiz ? 0.17 : 0.2, renkMat(alt), 0, -0.21, 0),
     kutu(0.19, 0.09, 0.25, renkMat("#5a3a24"), 0, -0.38, 0.02)));
   const kollar = [-0.29, 0.29].map((x) => pivot(x, 0.82, 0,
     kutu(0.13, 0.36, 0.15, renkMat(gomlek), 0, -0.16, 0),
     kutu(0.13, 0.1, 0.15, renkMat(ten), 0, -0.38, 0)));
   govde.add(...bacaklar, ...kollar);
   govde.add(kutu(0.44, 0.44, 0.27, renkMat(gomlek), 0, 0.64, 0));
-  govde.add(kutu(0.32, 0.26, 0.03, renkMat(tur === "oyuncu" ? tulum : "#f4f1e8"), 0, 0.58, 0.14));
-  if (tur === "oyuncu") {
-    for (const x of [-0.12, 0.12]) govde.add(kutu(0.06, 0.2, 0.03, renkMat(tulum), x, 0.78, 0.14));
-    govde.add(kutu(0.05, 0.05, 0.03, renkMat("#f2c94c"), -0.12, 0.69, 0.16), kutu(0.05, 0.05, 0.03, renkMat("#f2c94c"), 0.12, 0.69, 0.16));
-  }
   const kafa = pivot(0, 0.86, 0, yuzluKutu(0.56, 0.52, 0.5, ten, yuz, 0, 0.26, 0));
-  const sac = tur === "oyuncu" ? "#6b3f22" : "#c7c7c7";
-  kafa.add(kutu(0.58, 0.36, 0.12, renkMat(sac), 0, 0.33, -0.21));
-  if (tur === "oyuncu") {
-    kafa.add(kutu(0.86, 0.05, 0.82, renkMat("#f2c94c"), 0, 0.54, 0));
-    kafa.add(kutu(0.52, 0.2, 0.5, renkMat("#f5d36a"), 0, 0.66, 0));
-    kafa.add(kutu(0.53, 0.06, 0.51, renkMat("#e0503f"), 0, 0.59, 0));
+  if (kiz) {
+    uzunEtekEkle(govde, KIZ_RENK.elbise);
+    basortuEkle(kafa, govde, KIZ_RENK.basortu);
+  } else if (oy) {
+    // Mim: zümrüt yelek (önü açık, krem gömlek görünür), kahve saç, altın şeritli yeşil takke.
+    govde.add(kutu(0.46, 0.4, 0.29, renkMat(MIM_RENK.yelek), 0, 0.66, -0.005), kutu(0.12, 0.36, 0.03, renkMat(MIM_RENK.gomlek), 0, 0.66, 0.145));
+    kafa.add(kutu(0.58, 0.36, 0.12, renkMat(MIM_RENK.sac), 0, 0.33, -0.21), kutu(0.58, 0.05, 0.52, renkMat(MIM_RENK.sac), 0, 0.535, 0));
+    kafa.add(kutu(0.5, 0.16, 0.48, renkMat(MIM_RENK.takke), 0, 0.64, 0), kutu(0.52, 0.05, 0.5, renkMat(MIM_RENK.serit), 0, 0.575, 0));
   } else {
+    govde.add(kutu(0.32, 0.26, 0.03, renkMat("#f4f1e8"), 0, 0.58, 0.14));
+    kafa.add(kutu(0.58, 0.36, 0.12, renkMat("#c7c7c7"), 0, 0.33, -0.21));
     kafa.add(kutu(0.6, 0.14, 0.54, renkMat("#e9dcc0"), 0, 0.56, 0));
     kafa.add(kutu(0.62, 0.04, 0.3, renkMat("#e9dcc0"), 0, 0.5, 0.36));
   }
@@ -685,6 +726,36 @@ function insanKur(tur: "oyuncu" | "dukkanci", yuz: THREE.Material): Omit<Karakte
     aletler = { capa, kova, kese, sepet };
   }
   return { govde, kafa, kolSol: kollar[0], kolSag: kollar[1], bacaklar, ekstra: [], aletler, boy: 1.6 };
+}
+
+/**
+ * 🧒 Karakter seçme penceresi için oyuncunun önden resmi (PNG veri adresi). Geçici bir çizici kurulur ve hemen
+ * bırakılır (`forceContextLoss`): pencere açıkken oyunun kendi WebGL bağlamına ek yük kalmasın.
+ */
+export function oyuncuOnizlemeResmi(g: OyuncuGorunum, boyut = 220): string {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  try {
+    r.setSize(boyut, boyut);
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene();
+    sc.add(new THREE.AmbientLight(0xffffff, 1.6));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.4); dl.position.set(1.5, 3, 4); sc.add(dl);
+    const doku = pikselDoku(yuzDokusu(g === "kiz" ? "oyuncuKiz" : "oyuncu"));
+    const yuz = new THREE.MeshLambertMaterial({ map: doku });
+    const p = insanKur("oyuncu", yuz, g);
+    p.govde.rotation.y = -0.35;
+    sc.add(p.govde);
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    cam.position.set(0, 1.0, 3.6); cam.lookAt(0, 0.78, 0);
+    r.render(sc, cam);
+    const url = r.domElement.toDataURL("image/png");
+    yuz.dispose(); doku.dispose();
+    return url;
+  } catch {
+    return "";
+  } finally {
+    r.dispose(); r.forceContextLoss();
+  }
 }
 
 function pitirKur(tur: PitirId, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" | "tur" | "evre"> {
@@ -1807,9 +1878,27 @@ export class CiftlikSahne {
     return { ...p, tur: "dukkanci", grup, golge, evre: Math.random() * 10 };
   }
 
+  /**
+   * 🧒 Oyuncunun görünümü değişince (Mim ↔ başörtülü kız) karakter YERİNDE yeniden kurulur: konum, yön ve
+   * görünürlük taşınır, siluet yeniden eklenir; çarpma parlamasının malzeme kopyaları eski modele aitti, atılır.
+   */
+  oyuncuGorunumYenile() {
+    const eski = this.oyuncu;
+    const yeni = this.karakterOlustur("oyuncu");
+    siluetEkle(yeni.govde);
+    yeni.grup.position.copy(eski.grup.position);
+    yeni.grup.rotation.copy(eski.grup.rotation);
+    yeni.grup.visible = eski.grup.visible;
+    yeni.evre = eski.evre;
+    this.scene.remove(eski.grup);
+    this.oyuncu = yeni;
+    this.oyuncuIsik = null;
+  }
+
   private karakterOlustur(tur: KarakterTuru): Karakter {
     let p: Omit<Karakter, "grup" | "golge" | "tur" | "evre">;
-    if (tur === "oyuncu" || tur === "dukkanci") p = insanKur(tur, this.yuz(tur));
+    if (tur === "oyuncu") { const g = oyuncuGorunumu(); p = insanKur(tur, this.yuz(g === "kiz" ? "oyuncuKiz" : "oyuncu"), g); }
+    else if (tur === "dukkanci") p = insanKur(tur, this.yuz(tur));
     else if (tur === "tavuk" || tur === "inek") {
       this.inekMat ??= new THREE.MeshLambertMaterial({ map: pikselDoku(inekDokusu()) });
       p = hayvanKur(tur, this.yuz(tur), this.inekMat);
