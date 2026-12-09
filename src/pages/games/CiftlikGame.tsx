@@ -4016,7 +4016,7 @@ function CiftlikOyunu() {
         if (!sonuc) break;
         s.eylemOynat("capa"); SES.kaz(); sfx("topla"); bitti();
         s.parcacik("toprak", wx, ZEMIN_Y + 0.5, wz, 12);
-        ucur(wx, ZEMIN_Y + 1.6, wz, sonuc.odun ? `+${sonuc.odun} 🪵` : sonuc.tas ? `+${sonuc.tas} 🪨` : sonuc.saman ? `+${sonuc.saman} 🌾` : "✨", "#ffd9a0");
+        ucur(wx, ZEMIN_Y + 1.6, wz, sonuc.odun ? `+${sonuc.odun} 🪵` : sonuc.tas ? `+${sonuc.tas} 🪨` : sonuc.saman ? `+${sonuc.saman} 🍃` : "✨", "#ffd9a0");
         s.dinamikYenile(d);
         sonrasi(once); kaydet(); tazele();
         break;

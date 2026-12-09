@@ -32,7 +32,7 @@ export type { YabaniBoy } from "./_ciftlikKutukBicim";
 export type YabaniTur = "ot" | "cali" | "tas" | "kutuk" | "kaya";
 export const YABANI: Record<YabaniTur, { ikon: string; ad: string; adEn: string; odun: number; tas: number; saman?: number; alet?: "balta" | "kazma" }> = {
   ot: { ikon: "🍃", ad: "Ot", adEn: "Weeds", odun: 0, tas: 0 },
-  // 🌾 Çalı ODUN vermez, sepete SAMAN verir (kullanıcı, 9 Aralık 2026: "çalıdan kütük olmaz ki… saman falan olsun").
+  // 🍃 Çalı ODUN vermez, sepete SAMAN verir (kullanıcı, 9 Aralık 2026: "çalıdan kütük olmaz ki… saman falan olsun").
   cali: { ikon: "🌿", ad: "Çalı", adEn: "Bush", odun: 0, tas: 0, saman: 1 },
   tas: { ikon: "🪨", ad: "Taş", adEn: "Stone", odun: 0, tas: 2 },
   kutuk: { ikon: "🪵", ad: "Kütük", adEn: "Log", odun: 4, tas: 0, alet: "balta" },

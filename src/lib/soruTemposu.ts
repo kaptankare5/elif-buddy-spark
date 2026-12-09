@@ -61,7 +61,7 @@
 
 // ⚠️ TEMPO SIKLAŞTIRILDI (kullanıcı, 9 Aralık 2026: "elma topladım, hiç soru sormadı… soru sayısı çok az" ve
 // "1. öncelik öğretme"): ilk sorusuz süre 1.5 → 0.5 dk, ısınma 0.3 → 0.6 (tam tempoya 12 → 6 dk), tanışma 0.7 → 0.85,
-// en uzun bekleme 240 → 150 sn, günlük doz tabanı yaklaşık 2.5 katı (5-6 yaş 6 → 15). Kayıtlı doz `dozKur`
+// en uzun bekleme 240 → 150 sn (yalnız Otomatik), günlük doz tabanı yaklaşık 2.5 katı (5-6 yaş 6 → 15). Kayıtlı doz `dozKur`
 // içinde yeni tabana kelepçelenir — eski cihazlar da kendiliğinden yükselir. "Önce oyun" ilkesi duruyor, yalnız kısaldı.
 
 import { getActiveStudentScope, getNamespaceStats } from "@/data/srs";
@@ -83,7 +83,9 @@ export type SoruKaynagi = "araya" | "kapi";
 
 /** Dengeli tempoda araya giren iki soru arası (sn); yoğunluk I ile bölünür. */
 export const TABAN_BEKLEME_SN = 60;
-export const BEKLEME_SINIR = { az: 20, cok: 150 } as const;
+export const BEKLEME_SINIR = { az: 20, cok: 240 } as const;
+/** Otomatik kipin en uzun beklemesi (9 Aralık 2026: 240 → 150). Velinin elle seçtiği kiplerde `BEKLEME_SINIR.cok` (240) kalır. */
+export const BEKLEME_OTOMATIK_COK = 150;
 /** Bu kadar etkin olmayan süre (sn) oturumu bitirir — sonraki giriş yeniden ısınır. */
 export const OTURUM_ARA_SN = 20 * 60;
 /** Otomatik: oturumun ilk bu kadar etkin dakikası araya giren sorusuz (önce oyun). */
@@ -287,8 +289,8 @@ export function yogunluk(d: TempoDurum, mod: SoruSikligi, now: number): number {
   return kelepce(0.15, 1.6, I);
 }
 
-export function beklemeSn(I: number): number {
-  return kelepce(BEKLEME_SINIR.az, BEKLEME_SINIR.cok, TABAN_BEKLEME_SN / I);
+export function beklemeSn(I: number, mod: SoruSikligi = "otomatik"): number {
+  return kelepce(BEKLEME_SINIR.az, mod === "otomatik" ? BEKLEME_OTOMATIK_COK : BEKLEME_SINIR.cok, TABAN_BEKLEME_SN / I);
 }
 
 /**
@@ -300,7 +302,7 @@ export function izinVar(d: TempoDurum, mod: SoruSikligi, now: number, kaynak: So
   if (kaynak === "kapi") return true;
   if (mod === "otomatik" && oturumDk(d, now) < ILK_SORU_DK) return false;
   const I = yogunluk(d, mod, now);
-  if (d.sonSoru > 0 && now - d.sonSoru < beklemeSn(I) * 1000) return false;
+  if (d.sonSoru > 0 && now - d.sonSoru < beklemeSn(I, mod) * 1000) return false;
   if (sans < 1) return rnd() < Math.min(0.9, sans * I);
   return true;
 }
@@ -656,7 +658,7 @@ export function ozet(d: TempoDurum, mod: SoruSikligi, now: number, digerKaynak =
   const evre: TempoEvre = yuk >= tavan ? "tavan" : d.geri < 0.9 || sikilma ? "geri" : mod !== "otomatik" ? "sabit"
     : kolay ? "inis" : dk < ISINMA_DK ? "isinma" : "tam";
   return {
-    mod, yogunluk: I, beklemeSn: beklemeSn(I), evre, oturumDk: dk, egilim: egilim(d, now),
+    mod, yogunluk: I, beklemeSn: beklemeSn(I, mod), evre, oturumDk: dk, egilim: egilim(d, now),
     bugunSoru: bugunSoruSayisi(d, now), bugunOyun: bugunOyunSayisi(d, now), tavan,
     ilkDakika: mod === "otomatik" && dk < ILK_SORU_DK, digerKaynak,
     yuk, kolay, sikilma, sonKarar: d.dozGecmis?.at(-1)?.karar ?? null,

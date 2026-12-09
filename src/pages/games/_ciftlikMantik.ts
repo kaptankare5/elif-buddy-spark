@@ -221,7 +221,8 @@ export const URUNLER: Record<UrunId, { ad: string; adEn: string; ikon: string; f
   yun: { ad: "Yün", adEn: "Wool", ikon: "🧶", fiyat: 20 },
   bal: { ad: "Bal", adEn: "Honey", ikon: "🍯", fiyat: 30 },
   // 🌾 Çalı kesilince sepete saman gelir (kullanıcı, 9 Aralık 2026: "çalıdan kütük olmaz… saman falan olsun"). Manav alır.
-  saman: { ad: "Saman", adEn: "Hay", ikon: "🌾", fiyat: 2 },
+  // ⚠️ İkon 🍃: 🌾 Buğday'ın. Saman YENMEZ, defterde keşif açmaz, şenlik siparişi olmaz.
+  saman: { ad: "Saman", adEn: "Hay", ikon: "🍃", fiyat: 2 },
 } as Record<UrunId, { ad: string; adEn: string; ikon: string; fiyat: number }>;
 export const yemekMi = (u: string): u is YemekId => u in YEMEKLER;
 
@@ -1182,7 +1183,7 @@ export function parlakHasatBitir(d: CiftlikDurum, urun: UrunId, dogru: boolean):
 export function sepeteEkle(d: CiftlikDurum, anahtar: string, n: number) {
   d.sepet[anahtar] = (d.sepet[anahtar] ?? 0) + n;
   if (d.sepet[anahtar] <= 0) delete d.sepet[anahtar];
-  if (n > 0) {
+  if (n > 0 && anahtarCoz(anahtar).urun !== "saman") {
     const { urun } = anahtarCoz(anahtar);
     kesfet(d, yemekMi(urun) ? `yemek:${urun}` : `urun:${urun}`);
   }
@@ -1230,7 +1231,7 @@ export interface DukkanUrunu {
  * Eskiden her şey yalnız altınla alınıyordu ve altın yalnız uyuyarak birikiyordu: hiç madene inmeyen
  * oyuncu bütün aletleri alıyordu (bot ölçümü: uykucu bot 1. saatte dengelinin 3,3 katı altın kazanıyor,
  * maden kazanca hiçbir şey katmıyordu). Artık ilerleme altınla SATIN ALINAMAZ; maden gündüz işidir.
- * ⚠️ Mağara ⭐3'te açılır: ⭐3'ten önce alınabilenler (büyük kova, 8×6 tarla) maden İSTEMEZ.
+ * ⚠️ Mağara artık baştan açık (eskiden ⭐3): ⭐3'ten önce alınabilenler (büyük kova, 8×6 tarla) maden İSTEMEZ.
  * ⚠️ Altın fiyatları değişmedi (görev benzetiminin süresi korunsun); sayılar BAŞLANGIÇ DEĞERİ.
  */
 export const DUKKAN_MADEN: Partial<Record<DukkanId, Bedel>> = {
@@ -1852,6 +1853,7 @@ export function senlikSiparisi(d: CiftlikDurum): Siparis {
   if (u === "elma") {
     const sepette = (Object.keys(d.sepet).map((a) => anahtarCoz(a).urun) as UrunId[])
       .concat(Object.keys(olgun) as UrunId[])
+      .filter((x) => x !== "saman")
       .sort((a, b) => var_(b) - var_(a))[0];
     if (sepette && var_(sepette) >= 2) u = sepette;
   }
@@ -3019,7 +3021,7 @@ export function enerjiHarca(d: CiftlikDurum, is: EnerjiIs, zorla = false): boole
 export const yorgunMu = (d: CiftlikDurum) => d.enerji.deger <= 1e-6;
 /** Yenebilir mi: yemekler, ekinler, meyveler, elma, süt, bal (çiğ yumurta ve yün değil). */
 export function yenebilirMi(u: UrunId): boolean {
-  if (u === "yumurta" || u === "yun") return false;
+  if (u === "yumurta" || u === "yun" || u === "saman") return false;
   return u in URUNLER;
 }
 /**

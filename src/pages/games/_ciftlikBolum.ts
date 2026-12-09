@@ -27,7 +27,7 @@ export const BOLUMLER: Bolum[] = [
     anitHedefi("cesme"),
   ] },
   { no: 2, ikon: "⛏️", ad: "Dağın Kalbi", adEn: "Heart of the Mountain", anit: "kopru", hedefler: [
-    { ikon: "⛏️", metin: "Köydeki madeni aç (⭐3)", metinEn: "Open the mine in the village (⭐3)", tamam: (d) => d.magara.acik },
+    { ikon: "⛏️", metin: "Köydeki madeni aç", metinEn: "Open the mine in the village", tamam: (d) => d.magara.acik },
     { ikon: "🪜", metin: "Madende 10. kata in", metinEn: "Go down to floor 10 in the mine", tamam: (d) => d.magara.enDerin >= 10 },
     { ikon: "⛏️", metin: "Bakır kazma yap", metinEn: "Make a copper pickaxe", tamam: (d) => d.magara.kazma >= 2 },
     { ikon: "🪓", metin: "Bakır balta yap", metinEn: "Make a copper axe", tamam: (d) => d.aletler.balta >= 2 },
