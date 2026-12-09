@@ -2060,17 +2060,22 @@ function CiftlikOyunu() {
   const madenSoruBaslat = useCallback((i: number) => {
     const d = durumRef.current, s = sahneRef.current;
     if (!s || !s.magarada || madenSoruRef.current) return;
+    // ⚠️ YILDIZLI TAŞ BİR "KAPI"DIR, araya giren soru DEĞİL (kullanıcı, 9 Aralık 2026: "maden 2 kat indim,
+    // 1 kere soru sormadı… 1. öncelik öğretme"). Çocuk parlayan taşı görüp KENDİSİ gidip vuruyor; eskiden
+    // tempo ("araya") izin vermeyince yıldız sessizce sönüyordu — oturumun ilk 1.5 dakikası ve sorular
+    // arası 4 dakikaya varan bekleme yüzünden iki katlık kazıda hiç soru çıkmıyordu. Sinema sürerken
+    // yıldız SÖNMEZ, sonraki vuruşta sorulur.
+    if (!soruAcilabilir({ sinema: !!gosteriRef.current })) return;
     soruTasiBitti(d, i);
     katRef.current = gunceKat(d);
     const k = katRef.current;
     if (!k) return;
     s.magaraKur(k, d.magara.bocek);
-    const izin = soruAcilabilir({ sinema: !!gosteriRef.current }) && (soruZorlaRef.current || soruIzni("araya"));
     soruZorlaRef.current = false;
-    const q = izin ? soruKur(lang, 3) : null;
+    const q = soruIzni("kapi") ? soruKur(lang, 3) : null;
     const p = s.magaraDunya(i);
     if (!q) {
-      // Soru yok (tempo izin vermedi / havuz boş): PATLAMA DA YOK. Kullanıcı (11 Kasım 2026): *"patlama sadece
+      // Soru yok (havuz boş): PATLAMA DA YOK. Kullanıcı (11 Kasım 2026): *"patlama sadece
       // soru sorarken olması lazım… sürekli patlama"*. Yıldız söner, taş sıradan taş olarak kırılmayı bekler.
       return;
     }

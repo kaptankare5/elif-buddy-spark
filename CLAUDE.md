@@ -8,7 +8,7 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 543 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+**tsc 0 hata · vitest 544 geçti / 2 atlandı · eslint 38 sorun (15 hata,
 23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
@@ -1235,6 +1235,9 @@ glifi çizer). Resme yapılabilen her şey (kırmak, ezmek, yemek, kafasına bas
   konup KAZMAYLA kırılıyordu. Madende artık **köstebek sorusu** (`_ciftlikKostebek.tsx`): yıldızlı taştan
   madenci köstebek çıkar, kartlar HAVADA (ekran katmanı, taşa bağlı), çocuk karta DOKUNUR; doğruda köstebek
   `KOSTEBEK_KAZI` (3.2) yarıçapta kazar — kazıyı kolaylaştıran yardımcı. Bekçi `kostebek.test.ts`.
+  ⚠️ **YILDIZLI TAŞ "KAPI" SORUSUDUR** (kullanıcı, 9 Aralık 2026: "2 kat indim, 1 kere soru sormadı… 1. öncelik
+  öğretme"). "araya" iken tempo (ilk 1.5 dk sorusuz, sorular arası 4 dk'ya varan bekleme) izin vermeyince yıldız
+  SESSİZCE sönüyordu. Çocuk taşı kendisi seçip vurduğu için artık hiç kısılmaz; sinema sürerken yıldız sönmez.
   ⚠️ AYNI SORUN HÂLÂ VAR: kelime dövüşü ("doğru resmin kafasına ZIPLA") ve altın elma tablası (harfin
   altındaki diske BAS). Hasat/hayvan sorularında kart havada, temiz sayıldı. Bkz. "DİNÎ HASSASİYET" bölümü.
 - ⚠️ **HAFIZA'DA SÜPER MOD = SES↔RESİM** (kullanıcı fikri): çift artık iki

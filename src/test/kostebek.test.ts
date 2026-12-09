@@ -26,6 +26,14 @@ describe("köstebek sorusu (maden)", () => {
     expect(govde("madenCevapla")).toMatch(/KOSTEBEK_KAZI/);
   });
 
+  it("yıldızlı taş KAPI sorusudur: tempo onu kısamaz (9 Aralık 2026: 2 katta hiç soru gelmedi)", () => {
+    const g = govde("madenSoruBaslat");
+    expect(g).toMatch(/soruIzni\("kapi"\)/);
+    expect(g).not.toMatch(/soruIzni\("araya"\)/);
+    // Sinema sürerken yıldız sönmez: kontrol, yıldızı tüketen çağrıdan ÖNCE.
+    expect(g.indexOf("soruAcilabilir(")).toBeLessThan(g.indexOf("soruTasiBitti("));
+  });
+
   it("köstebeğin kazısı eski doğru taş patlamasından geniş", () => {
     const say = (r: number) => patlamaHalkalari(hix(20, 20), r).flat().length;
     expect(KOSTEBEK_KAZI).toBeGreaterThan(PATLAMA_BUYUK);
