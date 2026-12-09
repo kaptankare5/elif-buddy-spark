@@ -40,7 +40,7 @@ import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
 import { useSecenekTuslari } from "@/lib/klavye";
 import { bulutKayitOyunu } from "@/lib/bulutIlerleme";
 import { EmojiView } from "@/components/EmojiView";
-import { KostebekSoru } from "./_ciftlikKostebek";
+import { kostebekYerleri, kostebekTemas, kostebekKilidi } from "./_ciftlikKostebek";
 import { OkunurMetin } from "@/components/OkunurMetin";
 import { adi, type IkiDil } from "./_ciftlikDil";
 import type { ContentItem, Lang } from "@/data/types";
@@ -156,7 +156,7 @@ import { KAYNAKLAR, KAYNAK_SIRASI, KOY_KUTUKLERI, bedelGirdileri, bedelIkon, bed
 import { sahneGor, acilisGerekli, anitSahnesi, dostSahnesi, dostSahneKimligi, bekleyenDostSahneleri, KONUSANLAR } from "./_ciftlikHikaye";
 import { pitirSozu } from "./_ciftlikPitirSoz";
 import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dostOlayi, dostDonusYolu, ciftlikIzgarasi, olayAlani, OLAY_KOKEN, olayBaslat, olayIlerle, olayDokun, olayGec, olayOdak, olayDonusYolu, olayUcusYolu, durgunMu, soruAcilabilir, kardanGosteriOlayi, kardanGostereniSec, kaideDisiDonusYolu, kartopuCanlanmaOlayi, canlanmaInisi, CANLANMA_ISARET, KARDAN_GOSTERI_NESNE, type Olay, type OlayOynatici, type OlayReplik, type BantReplik, OLAY_TAZE_SN } from "./_ciftlikOlay";
-import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart } from "./_ciftlikHasatSoru";
+import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta } from "./_ciftlikHasatSoru";
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BOLUMLER as YOL_BOLUMLERI, aktifBolum, bolumIlerleme, bitenBolumSayisi, bolumKontrol, bolumOdulu, siradakiHedef } from "./_ciftlikBolum";
@@ -351,10 +351,12 @@ interface MadenSoru {
   /** 🐔 Hayvan sorusu: kartlar ürünü hazır bu hayvanların başında (şık sırasıyla; `_ciftlikHayvanSoru.ts`). */
   hayvan?: HayvanKart[];
   /**
-   * 🐾 Köstebek sorusu (madende yıldızlı taş): Elif Ba harfi taşın üstüne konup kazmayla VURULMAZ — kartlar
-   * köstebeğin üstünde HAVADA durur (ekran katmanı, `KostebekSoru`), çocuk karta DOKUNUR. `hucreler` boş.
+   * 🐾 Köstebek sorusu (madende yıldızlı taş; `_ciftlikKostebek.ts`): Elif Ba harfi taşın üstüne konup kazmayla
+   * VURULMAZ — madenin zemininde yuvalardan köstebekler çıkar, kart her birinin başının üstünde (3B sahne), çocuk
+   * KOŞUP doğru köstebeğe VARIR. `yer` yuva ortaları (dünya, şık sırasıyla); `kilit` ses biterken yanında
+   * durulan köstebekler (uzaklaşmadan sayılmaz). `hucreler` boş.
    */
-  kostebek?: { secilen: number | null };
+  kostebek?: { secilen: number | null; yer: Array<{ x: number; z: number }>; kilit: Set<number> };
   baslangic: number; acik: boolean; acikAt: number | null;
   bitti: boolean; dogru: boolean | null;
   sesNo: number; sesBitis: number | null;
@@ -2066,27 +2068,32 @@ function CiftlikOyunu() {
     // arası 4 dakikaya varan bekleme yüzünden iki katlık kazıda hiç soru çıkmıyordu. Sinema sürerken
     // yıldız SÖNMEZ, sonraki vuruşta sorulur.
     if (!soruAcilabilir({ sinema: !!gosteriRef.current })) return;
+    // 🐾 Köstebek yuvaları yıldız tüketilmeden ÖNCE aranır: dar bir tünelde yer yoksa yıldız SÖNMEZ, çocuk
+    // açıklığa çıkınca sonraki vuruşta sorulur.
+    const k0 = gunceKat(d);
+    const yuvalar = k0 ? kostebekYerleri(k0, s.oyuncuX - MAGARA.x0, s.oyuncuZ - MAGARA.z0, i, 3) : [];
+    if (yuvalar.length < 2) return;
     soruTasiBitti(d, i);
     katRef.current = gunceKat(d);
     const k = katRef.current;
     if (!k) return;
     s.magaraKur(k, d.magara.bocek);
     soruZorlaRef.current = false;
-    const q = soruIzni("kapi") ? soruKur(lang, 3) : null;
+    const q = soruIzni("kapi") ? soruKur(lang, yuvalar.length) : null;
     const p = s.magaraDunya(i);
     if (!q) {
       // Soru yok (havuz boş): PATLAMA DA YOK. Kullanıcı (11 Kasım 2026): *"patlama sadece
       // soru sorarken olması lazım… sürekli patlama"*. Yıldız söner, taş sıradan taş olarak kırılmayı bekler.
       return;
     }
-    // 🐾 Köstebek çıkar, kartlar HAVADA (ekran katmanı) — taşın üstüne harf konmaz, kazmayla harfe vurulmaz.
+    // 🐾 Yuvalardan köstebekler çıkar, kartlar başlarının üstünde — taşın üstüne harf konmaz, harfe vurulmaz.
+    const yer = yuvalar.slice(0, q.secenekler.length).map((h) => s.magaraDunya(h));
     const m: MadenSoru = {
-      no: ++soruNoRef.current, s: q, yildiz: i, hucreler: [], kat: d.magara.kat ?? 0, kostebek: { secilen: null },
+      no: ++soruNoRef.current, s: q, yildiz: i, hucreler: [], kat: d.magara.kat ?? 0, kostebek: { secilen: null, yer, kilit: new Set() },
       baslangic: performance.now(), acik: false, acikAt: null, bitti: false, dogru: null, sesNo: 0, sesBitis: null,
     };
     madenSoruRef.current = m;
-    s.parcacik("parilti", p.x, ZEMIN_Y + 1, p.z, 22);
-    s.parcacik("altin", p.x, ZEMIN_Y + 0.9, p.z, 12);
+    s.kostebekSoruKur(yer, q.secenekler.map((o) => kartResmi(o.emoji ?? "")), p);
     soruSoruldu();
     SES.yildizPatla();
     madenHudYaz(m);
@@ -2336,25 +2343,29 @@ function CiftlikOyunu() {
     m.dogru = dogru;
     s.madenSoruSonuc(n, dogruI);
     if (m.kostebek) {
-      // 🐾 Köstebek: doğruysa sevinir, dalar ve GENİŞ bir alanı kazar; yanlışta ceza yok — doğru kart yeşil,
-      // harf bir daha söylenir, köstebek biraz kazıp gider.
+      // 🐾 Köstebek: doğruysa sevinip zıplar, yıldızlı taşa dalar ve GENİŞ bir alanı kazar; yanlışta ceza yok —
+      // varılan köstebek yuvasına iner, doğru kart yeşil, harf bir daha söylenir, doğru köstebek biraz kazar.
       m.kostebek.secilen = n;
       const p = s.magaraDunya(m.yildiz);
+      m.kostebek.yer.forEach((_, j) => { if (j !== dogruI) s.kostebekDurum(j, "in"); });
       if (dogru) {
         sfx("kutlama"); mutluZipla(3.4);
+        s.kostebekDurum(n, "sevin");
+        setTimeout(() => { if (madenSoruRef.current === m) s.kostebekDurum(n, "dal", p); }, 650);
         setTimeout(() => {
           if (madenSoruRef.current !== m) return;
           madenPatlat(m.yildiz, true, KOSTEBEK_KAZI);
           ucur(p.x, ZEMIN_Y + 2.2, p.z, t3(M3.kostebekDogru, lang), "#ffd84a");
           madenKapat(m, 1100);
-        }, 700);
+        }, 1300);
       } else {
         setTimeout(() => { if (madenSoruRef.current === m) void playItem(m.s.hedef); }, 650);
+        setTimeout(() => { if (madenSoruRef.current === m) s.kostebekDurum(dogruI, "dal", p); }, 1900);
         setTimeout(() => {
           if (madenSoruRef.current !== m) return;
           madenPatlat(m.yildiz, false);
           madenKapat(m, 900);
-        }, 2300);
+        }, 2550);
       }
       madenHudYaz(m);
       sonrasi(once);
@@ -2403,6 +2414,11 @@ function CiftlikOyunu() {
     s.madenSoruSonuc(null, dogruI);
     soruZamanAsimi();
     void playItem(m.s.hedef);
+    if (m.kostebek) {
+      const y = s.magaraDunya(m.yildiz);
+      m.kostebek.yer.forEach((_, j) => { if (j !== dogruI) s.kostebekDurum(j, "in"); });
+      setTimeout(() => { if (madenSoruRef.current === m) s.kostebekDurum(dogruI, "dal", y); }, 900);
+    }
     setTimeout(() => {
       if (madenSoruRef.current !== m) return;
       madenPatlat(m.kostebek ? m.yildiz : m.hucreler[dogruI], false);
@@ -2410,15 +2426,6 @@ function CiftlikOyunu() {
     }, 1500);
     madenHudYaz(m);
   }, [madenHudYaz, madenKapat, madenPatlat]);
-  /** 🐾 Köstebek katmanı: yıldızlı taşın ekran konumu (her karede okunur) ve şıkların açılış anı. */
-  const kostebekKonum = useCallback(() => {
-    const m = madenSoruRef.current, s = sahneRef.current;
-    if (!m?.kostebek || !s || !s.magarada) return null;
-    const p = s.magaraDunya(m.yildiz);
-    return s.ekranKonumu(p.x, ZEMIN_Y + 1.05, p.z);   // taşın tepesi: köstebek taşın ÜSTÜNDE oturur
-  }, []);
-  const tuvalKutusu = useCallback(() => canvasRef.current?.getBoundingClientRect() ?? null, []);
-  const kostebekAcikAt = useCallback(() => madenSoruRef.current?.acikAt ?? null, []);
   const madenTekrar = useCallback(() => {
     const m = madenSoruRef.current;
     if (!m || m.bitti) return;
@@ -5763,6 +5770,8 @@ function CiftlikOyunu() {
         const simdi = performance.now();
         if (!mq.acik && soruAcikMi({ simdi, baslangic: mq.baslangic, sesBitis: mq.sesBitis })) {
           mq.acik = true; mq.acikAt = simdi; s.madenSoruAc(); SES.tabla(); madenHudYaz(mq);
+          // 🐾 Ses biterken yanında durulan köstebek sayılmaz: çocuk uzaklaşıp yeniden gelmeli.
+          if (mq.kostebek) { const t = kostebekTemas(mq.kostebek.yer, s.oyuncuX, s.oyuncuZ); if (t >= 0) mq.kostebek.kilit = new Set([t]); }
         } else if (mq.acik && mq.acikAt !== null) {
           if (mq.tarla) {
             // Süre doldu ya da doğru ekin artık olgun değil (yardımcı topladı, gün döndü): soru kapanır.
@@ -5775,6 +5784,13 @@ function CiftlikOyunu() {
           } else if (mq.yaratik) { if (simdi - mq.acikAt > MADEN_SORU_SURE_MS) dovusZaman(); }
           else {
             const y = s.magaraDunya(mq.yildiz);
+            // 🐾 Cevap köstebeğe VARMAKTIR (kilitli olan hariç).
+            const kb = mq.kostebek;
+            if (kb) {
+              kb.kilit = kostebekKilidi(kb.kilit, kb.yer, s.oyuncuX, s.oyuncuZ);
+              const t = kostebekTemas(kb.yer, s.oyuncuX, s.oyuncuZ);
+              if (t >= 0 && !kb.kilit.has(t)) madenCevapla(t);
+            }
             if (simdi - mq.acikAt > MADEN_SORU_SURE_MS || Math.hypot(y.x - s.oyuncuX, y.z - s.oyuncuZ) > MADEN_SORU_UZAK) madenZaman();
           }
         }
@@ -6059,7 +6075,7 @@ function CiftlikOyunu() {
       // 🎯 Seçilecek şık önceden parlar (tarlada kartlı ekin, madende kartlı taş).
       {
         const hq = madenSoruRef.current;
-        s.madenSoruSeciliAyarla(!hq || hq.bitti ? -1 : hq.tarla && hd?.tur === "kare" ? hq.tarla.findIndex((c) => c.x === hd.x && c.z === hd.z) : hq.hayvan && hd?.tur === "hayvan" ? hq.hayvan.findIndex((c) => c.id === hd.id) : hd?.tur === "magara" ? hq.hucreler.indexOf(hd.i) : -1);
+        s.madenSoruSeciliAyarla(!hq || hq.bitti ? -1 : hq.tarla && hd?.tur === "kare" ? hq.tarla.findIndex((c) => c.x === hd.x && c.z === hd.z) : hq.hayvan && hd?.tur === "hayvan" ? hq.hayvan.findIndex((c) => c.id === hd.id) : hq.kostebek ? oncelikliNokta(hq.kostebek.yer, s.oyuncuX, s.oyuncuZ, s.yon, 2.2) : hd?.tur === "magara" ? hq.hucreler.indexOf(hd.i) : -1);
       }
       // ⛏️ Madende de: dokunuş / E / tık HANGİ kayaya vuracak, vurmadan önce görünsün. Soru açıkken
       // (şıklar kayaların üstünde) çerçeve SARI — yanlış kayaya vurmak yanlış cevap demek.
@@ -7176,7 +7192,7 @@ function CiftlikOyunu() {
         </div>
       )}
 
-      {madenHud && !madenHud.kostebek && !soru && !modal && (
+      {madenHud && !soru && !modal && (
         <div className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3">
           <div className={cn(
             "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
@@ -7200,22 +7216,6 @@ function CiftlikOyunu() {
         </div>
       )}
 
-      {madenHud?.kostebek && !soru && !modal && (
-        <KostebekSoru
-          key={madenHud.no}
-          konum={kostebekKonum}
-          tuval={tuvalKutusu}
-          secenekler={madenHud.kostebek.secenekler}
-          acik={madenHud.acik}
-          acikAt={kostebekAcikAt}
-          bitti={madenHud.bitti}
-          dogruI={madenHud.kostebek.dogruI}
-          secilen={madenHud.kostebek.secilen}
-          onSec={madenCevapla}
-          onDinle={madenTekrar}
-          dinleEtiket={t3(M3.soruyuTekrar, lang)}
-        />
-      )}
 
       {/* Soru kartı */}
       {soru && (

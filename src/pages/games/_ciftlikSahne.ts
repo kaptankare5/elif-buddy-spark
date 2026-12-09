@@ -4215,6 +4215,94 @@ export class CiftlikSahne {
     this.madenSoruKurNokta(noktalar, resimler, bas, CIFTLIK_KART_OLCEK);
     this.soruHayvanlari = [...idler];
   }
+  // ---- 🐾 KÖSTEBEK SORUSU (madende yıldızlı taş; kurallar `_ciftlikKostebek.ts`) ----------------------
+  /** Yuvalardan başını çıkaran köstebekler (şık sırasıyla); kart her birinin başının üstünde. */
+  private kostebekler: Array<{ grup: THREE.Group; govde: THREE.Group; x: number; z: number; t: number; gec: number; durum: "cik" | "bekle" | "sevin" | "dal" | "in"; hx: number; hz: number }> = [];
+  private static kostebekLamba: THREE.MeshBasicMaterial | undefined;
+  /** Blok köstebek: kahverengi gövde, açık karın, pembe burun ve pençeler, sarı madenci bareti ve feneri. Ön yüzü +z. */
+  private kostebekModeli(): { grup: THREE.Group; govde: THREE.Group } {
+    const grup = new THREE.Group(), govde = new THREE.Group();
+    const toprak = renkMat("#5d4037"), toprak2 = renkMat("#7b5a4a");
+    grup.add(kutu(0.92, 0.12, 0.92, toprak, 0, 0.06, 0), kutu(0.62, 0.08, 0.62, toprak2, 0, 0.15, 0));
+    const kurk = renkMat("#8d6e63"), karin = renkMat("#d7b9a5"), pembe = renkMat("#f48fb1"), goz = renkMat("#1b120e"), baret = renkMat("#ffca28"), siper = renkMat("#ffb300");
+    const lamba = (CiftlikSahne.kostebekLamba ??= new THREE.MeshBasicMaterial({ color: "#fff59d" }));
+    govde.add(
+      kutu(0.5, 0.52, 0.44, kurk, 0, 0.32, 0),
+      kutu(0.3, 0.3, 0.02, karin, 0, 0.26, 0.225),
+      kutu(0.13, 0.1, 0.09, renkMat("#ec407a"), 0, 0.38, 0.26),
+      kutu(0.07, 0.07, 0.02, goz, -0.11, 0.48, 0.225), kutu(0.07, 0.07, 0.02, goz, 0.11, 0.48, 0.225),
+      kutu(0.15, 0.08, 0.12, pembe, -0.2, 0.13, 0.22), kutu(0.15, 0.08, 0.12, pembe, 0.2, 0.13, 0.22),
+      kutu(0.56, 0.12, 0.5, baret, 0, 0.62, 0), kutu(0.6, 0.04, 0.58, siper, 0, 0.56, 0.02),
+      kutu(0.12, 0.1, 0.06, lamba, 0, 0.63, 0.27),
+    );
+    grup.add(govde);
+    return { grup, govde };
+  }
+  /**
+   * 🐾 Köstebek sorusu: `noktalar` (yuva ortaları) üstünde köstebekler sırayla başını çıkarır, harf kartları
+   * `bas`tan (yıldızlı taş) fışkırıp köstebeklerin başının üstüne konar.
+   */
+  kostebekSoruKur(noktalar: ReadonlyArray<{ x: number; z: number }>, resimler: string[], bas: { x: number; z: number }) {
+    this.madenSoruKurNokta(noktalar.map((p) => ({ x: p.x, z: p.z, y: 1.55 })), resimler, bas);
+    noktalar.forEach((p, n) => {
+      const { grup, govde } = this.kostebekModeli();
+      grup.position.set(p.x, ZEMIN_Y, p.z);
+      govde.position.y = -0.8;
+      this.scene.add(grup);
+      this.kostebekler.push({ grup, govde, x: p.x, z: p.z, t: 0, gec: n * 0.14, durum: "cik", hx: p.x, hz: p.z });
+      this.parcacik("toz", p.x, ZEMIN_Y + 0.3, p.z, 8);
+    });
+    this.parcacik("parilti", bas.x, ZEMIN_Y + 1, bas.z, 22);
+    this.parcacik("altin", bas.x, ZEMIN_Y + 0.9, bas.z, 12);
+  }
+  /**
+   * n. köstebeğe iş ver: `sevin` yerinde zıplar · `dal` `hedef`e (yıldızlı taş) doğru toprağın içinden gider ·
+   * `in` yuvasına geri iner.
+   */
+  kostebekDurum(n: number, durum: "sevin" | "dal" | "in", hedef?: { x: number; z: number }) {
+    const k = this.kostebekler[n];
+    if (!k || k.durum === durum) return;
+    k.durum = durum; k.t = 0;
+    if (hedef) { k.hx = hedef.x; k.hz = hedef.z; }
+    if (durum !== "sevin") this.parcacik("toz", k.grup.position.x, ZEMIN_Y + 0.3, k.grup.position.z, 6);
+  }
+  private kostebekSil() {
+    for (const k of this.kostebekler) this.scene.remove(k.grup);   // geometri ve malzemeler paylaşılır, atılmaz
+    this.kostebekler = [];
+  }
+  private kostebekKare(dt: number) {
+    if (!this.kostebekler.length) return;
+    const rz = hareketKatsayisi();
+    this.kostebekler.forEach((k, n) => {
+      k.t += dt;
+      const g = k.govde;
+      if (k.durum === "cik" || k.durum === "bekle") {
+        const u = Math.min(1, Math.max(0, (k.t - k.gec) / 0.42));
+        if (u >= 1) k.durum = "bekle";
+        g.position.y = -0.8 + 0.8 * (u <= 0 ? 0 : easeOutBack(u)) + (u >= 1 ? 0.03 * Math.sin(this.zaman * 3 + n * 1.9) * rz : 0);
+        // Çocuğa döner: hangi köstebeğe gideceğini ararken hepsi ona bakıyor.
+        const hedefY = Math.atan2(this.oyuncuX - k.x, this.oyuncuZ - k.z);
+        let fark = hedefY - k.grup.rotation.y;
+        fark = Math.atan2(Math.sin(fark), Math.cos(fark));
+        k.grup.rotation.y += fark * Math.min(1, dt * 6);
+        g.rotation.z = u >= 1 ? 0.06 * Math.sin(this.zaman * 2.2 + n) * rz : 0;
+      } else if (k.durum === "sevin") {
+        g.position.y = Math.abs(Math.sin(k.t * 9)) * 0.38;
+        g.rotation.y += dt * 9;
+      } else if (k.durum === "dal") {
+        // Önce yuvaya dalar, sonra toprağın altından taşa doğru gider (üstünde toz izi).
+        const u = Math.min(1, k.t / 0.6);
+        g.position.y = -0.8 * Math.min(1, k.t / 0.25);
+        g.rotation.y = 0;
+        const x = k.x + (k.hx - k.x) * u, z = k.z + (k.hz - k.z) * u;
+        k.grup.children[0].visible = k.grup.children[1].visible = u < 0.15;   // yuva toprağı yerinde kalmaz
+        k.grup.position.set(x, ZEMIN_Y, z);
+        if (u < 1 && Math.random() < dt * 30) this.parcacik("toz", x, ZEMIN_Y + 0.2, z, 2);
+      } else {
+        g.position.y = Math.max(-0.8, g.position.y - dt * 1.4);
+      }
+    });
+  }
   /** Bekçi/ölçüm: soru yüzünden yerinde tutulan hayvanlar. */
   soruHayvanIdleri() { return [...this.soruHayvanlari]; }
   /** n. kartı (ve halkasını) dünyadaki yeni yere taşır — kart yürüyen yaratığı izler. */
@@ -4254,10 +4342,12 @@ export class CiftlikSahne {
     }
     this.madenKartlar = [];
     this.soruHayvanlari = [];
+    this.kostebekSil();
   }
   /** Şık taşlarının hücreleri (oyun hangi taşa vurulduğunu buradan değil kendi kaydından bilir; bekçi/ölçüm için). */
   madenSoruHucreleri() { return this.madenKartlar.map((k) => ({ i: k.i, durum: k.durum })); }
   private madenSoruKare(dt: number) {
+    this.kostebekKare(dt);
     if (!this.madenKartlar.length) return;
     const rz = hareketKatsayisi();
     this.madenKartlar.forEach((k, n) => {

@@ -61,9 +61,9 @@ export const M3 = {
   madenTarlaAcik: { tr: "🧺 Doğru resmin altındaki ekini topla!", en: "🧺 Pick the crop under the right picture!" },
   madenHayvanAcik: { tr: "🧺 Doğru resimli hayvanın ürününü topla!", en: "🧺 Collect from the animal with the right picture!" },
   madenDovusAcik: { tr: "🦘 Doğru resmin kafasına zıpla!", en: "🦘 Jump on the head of the right picture!" },
-  kostebekAcik: { tr: "🐾 Köstebek soruyor: doğru harfe dokun!", en: "🐾 The mole asks: tap the right one!" },
+  kostebekAcik: { tr: "🐾 Doğru harfin köstebeğine koş!", en: "🐾 Run to the mole with the right one!" },
   kostebekDogru: { tr: "🐾 Doğru! Köstebek kazıyor", en: "🐾 Right! The mole is digging" },
-  kostebekYesil: { tr: "💚 Doğrusu yeşil kart", en: "💚 The right one is the green card" },
+  kostebekYesil: { tr: "💚 Doğrusu yeşil kartlı köstebek", en: "💚 The right mole has the green card" },
   madenAcik: { tr: "⛏️ Doğru resmin taşını kır!", en: "⛏️ Break the stone of the right picture!" },
   // ---- Soru kartı başlıkları ----
   soruBalik: { tr: "Parıldayan bir şey ısırdı! Doğruysa ×3 ödül", en: "Something shiny bit! Right = ×3 prize" },
