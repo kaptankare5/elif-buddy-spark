@@ -184,7 +184,7 @@ export type YemekId =
   // Mutfak v2 (Paket D): özgün, çocuğun tanıdığı yemekler.
   | "kizartma" | "patlamis" | "kurabiye" | "guvec" | "misirEkmegi" | "muhallebi" | "meyveliSut" | "sandvic";
 
-export type UrunId = EkinId | MeyveId | YemekId | "elma" | "yumurta" | "sut" | "yun" | "bal";
+export type UrunId = EkinId | MeyveId | YemekId | "elma" | "yumurta" | "sut" | "yun" | "bal" | "saman";
 
 export interface YemekTanimi { ad: string; adEn: string; ikon: string; fiyat: number; seviye: number; malzeme: Partial<Record<UrunId, number>> }
 export const YEMEKLER: Record<YemekId, YemekTanimi> = {
@@ -220,6 +220,8 @@ export const URUNLER: Record<UrunId, { ad: string; adEn: string; ikon: string; f
   sut: { ad: "Süt", adEn: "Milk", ikon: "🥛", fiyat: 18 },
   yun: { ad: "Yün", adEn: "Wool", ikon: "🧶", fiyat: 20 },
   bal: { ad: "Bal", adEn: "Honey", ikon: "🍯", fiyat: 30 },
+  // 🌾 Çalı kesilince sepete saman gelir (kullanıcı, 9 Aralık 2026: "çalıdan kütük olmaz… saman falan olsun"). Manav alır.
+  saman: { ad: "Saman", adEn: "Hay", ikon: "🌾", fiyat: 2 },
 } as Record<UrunId, { ad: string; adEn: string; ikon: string; fiyat: number }>;
 export const yemekMi = (u: string): u is YemekId => u in YEMEKLER;
 

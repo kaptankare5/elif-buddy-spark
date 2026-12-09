@@ -56,7 +56,8 @@ export const bolgeOf = (kat: number) => MAGARA_BOLGELERI.find((b) => kat >= b.il
 export const SANDIK_ARALIK = 10;
 export const sandikKatiMi = (kat: number) => kat % SANDIK_ARALIK === 0 && kat !== MAGARA_KAT && kat <= KUYU_SON;
 export const SANDIK_ODUL = (kat: number) => ({ altin: 60 + kat * 8, maden: (kat >= 30 ? ["beyaz", "sari", "altin"] : kat >= 20 ? ["sari", "pembe", "gumus"] : ["mavi", "pembe", "bakir"]) as MadenId[] });
-export const MAGARA_SEVIYE = 3;
+// ⛏️ Maden BAŞTAN açık (kullanıcı, 9 Aralık 2026: "madenlerdeki 3 level şartını kaldır"). 1 = seviye şartı yok.
+export const MAGARA_SEVIYE = 1;
 /** Her 5 katta bir dinlenme katı: kristal çeşme (günde bir kristal hediye). */
 export const DINLENME_ARALIK = 5;
 /**

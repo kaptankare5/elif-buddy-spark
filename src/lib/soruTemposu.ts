@@ -59,6 +59,11 @@
 // `birlestir` ile hepsinin TOPLAMINDAN verilir — bugünkü soru sayısı, haftalık oyun süresi, açık
 // oturum. Her uygulama YALNIZ KENDİ kaydını yazar (çakışma yok), okuyan toplar.
 
+// ⚠️ TEMPO SIKLAŞTIRILDI (kullanıcı, 9 Aralık 2026: "elma topladım, hiç soru sormadı… soru sayısı çok az" ve
+// "1. öncelik öğretme"): ilk sorusuz süre 1.5 → 0.5 dk, ısınma 0.3 → 0.6 (tam tempoya 12 → 6 dk), tanışma 0.7 → 0.85,
+// en uzun bekleme 240 → 150 sn, günlük doz tabanı yaklaşık 2.5 katı (5-6 yaş 6 → 15). Kayıtlı doz `dozKur`
+// içinde yeni tabana kelepçelenir — eski cihazlar da kendiliğinden yükselir. "Önce oyun" ilkesi duruyor, yalnız kısaldı.
+
 import { getActiveStudentScope, getNamespaceStats } from "@/data/srs";
 import { getAge } from "@/lib/age";
 
@@ -78,14 +83,14 @@ export type SoruKaynagi = "araya" | "kapi";
 
 /** Dengeli tempoda araya giren iki soru arası (sn); yoğunluk I ile bölünür. */
 export const TABAN_BEKLEME_SN = 60;
-export const BEKLEME_SINIR = { az: 20, cok: 240 } as const;
+export const BEKLEME_SINIR = { az: 20, cok: 150 } as const;
 /** Bu kadar etkin olmayan süre (sn) oturumu bitirir — sonraki giriş yeniden ısınır. */
 export const OTURUM_ARA_SN = 20 * 60;
 /** Otomatik: oturumun ilk bu kadar etkin dakikası araya giren sorusuz (önce oyun). */
-export const ILK_SORU_DK = 1.5;
+export const ILK_SORU_DK = 0.5;
 /** Otomatik ısınma: başlangıç yoğunluğu ve tam tempoya varılan etkin dakika. */
-export const ISINMA_BAS = 0.3;
-export const ISINMA_DK = 12;
+export const ISINMA_BAS = 0.6;
+export const ISINMA_DK = 6;
 /** Tanışma: toplam etkin süresi bu kadar dakikanın altındaki çocuk daha seyrek görür. */
 export const TANISMA_DK = 60;
 /** Haftalık eğilim katsayısının sınırları ve "veri yeter" eşiği (önceki 7 günde en az bu kadar dk). */
@@ -112,8 +117,8 @@ export const BEKLEYEN_SN = 180;
 export type YasBandi = "3-4" | "5-6" | "7-8" | "9-11" | "?";
 /** Günlük soru dozu (bugünkü yük birimiyle): ilk gün ve aylar sonra varılan tavan. */
 export const DOZ_TABLO: Record<YasBandi, { bas: number; tavan: number }> = {
-  "3-4": { bas: 5, tavan: 20 }, "5-6": { bas: 6, tavan: 30 }, "7-8": { bas: 8, tavan: 40 },
-  "9-11": { bas: 10, tavan: 50 }, "?": { bas: 6, tavan: 30 },
+  "3-4": { bas: 10, tavan: 30 }, "5-6": { bas: 15, tavan: 45 }, "7-8": { bas: 20, tavan: 60 },
+  "9-11": { bas: 25, tavan: 75 }, "?": { bas: 15, tavan: 45 },
 };
 /** Haftalık karar çarpanları (iyi hafta +%15, kötü hafta −%20). */
 export const DOZ_ADIM = { iyi: 1.15, kotu: 0.8 } as const;
@@ -268,7 +273,7 @@ export function yogunluk(d: TempoDurum, mod: SoruSikligi, now: number): number {
   let I: number;
   if (mod === "otomatik") {
     const isinma = ISINMA_BAS + (1 - ISINMA_BAS) * yumusak(ILK_SORU_DK, ISINMA_DK, oturumDk(d, now));
-    const tanisma = 0.7 + 0.3 * yumusak(0, TANISMA_DK, d.toplamSn / 60);
+    const tanisma = 0.85 + 0.15 * yumusak(0, TANISMA_DK, d.toplamSn / 60);
     I = isinma * tanisma * egilim(d, now);
   } else I = KADEME_YOGUNLUK[mod];
   I *= d.geri;

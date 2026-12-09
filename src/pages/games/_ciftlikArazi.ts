@@ -26,13 +26,14 @@ import { ORMAN_KAPISI } from "./_ciftlikOrman";
 import { kuruluYapilar, yapiOnKareleri, binaAltiVeyaOnuMu, binaBahceAlani, binaCitTarlaImzasi, binaEngeli, binaGirisOnu, binaKapiNoktasi } from "./_ciftlikBina";
 import { DEV_ENGELLER, aktifDevEngeller, devEngelKareleri, devEngelVarMi } from "./_ciftlikDevEngel";
 import { kareKarmasi, type YabaniBoy } from "./_ciftlikKutukBicim";
-import type { CiftlikDurum } from "./_ciftlikMantik";
+import { sepeteEkle, type CiftlikDurum } from "./_ciftlikMantik";
 export type { YabaniBoy } from "./_ciftlikKutukBicim";
 
 export type YabaniTur = "ot" | "cali" | "tas" | "kutuk" | "kaya";
-export const YABANI: Record<YabaniTur, { ikon: string; ad: string; adEn: string; odun: number; tas: number; alet?: "balta" | "kazma" }> = {
+export const YABANI: Record<YabaniTur, { ikon: string; ad: string; adEn: string; odun: number; tas: number; saman?: number; alet?: "balta" | "kazma" }> = {
   ot: { ikon: "🍃", ad: "Ot", adEn: "Weeds", odun: 0, tas: 0 },
-  cali: { ikon: "🌿", ad: "Çalı", adEn: "Bush", odun: 1, tas: 0 },
+  // 🌾 Çalı ODUN vermez, sepete SAMAN verir (kullanıcı, 9 Aralık 2026: "çalıdan kütük olmaz ki… saman falan olsun").
+  cali: { ikon: "🌿", ad: "Çalı", adEn: "Bush", odun: 0, tas: 0, saman: 1 },
   tas: { ikon: "🪨", ad: "Taş", adEn: "Stone", odun: 0, tas: 2 },
   kutuk: { ikon: "🪵", ad: "Kütük", adEn: "Log", odun: 4, tas: 0, alet: "balta" },
   kaya: { ikon: "⛰️", ad: "İri kaya", adEn: "Big rock", odun: 0, tas: 5, alet: "kazma" },
@@ -386,7 +387,7 @@ export function araziEngel(d: CiftlikDurum, x: number, z: number): null | "yok" 
   if (g?.alet === "kazma" && d.magara.kazma < g.kademe) return "kazma";
   return null;
 }
-export interface AraziSonucu { tur: YabaniTur; odun: number; tas: number; yeniden: boolean }
+export interface AraziSonucu { tur: YabaniTur; odun: number; tas: number; saman: number; yeniden: boolean }
 /** Temizlenen karenin kaydı (`yeniden`: sonradan çıkan ot). Sayaç: ilk yabaniler `arazi`, yeniden çıkan ot `ot`. */
 function temizYaz(d: CiftlikDurum, a: string): boolean {
   const yeniden = d.ot[a] !== undefined;
@@ -435,7 +436,9 @@ export function araziTemizle(d: CiftlikDurum, x: number, z: number): AraziSonucu
   d.kaynak.odun += t.odun; d.kaynak.tas += t.tas;
   if (t.odun) d.sayac["kaynak:odun"] = (d.sayac["kaynak:odun"] ?? 0) + t.odun;
   if (t.tas) d.sayac["kaynak:tas"] = (d.sayac["kaynak:tas"] ?? 0) + t.tas;
-  return { tur, odun: t.odun, tas: t.tas, yeniden };
+  const saman = YABANI[tur].saman ?? 0;
+  if (saman) sepeteEkle(d, "saman", saman);
+  return { tur, odun: t.odun, tas: t.tas, saman, yeniden };
 }
 /** Bölgede kalan yabani kare sayısı. */
 export function kalanYabani(d: CiftlikDurum): number {

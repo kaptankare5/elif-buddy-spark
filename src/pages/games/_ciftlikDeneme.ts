@@ -968,7 +968,7 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
   },
   {
     id: "yabani", bolum: "🆕 Yeni · yabani arazi", ikon: "🌿", ad: "Evin önündeki çalı ve taşı temizle",
-    gor: "Evin önündesin; önünde çalı ya da taş var: düğme 'Temizle'. Çalı odun, taş taş verir; ot hiçbir şey vermez ve enerji istemez. Temizlenen kare hemen çapalanır.",
+    gor: "Evin önündesin; önünde çalı ya da taş var: düğme 'Temizle'. Çalı sepete saman, taş taş verir; ot hiçbir şey vermez ve enerji istemez. Temizlenen kare hemen çapalanır.",
     kur: (d) => {
       d.arazi = []; d.ot = {}; d.enerji.deger = 999;
       const k = yabaniBul(d, ["cali", "tas"]);
@@ -1631,7 +1631,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     tur: 48, tarih: "22 Kasım 2026", baslik: "Serbest tarla: başta tarla yok, istediğin yeri çapala",
     maddeler: [
       { deneme: "serbestTarla", ad: "🌾 Hazır tarla yok", ne: "Yeni oyunda dikdörtgen tarla yok. Evin önündeki ve güney çayırındaki çimenin her karesi, üstünde bir şey yoksa çapalanır: tarlayı sen istediğin yerde, istediğin biçimde açarsın. Evin hemen önünde 3×3 boş çimen hazır." },
-      { deneme: "yabani", ad: "🌿 Yabani öbekler", ne: "Çimenin kabaca 10 karesinden 4'ünde ot, çalı ya da taş öbekleri var (arası boş). Evin yakınında yalnız ot, çalı ve taş; ot aletsiz ve enerjisiz yolunur, hiçbir şey vermez. Çalı odun, taş taş verir." },
+      { deneme: "yabani", ad: "🌿 Yabani öbekler", ne: "Çimenin kabaca 10 karesinden 4'ünde ot, çalı ya da taş öbekleri var (arası boş). Evin yakınında yalnız ot, çalı ve taş; ot aletsiz ve enerjisiz yolunur, hiçbir şey vermez. Çalı sepete saman (🌾), taş taş verir." },
       { deneme: "serbestCayir", ad: "🪓 Güney çayırında kütük ve kaya", ne: "Kütük bakır balta, iri kaya bakır kazma ister; yalnız güney çayırında durur ve evden uzaklaştıkça artar." },
       { deneme: "serbestTarla", ad: "🍃 Ot yeniden çıkar", ne: "Boş bırakılan çimende (sürülmemiş, ekinsiz) 10 günden sonra arada bir ot çıkar; aynı anda çimenin onda birinden fazlası otlu olmaz. Taş, çalı, kütük ve kaya bir kez temizlenince biter. Sürülen toprak çimene dönmez." },
       { deneme: "marangoz", ad: "🪚 Marangoz en yakın 12 kareyi temizler", ne: "Köydeki Marangoz'un Gelişim bölümünde 'Yabani şeyleri temizlet': ekip evinin önüne en yakın 12 yabani kareyi temizler (ot, çalı, taş 25; kütük, kaya 60 altın). Alet ve enerji istemez." },
@@ -1971,10 +1971,10 @@ export const GUNCELLEMELER: Guncelleme[] = [
   {
     tur: 5, tarih: "12 Kasım 2026", baslik: "Yabani arazi, bakımsız kümes ve ahır, ilk günden köy",
     maddeler: [
-      { deneme: "yabani", ad: "🌿 Tarla temizlenerek büyür", ne: "Tarla dükkândan büyümez. Çevresindeki çalı ve taşlar temizlenince 6×4'ten 8×6'ya çıkar; her biri odun ya da taş verir." },
+      { deneme: "yabani", ad: "🌿 Tarla temizlenerek büyür", ne: "Tarla dükkândan büyümez. Çevresindeki çalı ve taşlar temizlenince 6×4'ten 8×6'ya çıkar; çalı saman, taş taş verir." },
       { deneme: "yabani2", ad: "🪵 Kütük ve iri kaya", ne: "İkinci halkada kütük bakır balta, iri kaya bakır kazma ister: tarla 12×8 olmak için madene bağlı." },
       { deneme: "kumesOnar", ad: "🔨 Bakımsız kümes ve ahır", ne: "Yeni oyunda kümes ve ahırın kapısı çivili; odunla onarılınca hayvan alınır. Eski kayıtlarda kurulu kalır." },
-      { deneme: "koyGiris", ad: "🏘️ Köy ilk günden açık", ne: "Dağdaki geçit baştan köye çıkar. Kilitli olan köydeki madendir (seviye 3)." },
+      { deneme: "koyGiris", ad: "🏘️ Köy ilk günden açık", ne: "Dağdaki geçit baştan köye çıkar. Köydeki maden de baştan açık (kayaları kırınca girilir)." },
       { deneme: "atolye", ad: "🪙 Odun ve taş satışı", ne: "Fazla odun (tanesi 3) ve taş (tanesi 1) Demirci'nin Atölye sekmesinde satılır." },
     ],
   },
