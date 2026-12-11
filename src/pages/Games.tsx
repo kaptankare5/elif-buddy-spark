@@ -23,6 +23,9 @@ const GAMES: GameDef[] = [
   { id: "survival", title: "Survival Academy", emoji: "🏕️", color: "tus-altin", desc: "Blok dünyayı keşfet, ev yap, harfi bul", diff: "kolay" },
   // — Zor —
   { id: "subway", title: "ElifBa Koşusu", emoji: "🏃", color: "tus-gok", desc: "3D koşu! Doğru harfin rayına geç", diff: "zor" },
+  // Ray Koşusu: ayrı depoda (kosu-oyunu) derlenen birinci şahıs koşu, hazır paket public/games/sword-rails. Rota /oyunlar/raylar (App.tsx,
+  // ayrı sayfa SwordRails.tsx; paket ?hassas=1 ile açılır: harf panosu patlamaz, efekt melodisiz).
+  { id: "raylar", title: "Ray Koşusu", emoji: "🚂", color: "tus-zumrut", desc: "Vagonların üstünde koş, doğru harfin panosuna geç", diff: "zor" },
   { id: "platform", title: "Elif Ba Macerası", emoji: "🕌", color: "tus-gul", desc: "10 bölüm! Zıpla, koş, harf topla", diff: "zor" },
   { id: "party", title: "Elifbâ Partisi", emoji: "🎉", color: "tus-altin", desc: "3B engel parkuru: çekiçten kaç, doğru kapıdan geç", diff: "zor" },
   { id: "kart", title: "Elifbâ Yarışı", emoji: "🏎️", color: "tus-gul", desc: "3B kart yarışı: virajları al, doğru kapıdan geç", diff: "zor" },

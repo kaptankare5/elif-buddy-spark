@@ -68,6 +68,11 @@ glifi çizer). Resme yapılabilen her şey (kırmak, ezmek, yemek, kafasına bas
   (`HAMAM_ACIK = false`), taşçık/gölgecik güvercine döner, "sihirli kova" → "büyük kova", dilek dili yok,
   madende köstebek sorusu, çiftlik müziği varsayılan kapalı (bd71db6, 5dbf842). Macera'da canavar güvercine
   döner, Nur ışığı silah değil, bölüm sonu cami. `gameMusic.ts` varsayılan kapalı. Bahçe'de ödül cami.
+  **Ray Koşusu** (`/oyunlar/raylar`, `SwordRails.tsx`; paket ayrı yerel depoda `kosu-oyunu`, `npm run build:gomulu`, buraya
+  `public/games/sword-rails/` olarak kopyalanır; düzeltme KAYNAKTA): paket hep `?hassas=1` ile açılır: doğru cevapta harf panosu
+  patlamaz/dağılmaz, konfeti yok (yeşil çerçeveyle parlayıp solar), yanlış seçilen karartılmaz, efektler melodisiz (tek perde), kalkan
+  simgesinde artı biçimli süs yok. Panolar yolun ÜSTÜNDE asılı, yaklaşınca saydamlaşır (oyuncu altından/içinden geçer; Koşusu gibi).
+  Şık resmi Elif Ba'nın `kartResmi` glifi. Denetim ve ölçümler: S18 raporu (`reports/kosu-oyunu-konsept/adim18/` görüntüleri).
 - 🧕 **KADIN KARAKTERLER BAŞÖRTÜLÜ** (kullanıcı, 8 Aralık 2026). Harf Çiftliği köylüleri: `Kisi.basortu` (renk)
   verilen kişide saç HİÇ çizilmez (3B model `kisiKur` + yüz dokusu `kisiYuzDokusu`), örtü başı, enseyi, yüzün
   yanlarını ve çene altını sarar, omza iner; şapka örtünün üstüne oturur; fular çizilmez. Beş kadın: Zehra yeşil,

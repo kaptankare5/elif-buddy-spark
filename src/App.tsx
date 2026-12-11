@@ -10,6 +10,7 @@ const Flashcard = lazy(() => import("./pages/Flashcard.tsx"));
 const Games = lazy(() => import("./pages/Games.tsx"));
 const Game = lazy(() => import("./pages/Game.tsx"));
 const SurvivalAcademy = lazy(() => import("./pages/SurvivalAcademy.tsx"));
+const SwordRails = lazy(() => import("./pages/SwordRails.tsx"));
 const Progress = lazy(() => import("./pages/Progress.tsx"));
 const Settings = lazy(() => import("./pages/Settings.tsx"));
 const Olcum = lazy(() => import("./pages/Olcum.tsx"));
@@ -66,6 +67,8 @@ const AppShell = () => {
               <Route path="/oyunlar" element={<Games />} />
               {/* Survival Academy'nin SAKİN sürümü (dövüşsüz hazır paket): public/games/survival-academy. */}
               <Route path="/oyunlar/survival" element={<SurvivalAcademy />} />
+              {/* Ray Koşusu: ayrı depoda (kosu-oyunu) derlenen koşu oyunu, public/games/sword-rails. :gameId'den ÖNCE. */}
+              <Route path="/oyunlar/raylar" element={<SwordRails />} />
               <Route path="/oyunlar/:gameId" element={<Game />} />
               <Route path="/ezber" element={<Ezber />} />
               <Route path="/ezber/:suraId" element={<EzberCalis />} />

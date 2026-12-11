@@ -68,6 +68,8 @@ export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter",
   "ciftlik",
   // Survival Academy (sakin sürüm): 🌳 ağaç ve 🧨 dinamit soruları SRS'e yazılır (_survivalSoru.ts).
   "survival",
+  // Ray Koşusu (gömülü koşu oyunu): pano soruları SRS'e yazılır (_raylarSoru.ts → _gomuluSoru.ts).
+  "raylar",
   // Kavram oyunları: cevap SRS'e yazılır (2 şık → kanıt yarım), süper modda görünür.
   "dev", "kopru", "firlat", "bardak", "terazi", "saklan",
   "sikis", "semsiye", "gaz", "kalabalik", "atesbuz", "inis", "eslesme"]);
