@@ -4,6 +4,7 @@ import { writeFileSync } from "fs";
 import { resolve } from "path";
 import { elifbaTopics } from "../src/data/topics/elifba.ts";
 import { SURAS } from "../src/data/ezber.ts";
+import { oyunKapali } from "../src/lib/kapaliOyun.ts";
 
 const BASE_URL = "https://elifmim.com";
 
@@ -21,7 +22,8 @@ const GAME_IDS = [
   "puzzle",
   "triple",
   "quiz",
-  "subway",
+  "subway",   // kapalı (kapaliOyun.ts) → aşağıda süzülür; yerine Ray Koşusu
+  "raylar",
   "platform",
   "flappy",
   "snake",
@@ -61,7 +63,7 @@ const entries: SitemapEntry[] = [
     priority: "0.7",
     lastmod: today,
   })),
-  ...GAME_IDS.map((id) => ({
+  ...GAME_IDS.filter((id) => !oyunKapali(id)).map((id) => ({
     path: `/oyunlar/${id}`,
     changefreq: "weekly" as const,
     priority: "0.7",

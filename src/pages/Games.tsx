@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { RouteHead } from "@/components/RouteHead";
 import { useGameMode, SUPER_MODE_GAMES } from "@/lib/gameMode";
 import { useOyunKayitlari, neZaman } from "@/lib/oyunSonucu";
+import { oyunKapali } from "@/lib/kapaliOyun";
 
 type Diff = "kolay" | "zor";
 interface GameDef { id: string; title: string; emoji: string; color: string; desc: string; diff: Diff }
@@ -22,6 +23,7 @@ const GAMES: GameDef[] = [
   // Survival Academy'nin SAKİN sürümü (dövüşsüz hazır paket). Rota /oyunlar/survival (App.tsx, ayrı sayfa).
   { id: "survival", title: "Survival Academy", emoji: "🏕️", color: "tus-altin", desc: "Blok dünyayı keşfet, ev yap, harfi bul", diff: "kolay" },
   // — Zor —
+  // ElifBa Koşusu KAPALI (kapaliOyun.ts, 13 Aralık 2026); listede yerini hemen altındaki Ray Koşusu alır.
   { id: "subway", title: "ElifBa Koşusu", emoji: "🏃", color: "tus-gok", desc: "3D koşu! Doğru harfin rayına geç", diff: "zor" },
   // Ray Koşusu: ayrı depoda (kosu-oyunu) derlenen birinci şahıs koşu, hazır paket public/games/sword-rails. Rota /oyunlar/raylar (App.tsx,
   // ayrı sayfa SwordRails.tsx; paket ?hassas=1 ile açılır: harf panosu patlamaz, efekt melodisiz).
@@ -38,7 +40,9 @@ const GAMES: GameDef[] = [
 const Games = () => {
   const [mode] = useGameMode();
   const kayitlar = useOyunKayitlari();
-  const visible = mode === "super" ? GAMES.filter((g) => SUPER_MODE_GAMES.has(g.id)) : GAMES;
+  // Kapalı oyunlar (kapaliOyun.ts) listede görünmez; ElifBa Koşusu kapalı, yerinde Ray Koşusu.
+  const acik = GAMES.filter((g) => !oyunKapali(g.id));
+  const visible = mode === "super" ? acik.filter((g) => SUPER_MODE_GAMES.has(g.id)) : acik;
   const kolay = visible.filter((g) => g.diff === "kolay");
   const zor = visible.filter((g) => g.diff === "zor");
 

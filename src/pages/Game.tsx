@@ -5,6 +5,7 @@ import { useGameSession } from "@/hooks/useGameSession";
 import { releaseRemedy } from "@/lib/remedial";
 import { RouteHead } from "@/components/RouteHead";
 import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
+import { oyunKapali, kapaliOyunYerine } from "@/lib/kapaliOyun";
 const QuizGame = lazy(() => import("./games/QuizGame"));
 const MemoryGame = lazy(() => import("./games/MemoryGame"));
 const BalloonGame = lazy(() => import("./games/BalloonGame"));
@@ -45,6 +46,8 @@ const Game = () => {
   useLockBodyScroll();
   const { gameId } = useParams<{ gameId: string }>();
   if (!GAMES.includes(gameId as typeof GAMES[number])) return <Navigate to="/oyunlar" replace />;
+  // Kapalı oyun (kapaliOyun.ts): eski adres yerine geçen oyuna ya da listeye döner (ElifBa Koşusu → /oyunlar/raylar).
+  if (oyunKapali(gameId)) return <Navigate to={kapaliOyunYerine(gameId!)} replace />;
   // Oyun süresi/oturum kaydı (anonim, sadece onay verilmişse)
   return <TrackedGame gameId={gameId!} />;
 };

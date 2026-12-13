@@ -2,6 +2,9 @@
 
 > Kök `CLAUDE.md`'den taşındı (10 Aralık 2026, metin değiştirilmeden). `SubwayGame.tsx`'e dokunmadan önce oku.
 
+⚠️ **KAPALI (13 Aralık 2026, kullanıcı: "silme de en azından oyuncunun erişimi kalksın")**: `src/lib/kapaliOyun.ts` → `KAPALI_OYUNLAR` içinde `"subway"`; listede, sitemap'te yok, `/oyunlar/subway` → `/oyunlar/raylar` (Ray Koşusu yerini aldı). Kod, kayıt ve rekorlar duruyor.
+**Geri açmak**: `KAPALI_OYUNLAR`'dan `"subway"` satırını sil — liste, rota ve sitemap kendiliğinden açılır (`KAPALI_OYUN_YERINE`'deki satır kapalı değilken etkisiz).
+
 - "ElifBa Koşusu" (`SubwayGame.tsx`, id "subway"): R3F 3D koşu.
   ⚠️ **Hız rampası SKORA değil DOĞRU SAYISINA bağlı** (`SPEED_FULL` = 40).
   Eskiden `BASE + score*0.05` idi; doğru cevap 10-20 puan (2X ile 40)

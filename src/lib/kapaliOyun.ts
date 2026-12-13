@@ -21,6 +21,9 @@
 
 /** Şu an kapalı oyun id'leri. Boş küme = hepsi açık. */
 export const KAPALI_OYUNLAR: ReadonlySet<string> = new Set<string>([
+  // ElifBa Koşusu (SubwayGame.tsx) — yerine Ray Koşusu (/oyunlar/raylar) geçti (kullanıcı, 13 Aralık 2026:
+  // "silme de en azından oyuncunun erişimi kalksın şu anlık"). Geri açmak: bu satırı sil. Bkz. docs/claude/oyunlar/kosu.md.
+  "subway",
   "terazi",     // Ağır & Hafif   — Tahterevalli
   "semsiye",    // Açık & Kapalı  — Şemsiye
   "saklan",     // Nerede?        — Saklan
@@ -32,4 +35,16 @@ export const KAPALI_OYUNLAR: ReadonlySet<string> = new Set<string>([
 
 export function oyunKapali(id?: string | null): boolean {
   return !!id && KAPALI_OYUNLAR.has(id);
+}
+
+/**
+ * Kapalı oyunun eski adresine (/oyunlar/<id>) gelen nereye gitsin. Listede olmayan kapalı oyun /oyunlar'a döner.
+ * Yalnız oyun KAPALIYKEN okunur; oyun geri açılınca bu satır kendiliğinden etkisiz kalır.
+ */
+const KAPALI_OYUN_YERINE: Readonly<Record<string, string>> = {
+  subway: "/oyunlar/raylar",
+};
+
+export function kapaliOyunYerine(id: string): string {
+  return KAPALI_OYUN_YERINE[id] ?? "/oyunlar";
 }

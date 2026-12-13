@@ -1,0 +1,45 @@
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import Games from "@/pages/Games";
+import Game from "@/pages/Game";
+import { KAPALI_OYUNLAR, kapaliOyunYerine, oyunKapali } from "@/lib/kapaliOyun";
+
+// ElifBa Koşusu (subway) kapalı, yerine Ray Koşusu (13 Aralık 2026). Geri açılınca bu dosyadaki subway beklentileri güncellenir.
+vi.mock("@/components/RouteHead", () => ({ RouteHead: () => null }));
+
+function Yer() {
+  return <div data-testid="yer">{useLocation().pathname}</div>;
+}
+
+describe("kapalı oyun: ElifBa Koşusu", () => {
+  it("bayrak tek yerde: subway kapalı, eski adres Ray Koşusu'na gider", () => {
+    expect(KAPALI_OYUNLAR.has("subway")).toBe(true);
+    expect(oyunKapali("subway")).toBe(true);
+    expect(oyunKapali("raylar")).toBe(false);
+    expect(kapaliOyunYerine("subway")).toBe("/oyunlar/raylar");
+    expect(kapaliOyunYerine("terazi")).toBe("/oyunlar");
+  });
+
+  it("Oyunlar listesinde ElifBa Koşusu yok, Ray Koşusu Zor oyunların başında", () => {
+    render(<MemoryRouter><Games /></MemoryRouter>);
+    expect(screen.queryByText("ElifBa Koşusu")).not.toBeInTheDocument();
+    const linkler = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(linkler).not.toContain("/oyunlar/subway");
+    const oyunlar = linkler.filter((h) => h?.startsWith("/oyunlar/"));
+    expect(oyunlar[0]).toBe("/oyunlar/raylar");
+    expect(screen.getByText("Ray Koşusu")).toBeInTheDocument();
+  });
+
+  it("/oyunlar/subway adresi /oyunlar/raylar'a yönlenir", () => {
+    render(
+      <MemoryRouter initialEntries={["/oyunlar/subway"]}>
+        <Routes>
+          <Route path="/oyunlar/raylar" element={<Yer />} />
+          <Route path="/oyunlar/:gameId" element={<Game />} />
+          <Route path="*" element={<Yer />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("yer")).toHaveTextContent("/oyunlar/raylar");
+  });
+});
