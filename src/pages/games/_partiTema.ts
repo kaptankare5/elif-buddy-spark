@@ -15,7 +15,10 @@
 // yüksekte durur — yola yakın süsü çocuk engel sanıp boşuna kaçıyordu
 // (balonlar bu yüzden zaten yoldan uzaktaydı).
 import * as THREE from "three";
+import { partiCevreKur } from "./_partiCevre";
 import { dusenParcacik, karma, yildizAlani, type ParcacikTuru } from "./_parcacik";
+import type { PartiEngelRenk } from "./_partiEngel";
+import type { PartiYolTema } from "./_partiYol";
 
 export type PartiTemaAd = "gunduz" | "gunbatimi" | "gece" | "altin" | "kar" | "seker" | "final";
 
@@ -24,16 +27,21 @@ export interface PartiTema {
   emoji: string;
   /** Seçim ekranındaki karonun arka planı (CSS). */
   karo: string;
+  /** UFUK rengi; sis de bu renktedir (uzak bloklar ufka karışır). */
   gok: number;
+  /** Göğün tepe rengi (ufka doğru `gok`a geçer; düz tek renk gök sönük duruyordu). */
+  gokTepe: number;
   sis: [number, number];
   /** Yarım küre ışığı: gök rengi, yer rengi, şiddet. */
   hemi: [number, number, number];
   /** Güneş: renk, şiddet. */
   gunes: [number, number];
-  /** Yol şeritleri — her 20 birimde renk değişir (hız hissi). */
-  seritler: number[];
-  duvar: number;
-  tepe: number;
+  /** Güneşin durduğu yön (sahne uzayı; +Z kameranın baktığı yüzleri aydınlatır). */
+  gunesYon: [number, number, number];
+  /** Yol yüzeyi, çizgiler, kenar taşları (bkz. `_partiYol.ts`). */
+  yol: PartiYolTema;
+  /** Takla attıran engellerin renkleri (bkz. `_partiEngel.ts`): yoldan AYRIŞMALI. */
+  engel: PartiEngelRenk;
   sus: "balon" | "fener" | "kardan" | "lolipop";
   /** Süs renkleri (örnek başına seçilir). */
   susRenk: number[];
@@ -43,59 +51,90 @@ export interface PartiTema {
   yildiz: boolean;
 }
 
+// ⚠️ IŞIK BÜTÇESİ (sönüklüğün asıl sebebi buydu): three.js r155+ ışığı fiziksel
+// birimle hesaplar, Lambert yüzey gelen ışığı π'ye BÖLER. Eski değerlerle
+// (yarım küre 1.15 + güneş 0.85) yukarı bakan BEYAZ yüzey 0.6'da kalıyordu:
+// ekranda beyaz bant 192,195,198 ölçüldü, her renk %40 kararıp griye
+// kayıyordu. Kural: yukarı bakan yüzeyde `hemi şiddeti + güneş × yönün y payı`
+// ≈ π (3.1) olmalı; yan yüzler güneşe göre 0.35-0.65 arasında kalır (biçim
+// gölgeden okunur). π'yi AŞMA: ton eşleme yok, fazlası beyaza yanar.
+const KIRMIZI_ENGEL: PartiEngelRenk = { ana: 0xe6283c, bant: 0xffffff, koyu: 0x1f2748 };
+// Güneş kameranın ARKA-SOL üstündedir: kamera hep +Z yüzlerini (karakterin sırtı, engelin bize
+// bakan yüzü) görür; o yüzler üstten biraz koyu (≈0.78), sağa bakan yüzler 0.6, sola bakanlar 0.4.
+const GUNDUZ_YON: [number, number, number] = [-6.5, 16, 12];
+
 export const PARTI_TEMA: Record<PartiTemaAd, PartiTema> = {
   gunduz: {
     ad: "Balon Bahçesi", emoji: "🎈", karo: "linear-gradient(135deg,#bae6fd,#fbcfe8)",
-    gok: 0x9ad9ff, sis: [110, 260], hemi: [0xffffff, 0xbfe3ff, 1.15], gunes: [0xffffff, 0.85],
-    seritler: [0xffd6ec, 0xd9f7ff, 0xfff2c9, 0xd8ffe6], duvar: 0xff8fc4, tepe: 0xbbf7d0,
+    gok: 0xc4e8ff, gokTepe: 0x2f8fff, sis: [150, 360],
+    hemi: [0xffffff, 0xa9c98f, 1.5], gunes: [0xfff3d0, 2.1], gunesYon: GUNDUZ_YON,
+    yol: { bantlar: [0xffd23f, 0xffa630, 0xffd23f, 0xff8552], cizgi: 0xffffff, kenar: [0xff4f8b, 0xffffff] },
+    engel: KIRMIZI_ENGEL,
     sus: "balon", susRenk: [0xf472b6, 0xfbbf24, 0x60a5fa, 0xa78bfa, 0x4ade80], susIsik: false,
     parcacik: null, yildiz: false,
   },
   gunbatimi: {
     ad: "Gün Batımı", emoji: "🌅", karo: "linear-gradient(135deg,#fed7aa,#f9a8d4)",
-    gok: 0xffb899, sis: [100, 250], hemi: [0xffe8d0, 0xf9a8d4, 1.1], gunes: [0xffc58a, 1.0],
-    seritler: [0xffe0c2, 0xffd1dc, 0xfff1b8, 0xffe6f0], duvar: 0xfb923c, tepe: 0xfda4af,
+    gok: 0xffb26b, gokTepe: 0x6a3fa8, sis: [150, 360],
+    hemi: [0xffe6cc, 0xb9608a, 1.7], gunes: [0xffb870, 2.0], gunesYon: [-10, 9, 9],
+    yol: { bantlar: [0xff6a3d, 0xe8384f, 0xff8a3d, 0xd92b56], cizgi: 0xfff0c2, kenar: [0x5b2a9d, 0xffd166] },
+    engel: { ana: 0x2a1f6b, bant: 0xffd60a, koyu: 0x120c33 },
     sus: "fener", susRenk: [0xf97316, 0xef4444, 0xfacc15, 0xfb7185], susIsik: true,
     parcacik: null, yildiz: false,
   },
   gece: {
     ad: "Gece Işıkları", emoji: "🌕", karo: "linear-gradient(135deg,#312e81,#6d28d9)",
-    gok: 0x1e1b4b, sis: [90, 240], hemi: [0xc7d2fe, 0x312e81, 1.05], gunes: [0xc7d2fe, 0.6],
-    seritler: [0x6366f1, 0x7c3aed, 0x4f46e5, 0x9333ea], duvar: 0x22d3ee, tepe: 0x312e81,
+    gok: 0x2c2a7a, gokTepe: 0x0a0826, sis: [140, 340],
+    hemi: [0xf2f4ff, 0x4a3fc0, 1.55], gunes: [0xeef0ff, 1.9], gunesYon: GUNDUZ_YON,
+    yol: { bantlar: [0x2b2670, 0x221d5a], cizgi: 0x5ff4ff, kenar: [0x22e0f0, 0xff4fd8], isikli: true },
+    engel: { ana: 0xff3d8f, bant: 0xffe14d, koyu: 0x7a74ff },
     sus: "balon", susRenk: [0xf472b6, 0x22d3ee, 0xa3e635, 0xfacc15], susIsik: true,
     parcacik: null, yildiz: true,
   },
   altin: {
     ad: "Altın Kupa", emoji: "🏆", karo: "linear-gradient(135deg,#fde68a,#c084fc)",
-    gok: 0xffe7a3, sis: [110, 260], hemi: [0xfff7d6, 0xfcd34d, 1.1], gunes: [0xfff1c2, 0.95],
-    seritler: [0xfef3c7, 0xfde68a, 0xfff7ed, 0xfcd34d], duvar: 0xa855f7, tepe: 0xfcd34d,
+    gok: 0xffe9a8, gokTepe: 0xffb72b, sis: [150, 360],
+    hemi: [0xfff6d8, 0xe0a83a, 1.5], gunes: [0xfff0c0, 2.1], gunesYon: GUNDUZ_YON,
+    // Yol KOYU mor: altın zeminden ve karakterlerden parlaklıkla ayrışır.
+    yol: { bantlar: [0x4f22b0, 0x41199a], cizgi: 0xffd23f, kenar: [0xffc928, 0xffffff] },
+    engel: KIRMIZI_ENGEL,
     sus: "balon", susRenk: [0xfacc15, 0xa855f7, 0xf59e0b, 0xffffff], susIsik: false,
     parcacik: "konfeti", yildiz: false,
   },
   kar: {
     ad: "Kar Festivali", emoji: "❄️", karo: "linear-gradient(135deg,#e0f2fe,#93c5fd)",
-    gok: 0xcfe8ff, sis: [100, 250], hemi: [0xffffff, 0xdbeafe, 1.2], gunes: [0xffffff, 0.8],
-    seritler: [0xffffff, 0xdbeafe, 0xe0f2fe, 0xf1f5f9], duvar: 0x60a5fa, tepe: 0xf8fafc,
+    gok: 0xdff0ff, gokTepe: 0x5fa8f5, sis: [150, 360],
+    hemi: [0xffffff, 0xbcd3ee, 1.5], gunes: [0xffffff, 2.1], gunesYon: GUNDUZ_YON,
+    // Yol BEYAZ (kar), aralarda açık buz mavisi bant; kenar taşı mavi, üstü kar yığını.
+    yol: { bantlar: [0xffffff, 0xe4f2ff, 0xffffff, 0xcde6fb], cizgi: 0x7fc4ff, kenar: [0x2f7fe6, 0x7cc0ff], kar: true, desen: 0.45 },
+    engel: { ana: 0xe6283c, bant: 0xffd60a, koyu: 0x1f2748 },
     sus: "kardan", susRenk: [0x14532d, 0x166534], susIsik: false,
     parcacik: "kar", yildiz: false,
   },
   seker: {
     ad: "Şeker Fabrikası", emoji: "🍭", karo: "linear-gradient(135deg,#fbcfe8,#a7f3d0)",
-    gok: 0xfbcfe8, sis: [110, 260], hemi: [0xfff1f7, 0xfbcfe8, 1.15], gunes: [0xffffff, 0.85],
-    seritler: [0xfbcfe8, 0xbbf7d0, 0xfef9c3, 0xddd6fe], duvar: 0xf472b6, tepe: 0xf9a8d4,
+    gok: 0xffe1f0, gokTepe: 0xff8fc8, sis: [150, 360],
+    hemi: [0xfff5fa, 0xf0a8cc, 1.5], gunes: [0xffffff, 2.1], gunesYon: GUNDUZ_YON,
+    yol: { bantlar: [0x6fe3c1, 0xffe566, 0x7ec8ff, 0xfff1d0], cizgi: 0xffffff, kenar: [0xff4f9e, 0xffffff] },
+    engel: { ana: 0xe6283c, bant: 0xffffff, koyu: 0x5b2d1a },
     sus: "lolipop", susRenk: [0xf472b6, 0x60a5fa, 0xfacc15, 0x4ade80, 0xc084fc], susIsik: false,
     parcacik: null, yildiz: false,
   },
   final: {
     ad: "Büyük Final", emoji: "👑", karo: "linear-gradient(135deg,#4c1d95,#db2777,#f59e0b)",
-    gok: 0x2e1065, sis: [100, 250], hemi: [0xe9d5ff, 0x4c1d95, 1.05], gunes: [0xf5d0fe, 0.7],
-    seritler: [0xfca5a5, 0xfdba74, 0xfde68a, 0x86efac, 0x93c5fd, 0xc4b5fd], duvar: 0xfacc15, tepe: 0x4c1d95,
+    gok: 0x5a1f9e, gokTepe: 0x14052e, sis: [140, 340],
+    hemi: [0xfbf4ff, 0x5a2fb0, 1.55], gunes: [0xffffff, 1.9], gunesYon: GUNDUZ_YON,
+    yol: { bantlar: [0xff4d4d, 0xff9f1c, 0xffe14d, 0x3ddc84, 0x4d9bff, 0xb267ff], cizgi: 0xffffff, kenar: [0xffd23f, 0xffffff], isikli: true },
+    engel: { ana: 0xffffff, bant: 0x151826, koyu: 0x151826 },
     sus: "balon", susRenk: [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0xa855f7], susIsik: true,
     parcacik: "konfeti", yildiz: true,
   },
 };
 
 type Birak = <T extends { dispose(): void }>(x: T) => T;
+
+/** Yol kenarındaki süs dizisi açık mı (bkz. `partiSusKur`). */
+const YOL_SUSU: boolean = false;
 
 /**
  * Yol kenarı süslerini, tepeleri, yıldızları ve parçacıkları kurar.
@@ -107,6 +146,8 @@ export function partiSusKur(o: {
   birak: Birak;
   roadHalf: number;
   uzunluk: number;
+  /** Temanın adı (çevre paleti için). */
+  temaAd?: PartiTemaAd;
   /** Mantıksal z → sahne z (yarış −Z yönünde koşulur, bkz. PartyGame). */
   wz: (z: number) => number;
 }): (dt: number, t: number, kamera: THREE.Camera) => void {
@@ -135,7 +176,11 @@ export function partiSusKur(o: {
 
   let susGuncelle: (t: number) => void = () => {};
 
-  if (tema.sus === "balon" || tema.sus === "fener") {
+  // Yol kenarı süs dizisi (balon, fener, kardan adam, lolipop) KAPALI: kullanıcı, 13 Aralık 2026: "Bu ne böyle dop
+  // dolu?" Kenar artık sakin bir çayırdır (`_partiCevre.ts`); renkli süs dizisi o görünümü bozuyordu.
+  if (!YOL_SUSU) {
+    // süs yok
+  } else if (tema.sus === "balon" || tema.sus === "fener") {
     // Balon/fener: gövde (süzülür) + ip (sabit). Fener = parlayan, üstü kapaklı.
     const fener = tema.sus === "fener";
     const govdeGeo = birak(new THREE.SphereGeometry(0.9, 12, 10));
@@ -252,13 +297,8 @@ export function partiSusKur(o: {
     if (jel.instanceColor) jel.instanceColor.needsUpdate = true;
   }
 
-  // ---- arka planda tepeler (derinlik hissi) — tek çizim çağrısı ----
-  const tepeSay = Math.ceil(uzunluk / 34) + 2;
-  const tepeler = im(birak(new THREE.SphereGeometry(16, 14, 10)), birak(new THREE.MeshLambertMaterial({ color: tema.tepe })), tepeSay);
-  for (let i = 0; i < tepeSay; i++) {
-    M.compose(P.set((i % 2 ? -1 : 1) * (24 + (i % 3) * 9), -7, wz(30 + i * 34)), Q.identity(), S.set(1, 0.55 + (i % 3) * 0.15, 1));
-    tepeler.setMatrixAt(i, M);
-  }
+  // ---- yol kenarı çevresi: çimen tepeler, iri ağaçlar, seyrek ot ve çiçek (bkz. `_partiCevre.ts`) ----
+  partiCevreKur({ tema, temaAd: o.temaAd, scene, birak, roadHalf, uzunluk, wz });
 
   // ⚠️ YILDIZLAR KAMERAYA OTURUR: kameranın uzak düzlemi 400 birim, bölüm ise
   // 940'a kadar uzuyor — bölümün ortasına kurulan gök başta ve sonda

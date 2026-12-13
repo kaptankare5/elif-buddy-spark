@@ -63,6 +63,13 @@ import { BuyugunuCagir } from "@/components/BuyugunuCagir";
 import { PRO_ADI } from "@/lib/premium";
 import { useBolumKutlama } from "./_bolumKutlama";
 import { PARTI_TEMA, partiSusKur } from "./_partiTema";
+import { partiBantSayisi, partiGokDokusu, partiYolKur, partiYolMalzemesi, PARTI_BANT_BOYU } from "./_partiYol";
+import { partiEngelKur, sarkacAcisi, SARKAC_ASKI_Y, TAMBUR_R } from "./_partiEngel";
+import {
+  karakterGolgesi, partiKarakterKur, partiKarakterOrtak, KARAKTER_BAS_UST, KARAKTER_GOVDE_Y, type PartiKarakterTanim,
+} from "./_partiKarakter";
+import { PARTI_BOTLAR, partiOyuncuTanimi } from "./_partiKadro";
+import { oyuncuGorunumu } from "@/lib/karakter";
 import { YarisBitis } from "./_yarisBitis";
 import {
   LEVELS, kapiZleri, PROMPT_LEAD, KAPI_CLEAR, KAPI_MIN, KAPI_MAX, TAMPON_R, TAMPON_ITIS, TRAMBOLIN_R, TRAMBOLIN_V,
@@ -111,6 +118,8 @@ const HIT_TIME = 1.0;          // takla süresi
 /** Takladan sonra hiçbir engelin çarpmadığı süre (sn) — bkz. Racer.graceT. */
 const GRACE_TIME = 1.2;
 const RACERS = 6;
+/** Oyuncuyu gösteren okun yüksekliği: başın (takke, başörtüsü dahil) hemen üstü. */
+const OK_Y = KARAKTER_BAS_UST + 1.05;
 const DT_MAX = 0.05;
 
 // Soru kapısının ÖNÜNDE ve ARKASINDA engelsiz "nefes alma" payı. Kapı hemen
@@ -158,51 +167,6 @@ function unlockLevel(n: number) {
   } catch { /* ignore */ }
 }
 
-const BOT_NAMES = ["Zeynep", "Yusuf", "Ayşe", "Ömer", "Elif"];
-const BOT_COLORS = [0xf59e0b, 0xef4444, 0x8b5cf6, 0x06b6d4, 0xec4899];
-const PLAYER_COLOR = 0x22c55e;
-
-
-/**
- * Karakter yüzü — tek bir şeffaf doku olarak gövdenin önüne yapıştırılır.
- * 3B primitiflerle (küre göz + küre bebek) yapılan yüz cansız duruyordu;
- * çizilmiş yüz hem çok daha sevimli hem de tek çizim çağrısı.
- */
-const faceTexture = (() => {
-  let cached: THREE.CanvasTexture | null = null;
-  return () => {
-    if (cached) return cached;
-    const c = document.createElement("canvas");
-    c.width = 256; c.height = 256;
-    const g = c.getContext("2d")!;
-    // yanak allığı
-    g.fillStyle = "rgba(255,120,160,0.42)";
-    g.beginPath(); g.ellipse(52, 158, 26, 17, 0, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.ellipse(204, 158, 26, 17, 0, 0, Math.PI * 2); g.fill();
-    // gözler (büyük, parlak — çocuk oyunlarının "sevimli" formülü)
-    for (const ex of [88, 168]) {
-      g.fillStyle = "#ffffff";
-      g.beginPath(); g.ellipse(ex, 108, 30, 34, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#1f2937";
-      g.beginPath(); g.ellipse(ex + 3, 114, 16, 19, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "#ffffff";
-      g.beginPath(); g.arc(ex - 4, 104, 7, 0, Math.PI * 2); g.fill();
-      g.beginPath(); g.arc(ex + 10, 122, 3.4, 0, Math.PI * 2); g.fill();
-    }
-    // gülümseme
-    g.strokeStyle = "#1f2937";
-    g.lineWidth = 8;
-    g.lineCap = "round";
-    g.beginPath();
-    g.arc(128, 158, 30, 0.18 * Math.PI, 0.82 * Math.PI);
-    g.stroke();
-    const t = new THREE.CanvasTexture(c);
-    cached = t;
-    return t;
-  };
-})();
-
-
 // ================= tipler =================
 type Phase = "levels" | "race" | "finish";
 
@@ -231,7 +195,7 @@ type Obstacle =
   /** Dönen çekiç: direkte dönen kol, ucunda kafa. Kafaya değersen takla. */
   | { kind: "hammer"; z: number; x: number; t: number; sp: number; arm: number; head: THREE.Object3D }
   /** Sallanan sarkaç top: yandan yana savrulur. */
-  | { kind: "pendulum"; z: number; x: number; t: number; sp: number; amp: number; head: THREE.Object3D }
+  | { kind: "pendulum"; z: number; x: number; t: number; sp: number; amp: number; head: THREE.Object3D; golge: THREE.Object3D }
   /** Yerden geçen dönen çubuk: ZIPLAyarak atlanır (alçak). */
   | { kind: "spinner"; z: number; t: number; sp: number; len: number; bar: THREE.Object3D }
   /** Yana kayan silindir: kaçmak için şerit değiştirilir. */
@@ -310,7 +274,11 @@ interface Racer {
   body: THREE.Group;      // gövde + yüz + şapka (birlikte eğilir/takla atar)
   legs: [THREE.Object3D, THREE.Object3D];
   arms: [THREE.Object3D, THREE.Object3D];
+  /** Bacak salınım çarpanı (yalnız görüntü): etekli karakterde küçük, ayak eteği delmez. */
+  bacakSalinim: number;
   bodyMat: THREE.MeshLambertMaterial;   // parlama için emissive'i değişir
+  /** Yerdeki temas gölgesi: zıplayınca yerde kalır (`karakterGolgesi`). */
+  golge: THREE.Object3D;
   aura: THREE.Mesh | null;              // güç aktifken açılan ışık küresi
 }
 
@@ -458,11 +426,17 @@ const PartyGame = () => {
     );
     const def = LEVELS[Math.min(LEVELS.length, Math.max(1, level)) - 1];
     // Bölümün görsel dünyası (gök, ışık, yol, süs) — bkz. `_partiTema.ts`.
-    const tema = PARTI_TEMA[def.tema];
+    // 🧪 YALNIZ GELİŞTİRMEDE: adres çubuğundaki `?tema=<ad>` temayı zorlar (görsel deneme).
+    let temaAd = def.tema;
+    if (import.meta.env.DEV) {
+      const z = new URLSearchParams(window.location.search).get("tema");
+      if (z && z in PARTI_TEMA) temaAd = z as typeof def.tema;
+    }
+    const tema = PARTI_TEMA[temaAd];
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(tema.gok);
     // Sis uzakta başlasın: yakın başlayınca soru kapıları daha okunmadan
-    // gökyüzüne karışıyordu, çocuk kartı seçemiyordu.
+    // gökyüzüne karışıyordu, çocuk kartı seçemiyordu. Sis UFUK rengindedir;
+    // gök tepeye doğru koyulaşır (aşağıda, `partiGokDokusu`).
     scene.fog = new THREE.Fog(tema.gok, tema.sis[0], tema.sis[1]);
 
     // Dikey ekran → geniş dikey FOV: ileriyi de yolun genişliğini de görsün
@@ -474,69 +448,43 @@ const PartyGame = () => {
     // bildirdi ("kameranın oynaması gözü yoruyor"). Çarpma sarsıntısının
     // GÖRÜLEN kısmı zaten kayma; dönme az katkı, çok maliyet.
     const sarsinti = createSarsinti(0.5, 0);
+    // Işık bütçesi ve güneş yönü temadan gelir (bkz. `_partiTema.ts` → "IŞIK BÜTÇESİ").
     scene.add(new THREE.HemisphereLight(tema.hemi[0], tema.hemi[1], tema.hemi[2]));
     const sun = new THREE.DirectionalLight(tema.gunes[0], tema.gunes[1]);
-    sun.position.set(-14, 30, 12);
+    sun.position.set(tema.gunesYon[0], tema.gunesYon[1], tema.gunesYon[2]);
     scene.add(sun);
 
     const disposables: { dispose(): void }[] = [];
-    const track = <T extends THREE.BufferGeometry | THREE.Material | THREE.Texture>(x: T): T => { disposables.push(x); return x; };
+    const birak = <T extends { dispose(): void }>(x: T): T => { disposables.push(x); return x; };
+    const track = <T extends THREE.BufferGeometry | THREE.Material | THREE.Texture>(x: T): T => birak(x);
+    scene.background = birak(partiGokDokusu(tema.gokTepe, tema.gok));
 
     const TRACK_LEN = def.len;
     const FINISH_Z = TRACK_LEN;
 
     // ---------- yol ----------
-    // Fall Guys pastel şeritleri: her 20 birimde renk değişir → hız hissi.
-    // ⚠️ TEK ÇİZİM ÇAĞRISI: her şerit eskiden AYRI Mesh + AYRI malzemeydi
-    // (940 birimlik bölümde ~50 çağrı). Renk artık örnek rengi.
-    const roadGeo = track(new THREE.BoxGeometry(ROAD_HALF * 2, 1, 20));
-    const STRIPES = tema.seritler;
-    {
-      const n = Math.ceil((TRACK_LEN + 60) / 20);
-      const yol = new THREE.InstancedMesh(roadGeo, track(new THREE.MeshLambertMaterial({ color: 0xffffff })), n);
-      const m4 = new THREE.Matrix4();
-      const renk = new THREE.Color();
-      for (let i = 0; i < n; i++) {
-        yol.setMatrixAt(i, m4.makeTranslation(0, -0.5, wz(-20 + i * 20 + 10)));
-        yol.setColorAt(i, renk.setHex(STRIPES[i % STRIPES.length]));
-      }
-      yol.instanceMatrix.needsUpdate = true;
-      if (yol.instanceColor) yol.instanceColor.needsUpdate = true;
-      yol.frustumCulled = false;
-      scene.add(yol);
-      disposables.push({ dispose: () => yol.dispose() });
-    }
-    // yumuşak kenar duvarları (çocuk yoldan düşmez — Fall Guys'taki şişme bariyer)
-    const wallGeo = track(new THREE.BoxGeometry(0.9, 1.6, TRACK_LEN + 80));
-    const wallMat = track(new THREE.MeshLambertMaterial({ color: tema.duvar }));
-    for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(wallGeo, wallMat);
-      w.position.set(s * (ROAD_HALF + 0.45), 0.4, wz(TRACK_LEN / 2 - 10));
-      scene.add(w);
-    }
+    // Karo yüzeyli bantlar (20 birimde bir renk → hız hissi), şerit çizgileri
+    // ve blok kenar taşları (çocuk yoldan düşmez) — bkz. `_partiYol.ts`.
+    // Yüzey TEK toplu çizimdir (bant başına ayrı Mesh yok).
+    const roadGeo = track(new THREE.BoxGeometry(ROAD_HALF * 2, 1, PARTI_BANT_BOYU));
+    const roadMat = partiYolMalzemesi(tema.yol, birak, renderer.capabilities.getMaxAnisotropy());
+    partiYolKur({
+      yol: tema.yol, yuzey: new THREE.InstancedMesh(roadGeo, roadMat, partiBantSayisi(TRACK_LEN)),
+      scene, birak, roadHalf: ROAD_HALF, uzunluk: TRACK_LEN, wz,
+    });
 
     // ---------- parti dekoru: bölümün dünyası (bkz. `_partiTema.ts`) ----------
-    // Balon/fener/kardan adam/lolipop, arka planda tepeler, gece yıldızları,
+    // Balon/fener/kardan adam/lolipop, blok çevre, gece yıldızları,
     // kar ve konfeti. Hepsi çarpışmasız, yolun dışında — sadece atmosfer.
     const susGuncelle = partiSusKur({
-      tema, scene, roadHalf: ROAD_HALF, uzunluk: TRACK_LEN, wz,
-      birak: (x) => { disposables.push(x); return x; },
+      tema, temaAd, scene, roadHalf: ROAD_HALF, uzunluk: TRACK_LEN, wz, birak,
     });
 
     // ---------- engeller ----------
     const obstacles: Obstacle[] = [];
-    const hammerHeadGeo = track(new THREE.BoxGeometry(4.8, 3.2, 2.4));
-    const hammerArmGeo = track(new THREE.BoxGeometry(0.5, 0.5, 7.0));
-    const ballGeo = track(new THREE.SphereGeometry(2.0, 20, 16));
-    const barGeo = track(new THREE.BoxGeometry(17, 0.8, 0.8));
-    const rollerGeo = track(new THREE.CylinderGeometry(1.1, 1.1, 8.5, 14));
-    const postGeo = track(new THREE.CylinderGeometry(0.38, 0.38, 5.0, 10));
-    const matHammer = track(new THREE.MeshLambertMaterial({ color: 0xf97316 }));
-    const matBall = track(new THREE.MeshLambertMaterial({ color: 0x8b5cf6 }));
-    const matBar = track(new THREE.MeshLambertMaterial({ color: 0x0ea5e9 }));
-    const matRoll = track(new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
-    const matPost = track(new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
-    const matMud = track(new THREE.MeshLambertMaterial({ color: 0x8b5e3c, transparent: true, opacity: 0.92 }));
+    // Görünüşleri `_partiEngel.ts` kurar (oyuncak blok üslubu, temanın engel
+    // renkleri); yer, hız, çarpışma ve `clear` eşikleri BURADA kalır.
+    const engelGor = partiEngelKur({ renk: tema.engel, birak, roadHalf: ROAD_HALF });
 
     /**
      * ÇAMUR İZİ VE SIÇRAMA HAVUZU — "çamura bastığı belli olsun".
@@ -568,7 +516,7 @@ const PartyGame = () => {
     }
     let izSira = 0;
 
-    const sicramaGeo = track(new THREE.SphereGeometry(0.13, 6, 5));
+    const sicramaGeo = track(new THREE.BoxGeometry(0.22, 0.22, 0.22));   // blok damla
     const sicramaMat = track(new THREE.MeshLambertMaterial({ color: 0x6b4423 }));
     type Sicrama = { mesh: THREE.Mesh; vx: number; vy: number; vz: number; t: number };
     const sicramalar: Sicrama[] = [];
@@ -651,63 +599,40 @@ const PartyGame = () => {
     const addHammer = (z: number, x: number, sp: number, t0: number) => {
       // Direk SABİTTİR — pivotun çocuğu olursa çekiçle birlikte döner ve
       // ekranın ortasında dönen dev bir sütun gibi görünür.
-      const post = new THREE.Mesh(postGeo, matPost);
-      post.position.set(x, 2.3, wz(z));
-      scene.add(post);
-      const pivot = new THREE.Group();
+      const { direk, pivot } = engelGor.cekic();
+      direk.position.set(x, 0, wz(z));
       pivot.position.set(x, 2.6, wz(z));
-      const arm = new THREE.Mesh(hammerArmGeo, matPost);
-      arm.position.set(0, 0, 3.5);
-      pivot.add(arm);
-      const head = new THREE.Mesh(hammerHeadGeo, matHammer);
-      head.position.set(0, 0, 6.9);
-      pivot.add(head);
-      // Düz turuncu kutu "duvar" gibi duruyordu; iki uçtaki koyu bant onu
-      // ÇEKİÇ olarak okutuyor ve dönerken hangi yöne savurduğu belli oluyor.
-      for (const s of [-1, 1]) {
-        const band = new THREE.Mesh(
-          track(new THREE.BoxGeometry(0.55, 3.35, 2.55)),
-          track(new THREE.MeshLambertMaterial({ color: 0xc2410c })),
-        );
-        band.position.set(s * 2.1, 0, 6.9);
-        pivot.add(band);
-      }
-      scene.add(pivot);
+      scene.add(direk, pivot);
       obstacles.push({ kind: "hammer", z, x, t: t0, sp, arm: 6.9, head: pivot });
     };
     const addPendulum = (z: number, x: number, sp: number, amp: number, t0: number) => {
-      const pivot = new THREE.Group();
-      pivot.position.set(x, 8.4, wz(z));
-      const rope = new THREE.Mesh(track(new THREE.CylinderGeometry(0.11, 0.11, 6.4, 8)), matPost);
-      rope.position.y = -3.2;
-      pivot.add(rope);
-      const ball = new THREE.Mesh(ballGeo, matBall);
-      ball.position.y = -6.4;
-      pivot.add(ball);
-      scene.add(pivot);
-      obstacles.push({ kind: "pendulum", z, x, t: t0, sp, amp, head: pivot });
+      // Çatı yolu boydan boya aşar; top askıdan uzun iple sarkar ve vuruş
+      // merkezinin TAM üstünde sallanır (bkz. `sarkacAcisi`); gölgesi yerde.
+      const { cati, pivot, golge } = engelGor.sarkac();
+      cati.position.set(0, 0, wz(z));
+      pivot.position.set(x, SARKAC_ASKI_Y, wz(z));
+      golge.position.set(x, 0.03, wz(z));
+      scene.add(cati, pivot, golge);
+      obstacles.push({ kind: "pendulum", z, x, t: t0, sp, amp, head: pivot, golge });
     };
     const addSpinner = (z: number, sp: number, t0: number) => {
-      const g = new THREE.Group();
-      g.position.set(0, 0.9, wz(z));
-      const bar = new THREE.Mesh(barGeo, matBar);
-      g.add(bar);
-      const cap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.6, 0.6, 1.8, 12)), matPost);
-      cap.position.y = -0.5;
-      g.add(cap);
-      scene.add(g);
-      obstacles.push({ kind: "spinner", z, t: t0, sp, len: 8.5, bar: g });
+      const { taban, grup } = engelGor.cubuk();
+      taban.position.set(0, 0, wz(z));
+      grup.position.set(0, 0.9, wz(z));
+      scene.add(taban, grup);
+      obstacles.push({ kind: "spinner", z, t: t0, sp, len: 8.5, bar: grup });
     };
     const addRoller = (z: number, sp: number, span: number, t0: number) => {
-      const m = new THREE.Mesh(rollerGeo, matRoll);
-      m.rotation.z = Math.PI / 2;
-      m.position.set(0, 1.1, wz(z));
-      scene.add(m);
-      obstacles.push({ kind: "roller", z, t: t0, sp, span, body: m });
+      // Dik duran çizgili tambur ray üstünde yana kayar: ayak izi = vuruş dairesi.
+      const { ray, govde } = engelGor.tambur();
+      ray.position.set(0, 0, wz(z));
+      govde.position.set(0, 0, wz(z));
+      scene.add(ray, govde);
+      obstacles.push({ kind: "roller", z, t: t0, sp, span, body: govde });
     };
     const addMud = (z: number, x: number, w: number, d: number) => {
-      const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.14, d)), matMud);
-      m.position.set(x, 0.06, wz(z));
+      const m = engelGor.camur(w, d);
+      m.position.set(x, 0, wz(z));
       scene.add(m);
       obstacles.push({ kind: "mud", z, x, w, d });
     };
@@ -720,10 +645,6 @@ const PartyGame = () => {
      * gövdesinden (≈1.5) geniş — ortadaki çocuk HİÇBİR ZAMAN sıkışmaz.
      * Duvar birim kutu; genişliği `scale.x` ile (her karede yeni geometri yok).
      */
-    const kapiGeo = track(new THREE.BoxGeometry(1, 2.2, 1.2));
-    const kapiMat = track(new THREE.MeshLambertMaterial({ color: 0xf43f5e }));
-    const kapiUstGeo = track(new THREE.BoxGeometry(1, 0.32, 1.36));
-    const kapiUstMat = track(new THREE.MeshLambertMaterial({ color: 0xfde047 }));
     const aciklik = (o: { t: number; sp: number }) =>
       KAPI_MIN + (KAPI_MAX - KAPI_MIN) * (0.5 + 0.5 * Math.sin(o.t * o.sp));
     const kapiYerlestir = (o: { t: number; sp: number; sol: THREE.Object3D; sag: THREE.Object3D }) => {
@@ -733,18 +654,13 @@ const PartyGame = () => {
       o.sag.scale.x = w; o.sag.position.x = g + w / 2;
     };
     const addKapi = (z: number, sp: number, t0: number) => {
-      const yan = () => {
-        const grp = new THREE.Group();
-        const duvar = new THREE.Mesh(kapiGeo, kapiMat);
-        duvar.position.y = 1.1;
-        const ust = new THREE.Mesh(kapiUstGeo, kapiUstMat);
-        ust.position.y = 2.3;
-        grp.add(duvar, ust);
+      const yan = (sag: boolean) => {
+        const grp = engelGor.duvar(sag);
         grp.position.z = wz(z);
         scene.add(grp);
         return grp;
       };
-      const o = { kind: "kapi" as const, z, t: t0, sp, sol: yan(), sag: yan() };
+      const o = { kind: "kapi" as const, z, t: t0, sp, sol: yan(false), sag: yan(true) };
       kapiYerlestir(o);
       obstacles.push(o);
     };
@@ -752,29 +668,8 @@ const PartyGame = () => {
      * ZIPLATAN MANTAR: sabit durur; değeni YANA sektirir (takla YOK — ceza
      * değil, "boing"). Şapka benekli; vurulunca şişip söner.
      */
-    const benekCv = document.createElement("canvas");
-    benekCv.width = benekCv.height = 64;
-    {
-      const g = benekCv.getContext("2d")!;
-      g.fillStyle = "#ef4444"; g.fillRect(0, 0, 64, 64);
-      g.fillStyle = "#ffffff";
-      for (const [x, y, r] of [[12, 14, 6], [40, 10, 5], [28, 36, 7], [54, 40, 5], [10, 50, 5], [46, 58, 4]]) {
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
-    }
-    const benekTex = track(new THREE.CanvasTexture(benekCv));
-    benekTex.colorSpace = THREE.SRGBColorSpace;
-    const tamponSapGeo = track(new THREE.CylinderGeometry(0.55, 0.7, 1.4, 12));
-    const tamponBasGeo = track(new THREE.SphereGeometry(TAMPON_R, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55));
-    const tamponSapMat = track(new THREE.MeshLambertMaterial({ color: 0xfef3c7 }));
-    const tamponBasMat = track(new THREE.MeshLambertMaterial({ map: benekTex }));
     const addTampon = (z: number, x: number) => {
-      const grp = new THREE.Group();
-      const sap = new THREE.Mesh(tamponSapGeo, tamponSapMat);
-      sap.position.y = 0.7;
-      const bas = new THREE.Mesh(tamponBasGeo, tamponBasMat);
-      bas.position.y = 1.15;
-      grp.add(sap, bas);
+      const grp = engelGor.mantar();
       grp.position.set(x, 0, wz(z));
       scene.add(grp);
       obstacles.push({ kind: "tampon", z, x, t: 0, body: grp, vurus: 0 });
@@ -798,17 +693,13 @@ const PartyGame = () => {
     }
     const tramTex = track(new THREE.CanvasTexture(tramCv));
     tramTex.colorSpace = THREE.SRGBColorSpace;
-    const tramGeo = track(new THREE.CylinderGeometry(TRAMBOLIN_R, TRAMBOLIN_R, 0.3, 24));
+    const tramGeo = track(new THREE.CylinderGeometry(TRAMBOLIN_R, TRAMBOLIN_R, 0.3, 10));
     const tramMat = track(new THREE.MeshLambertMaterial({ map: tramTex }));
-    const tramKenarGeo = track(new THREE.TorusGeometry(TRAMBOLIN_R, 0.2, 8, 28));
-    const tramKenarMat = track(new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
     const addTrambolin = (z: number, x: number) => {
       const grp = new THREE.Group();
       const yuz = new THREE.Mesh(tramGeo, tramMat);
       yuz.position.y = 0.2;
-      const kenar = new THREE.Mesh(tramKenarGeo, tramKenarMat);
-      kenar.rotation.x = Math.PI / 2;
-      kenar.position.y = 0.36;
+      const kenar = engelGor.trambolinKenar(TRAMBOLIN_R);
       grp.add(yuz, kenar);
       grp.position.set(x, 0, wz(z));
       scene.add(grp);
@@ -823,9 +714,6 @@ const PartyGame = () => {
     const pool = gamePool();
     const gates: Gate[] = [];
     const panelGeo = track(new THREE.PlaneGeometry(5, 5));
-    const doorFrameGeo = track(new THREE.BoxGeometry(0.6, 6.6, 0.6));
-    const gateTopGeo = track(new THREE.BoxGeometry(ROAD_HALF * 2, 0.7, 0.7));
-    const matFrame = track(new THREE.MeshLambertMaterial({ color: 0x0f766e }));
     // ⚠️ Panolar BAŞTAN dokulu (`yerTutucuDoku`): `map: null` ile kurulunca ön
     // derleme dokusuz programı derliyor, ilk kapı silahlanınca dokulu program
     // yarış BAŞINDA senkron derleniyordu (ölçüldü, `_sahneHazirlik.ts`).
@@ -842,18 +730,14 @@ const PartyGame = () => {
       const panels: THREE.Mesh[] = [];
       const g = new THREE.Group();
       g.position.z = wz(z);
-      const top = new THREE.Mesh(gateTopGeo, matFrame);
-      top.position.y = 6.6;
-      g.add(top);
-      for (let i = 0; i < 4; i++) {
-        const post = new THREE.Mesh(doorFrameGeo, matFrame);
-        post.position.set(-ROAD_HALF + (i / 3) * ROAD_HALF * 2, 3.3, 0);
-        g.add(post);
-      }
+      // Çerçeve tek parça: direkler, üst kiriş ve her panonun ARKASINDA koyu tahta.
+      g.add(engelGor.kapiCerceve());
       for (let i = 0; i < 3; i++) {
         const px = -ROAD_HALF + (i + 0.5) * (ROAD_HALF * 2 / 3);
+        // ⚠️ `fog: false`: pano uzaktan okunmalı. Sisli hâlinde gece ve altın
+        // dünyasında kart göğün rengine boyanıp yazısı soluyordu.
         const mat = track(new THREE.MeshBasicMaterial({
-          map: yerTutucu, transparent: true, side: THREE.DoubleSide,
+          map: yerTutucu, transparent: true, side: THREE.DoubleSide, fog: false,
         }));
         const p = new THREE.Mesh(panelGeo, mat);
         p.position.set(px, 3.1, 0);
@@ -864,7 +748,7 @@ const PartyGame = () => {
       // yazılı adlardır. Diğer modlarda hiç oluşturulmaz.
       let topPanel: THREE.Mesh | null = null;
       if (askMode === "ustte") {
-        const tm = track(new THREE.MeshBasicMaterial({ map: yerTutucu, transparent: true, side: THREE.DoubleSide }));
+        const tm = track(new THREE.MeshBasicMaterial({ map: yerTutucu, transparent: true, side: THREE.DoubleSide, fog: false }));
         topPanel = new THREE.Mesh(track(new THREE.PlaneGeometry(4.4, 4.4)), tm);
         topPanel.position.set(0, 9.6, 0);
         g.add(topPanel);
@@ -959,136 +843,20 @@ const PartyGame = () => {
     obsRef.current = obstacles;
     gatesRef.current = gates;
 
-    // ---------- bitiş: taç + damalı çizgi ----------
-    const finishG = new THREE.Group();
+    // ---------- bitiş: damalı çizgi + damalı kemer + blok taç ----------
+    const { grup: finishG, tac: crown } = engelGor.bitis();
     finishG.position.z = wz(FINISH_Z);
-    for (let i = 0; i < 13; i++) {
-      const q = new THREE.Mesh(
-        track(new THREE.BoxGeometry(ROAD_HALF * 2 / 13, 0.06, 1.4)),
-        track(new THREE.MeshLambertMaterial({ color: i % 2 ? 0x111827 : 0xffffff })),
-      );
-      q.position.set(-ROAD_HALF + (i + 0.5) * (ROAD_HALF * 2 / 13), 0.05, 0);
-      finishG.add(q);
-    }
-    const crownCv = document.createElement("canvas");
-    crownCv.width = 256; crownCv.height = 256;
-    const cg = crownCv.getContext("2d")!;
-    cg.font = "200px serif"; cg.textAlign = "center"; cg.textBaseline = "middle";
-    cg.fillText("👑", 128, 138);
-    const crown = new THREE.Mesh(
-      track(new THREE.PlaneGeometry(4, 4)),
-      track(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(crownCv), transparent: true })),
-    );
-    crown.position.set(0, 4.4, 0.2);
-    finishG.add(crown);
     scene.add(finishG);
 
     // ---------- yarışmacılar ----------
-    // Fall Guys "fasulye" karakteri: kapsül gövde + çizilmiş sevimli yüz +
-    // sallanan kollar/bacaklar + kostüm şapkası. Kollar ve bacaklar ayrı
-    // düğümlerde tutulur ki koşarken zıt fazda sallansınlar.
-    const bodyGeo = track(new THREE.CapsuleGeometry(0.75, 1.05, 6, 16));
-    const limbGeo = track(new THREE.CapsuleGeometry(0.21, 0.42, 5, 10));
-    const legGeo = track(new THREE.CapsuleGeometry(0.23, 0.3, 5, 10));
-    const footGeo = track(new THREE.SphereGeometry(0.28, 10, 8));
-    const faceGeo = track(new THREE.PlaneGeometry(1.15, 1.15));
-    // Bere (yarım küre) — koni + torus "kavanoz kapağı" gibi duruyordu;
-    // yarım küre bere hem daha sevimli hem gövdeden net ayrılıyor.
-    const hatGeo = track(new THREE.SphereGeometry(0.66, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.52));
-    const hatBrimGeo = track(new THREE.TorusGeometry(0.63, 0.11, 8, 18));
-    const shadowGeo = track(new THREE.CircleGeometry(0.8, 18));
-    const shadowMat = track(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2 }));
-    const faceMat = track(new THREE.MeshBasicMaterial({ map: faceTexture(), transparent: true }));
-    const skinMat = track(new THREE.MeshLambertMaterial({ color: 0xfde68a }));
-
-    const makeRacer = (id: number, name: string, color: number, isPlayer: boolean, homeX: number): Racer => {
-      const group = new THREE.Group();
-      const mat = track(new THREE.MeshLambertMaterial({ color }));
-
-      // gövde (yüz + şapka onunla birlikte eğilir)
-      const body = new THREE.Group();
-      body.position.y = 1.25;
-      const torso = new THREE.Mesh(bodyGeo, mat);
-      body.add(torso);
-      // Koşu yönü -Z olduğu için yüz de -Z'ye bakar (kamera arkada, +Z'de).
-      // Düzlem gövdenin DIŞINDA durmalı: kapsülün içine gömülünce arkadan
-      // bakıldığında gözler/ağız gövdeden sızıyordu.
-      const face = new THREE.Mesh(faceGeo, faceMat);
-      face.position.set(0, 0.28, -0.79);
-      face.rotation.y = Math.PI;
-      body.add(face);
-      // Alt yarı koyu = "şort": kamera hep ARKADAN baktığı için karakterin
-      // sevimliliği yüzden değil siluetten okunmalı (kostüm + şapka + kuyruk).
-      const shorts = new THREE.Mesh(
-        track(new THREE.SphereGeometry(0.76, 16, 10, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48)),
-        track(new THREE.MeshLambertMaterial({ color: new THREE.Color(color).multiplyScalar(0.62) })),
-      );
-      shorts.position.y = -0.5;
-      shorts.scale.set(1.02, 1.0, 1.02);
-      body.add(shorts);
-      // kuyruk ponponu (arkadan görünen tek "sevimli" detay)
-      const tail = new THREE.Mesh(
-        track(new THREE.SphereGeometry(0.22, 10, 8)),
-        track(new THREE.MeshLambertMaterial({ color: 0xfffbeb })),
-      );
-      tail.position.set(0, -0.35, 0.78);   // kuyruk ARKADA = +Z (koşu yönü -Z)
-      body.add(tail);
-      // Bere gövdenin tepesine oturur (kapsül üstü ≈ 1.28); kenar bandı ve
-      // ponpon kontrast renkte ki arkadan bakınca "kostüm" olarak okunsun.
-      const trimMat = track(new THREE.MeshLambertMaterial({ color: 0xfffbeb }));
-      const hat = new THREE.Mesh(hatGeo, mat);
-      hat.position.y = 1.12;
-      body.add(hat);
-      const brim = new THREE.Mesh(hatBrimGeo, trimMat);
-      brim.rotation.x = Math.PI / 2;
-      brim.position.y = 1.14;
-      body.add(brim);
-      const pom = new THREE.Mesh(track(new THREE.SphereGeometry(0.23, 10, 8)), trimMat);
-      pom.position.y = 1.82;
-      body.add(pom);
-      group.add(body);
-
-      // kollar
-      const arms: THREE.Object3D[] = [];
-      for (const s of [-1, 1]) {
-        const a = new THREE.Group();
-        a.position.set(s * 0.82, 1.5, 0);
-        const limb = new THREE.Mesh(limbGeo, skinMat);
-        limb.position.y = -0.38;
-        limb.rotation.z = s * 0.18;
-        a.add(limb);
-        group.add(a);
-        arms.push(a);
-      }
-      // bacaklar (ayakkabılı)
-      /**
-       * ⚠️ AYAKLARA AYRI MALZEME: ayakkabılar gövdeyle aynı `mat`'i
-       * paylaşıyordu; çamuru boyamak için o malzemeyi karartmak gövdeyi ve
-       * bereyi de karartırdı. Ayrı bir kopya (aynı renkle başlar) yalnız
-       * ayakları çamura bulamayı mümkün kılıyor. Bacak derisi de aynı
-       * malzemeyi alır — çamur ayakkabıdan bileğe çıkar.
-       */
-      const ayakMat = track(new THREE.MeshLambertMaterial({ color }));
-      const ayakDeriMat = track(new THREE.MeshLambertMaterial({ color: skinMat.color.getHex() }));
-      const legs: THREE.Object3D[] = [];
-      for (const s of [-1, 1]) {
-        const l = new THREE.Group();
-        l.position.set(s * 0.3, 0.58, 0);
-        const limb = new THREE.Mesh(legGeo, ayakDeriMat);
-        limb.position.y = -0.22;
-        l.add(limb);
-        const foot = new THREE.Mesh(footGeo, ayakMat);
-        foot.scale.set(1, 0.62, 1.35);
-        foot.position.set(0, -0.48, -0.1);   // ayak ucu ileri = -Z
-        l.add(foot);
-        group.add(l);
-        legs.push(l);
-      }
-
-      const sh = new THREE.Mesh(shadowGeo, shadowMat);
-      sh.rotation.x = -Math.PI / 2;
-      sh.position.y = 0.03;
-      group.add(sh);
+    // Küp başlı blok karakterler (`_partiKarakter.ts`): görünüş VERİDİR
+    // (`_partiKadro.ts`); oyuncu Mim ya da başörtülü Elif, botlar blok çocuklar.
+    // Kollar ve bacaklar ayrı düğümlerdedir ki koşarken zıt fazda sallansınlar.
+    const karakterOrtak = partiKarakterOrtak(birak);
+    const makeRacer = (id: number, name: string, tanim: PartiKarakterTanim, isPlayer: boolean, homeX: number): Racer => {
+      // Oyuncunun gövdesi KENDİ malzemesini alır: güç parlaması yalnız onda görünür.
+      const k = partiKarakterKur(tanim, { ortak: karakterOrtak, birak, kendiMalzemesi: isPlayer });
+      const { group, body, legs, arms, ayakMat, ayakDeriMat } = k;
       // depthTest AÇIK: kapalıyken etiketler duvarların/karakterlerin önüne
       // basılıp ekranı kaplıyordu. Küçük ve yüksekte dursunlar.
       const tag = new THREE.Sprite(track(new THREE.SpriteMaterial({
@@ -1096,7 +864,8 @@ const PartyGame = () => {
         transparent: true,
       })));
       tag.scale.set(1.9, 0.47, 1);
-      tag.position.y = isPlayer ? 4.3 : 3.5;
+      // Başın (takke, bere ponponu dahil) üstünde; oyuncuda okun da üstünde.
+      tag.position.y = KARAKTER_BAS_UST + (isPlayer ? 2.0 : 1.05);
       group.add(tag);
       if (isPlayer) {
         // Kalabalıkta çocuk kendi karakterini anında bulsun: başının hemen
@@ -1108,7 +877,7 @@ const PartyGame = () => {
           track(new THREE.MeshBasicMaterial({ color: 0x16a34a })),
         );
         arrow.rotation.x = Math.PI;
-        arrow.position.y = 3.35;
+        arrow.position.y = OK_Y;
         arrow.name = "marker";
         group.add(arrow);
       }
@@ -1117,13 +886,13 @@ const PartyGame = () => {
       let aura: THREE.Mesh | null = null;
       if (isPlayer) {
         aura = new THREE.Mesh(
-          track(new THREE.SphereGeometry(1.55, 18, 14)),
+          track(new THREE.SphereGeometry(1.85, 18, 14)),
           track(new THREE.MeshBasicMaterial({
             color: 0xffffff, transparent: true, opacity: 0,
             blending: THREE.AdditiveBlending, depthWrite: false,
           })),
         );
-        aura.position.y = 1.3;
+        aura.position.y = KARAKTER_GOVDE_Y;
         aura.visible = false;
         group.add(aura);
       }
@@ -1136,31 +905,29 @@ const PartyGame = () => {
         // kullanıcı şartı). Zorlukta botlar daha az takılır.
         dodge: isPlayer ? 1 : Math.min(1, (def.botSkill[0] + Math.random() * (def.botSkill[1] - def.botSkill[0])) * zorlukAyari().baslangic),
         targetX: homeX, homeX, gateChoice: null, finished: null,
-        hop: Math.random() * 6, group, body,
-        legs: legs as [THREE.Object3D, THREE.Object3D],
-        arms: arms as [THREE.Object3D, THREE.Object3D],
-        bodyMat: mat, aura,
+        hop: Math.random() * 6, group, body, legs, arms,
+        bodyMat: k.bodyMat, aura, golge: k.golge,
         ayakMat, ayakDeriMat,
-        ayakRenk: new THREE.Color(color),
-        ayakDeriRenk: new THREE.Color(skinMat.color.getHex()),
+        ayakRenk: ayakMat.color.clone(),
+        ayakDeriRenk: ayakDeriMat.color.clone(),
+        bacakSalinim: k.bacakSalinim,
       };
     };
 
-    const racers: Racer[] = [makeRacer(0, partiMetni("sen"), PLAYER_COLOR, true, 0)];
+    // Oyuncu uygulamanın TEK karakter seçimidir (`lib/karakter.ts`): Mim ya da başörtülü Elif.
+    const oyuncuTanimi = partiOyuncuTanimi(oyuncuGorunumu());
+    const racers: Racer[] = [makeRacer(0, partiMetni("sen"), oyuncuTanimi, true, 0)];
     // Botlara ayrı seyir şeritleri: ORTA ŞERİT oyuncunun — bot oraya park
     // ederse çocuk kendi karakterini bulamıyor (üst üste biniyorlar).
     const BOT_LANES = [-7.4, -4.4, 4.4, 7.4, -2.6];
     for (let i = 0; i < RACERS - 1; i++) {
-      racers.push(makeRacer(i + 1, BOT_NAMES[i], BOT_COLORS[i], false, BOT_LANES[i]));
+      racers.push(makeRacer(i + 1, PARTI_BOTLAR[i].ad, PARTI_BOTLAR[i].tanim, false, BOT_LANES[i]));
       racers[i + 1].z = -1.6 - 1.1 * i;   // başlangıç ızgarası: oyuncunun hafif gerisinde
     }
     racersRef.current = racers;
     powerRef.current = null;
     statsRef.current = { correct: 0, wrong: 0 };
     netsRef.current = [];
-
-    const netGeo = track(new THREE.SphereGeometry(0.45, 10, 8));
-    const netMat = track(new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
 
     // ---------- yeniden boyutlandırma ----------
     const resize = () => {
@@ -1217,7 +984,7 @@ const PartyGame = () => {
     // 🧪 YALNIZ GELİŞTİRMEDE: yarış başı ölçümü (`tools/perf/baslangic3b.cjs`)
     // sayım/yarış durumunu, doğan programları ve kapıların silahlanmasını okur.
     if (import.meta.env.DEV) {
-      (window as unknown as { __parti?: unknown }).__parti = { renderer, ctrl: ctrlRef.current, gates, player };
+      (window as unknown as { __parti?: unknown }).__parti = { renderer, ctrl: ctrlRef.current, gates, player, racers, obstacles, camera, scene };
     }
     const laneOf =(x: number) => Math.max(0, Math.min(2, Math.floor(((x + ROAD_HALF) / (ROAD_HALF * 2)) * 3)));
     const laneX = (i: number) => -ROAD_HALF + (i + 0.5) * (ROAD_HALF * 2 / 3);
@@ -1350,9 +1117,17 @@ const PartyGame = () => {
         if (o.kind === "mud") continue;
         o.t += dt;
         if (o.kind === "hammer") o.head.rotation.y = o.t * o.sp;
-        else if (o.kind === "pendulum") o.head.rotation.z = Math.sin(o.t * o.sp) * 0.62;
+        else if (o.kind === "pendulum") {
+          // Görünüş vuruş merkeziyle AYNI x'te: `hazardOf` → x + sin(t·sp)·amp.
+          const sapma = Math.sin(o.t * o.sp) * o.amp;
+          o.head.rotation.z = sarkacAcisi(sapma);
+          o.golge.position.x = o.x + sapma;
+        }
         else if (o.kind === "spinner") o.bar.rotation.y = o.t * o.sp;
-        else if (o.kind === "roller") o.body.position.x = Math.sin(o.t * o.sp) * o.span;
+        else if (o.kind === "roller") {
+          o.body.position.x = Math.sin(o.t * o.sp) * o.span;
+          o.body.rotation.y = o.body.position.x / TAMBUR_R;   // kayarken yuvarlanır (yalnız görüntü)
+        }
         else if (o.kind === "kapi") kapiYerlestir(o);
         else if (o.kind === "tampon") {
           // Vurulunca şişer (ezilme-uzama hacmi kabaca korur), sonra söner.
@@ -1387,7 +1162,7 @@ const PartyGame = () => {
               playSfx("dove");
               showFlash(partiMetni("ziplamaBildirim"), true);
             } else if (k === "net") {
-              const mesh = new THREE.Mesh(netGeo, netMat);
+              const mesh = engelGor.ag();
               mesh.position.set(player.x, 1.1, wz(player.z + 1));
               scene.add(mesh);
               netsRef.current.push({ mesh, x: player.x, z: player.z + 1, from: 0 });
@@ -1547,7 +1322,7 @@ const PartyGame = () => {
            * adım attıkça açılıyor" (kullanıcı isteği).
            */
           const yogunluk = camurluAdim / IZ_ADIM;
-          // Ayak ve bacak çamura bulanır; gövde ve bere temiz kalır.
+          // Ayak ve bacak çamura bulanır; gövde ve baş temiz kalır.
           r.ayakMat.color.copy(r.ayakRenk).lerp(CAMUR_TON, yogunluk);
           r.ayakDeriMat.color.copy(r.ayakDeriRenk).lerp(CAMUR_TON, yogunluk * 0.75);
 
@@ -1569,6 +1344,7 @@ const PartyGame = () => {
 
         // --- karakter animasyonu ---
         r.group.position.set(r.x, r.y, wz(r.z));
+        karakterGolgesi(r.golge, r.y);
         const swing = Math.sin(r.hop);
         if (r.hitT > 0) {
           // takla: tüm gövde döner, kollar bacaklar savrulur
@@ -1576,7 +1352,7 @@ const PartyGame = () => {
           r.body.rotation.x = spin;
           r.body.rotation.z = 0;
           r.arms[0].rotation.x = -2.2; r.arms[1].rotation.x = -2.2;
-          r.legs[0].rotation.x = 1.4; r.legs[1].rotation.x = 1.4;
+          r.legs[0].rotation.x = 1.4 * r.bacakSalinim; r.legs[1].rotation.x = 1.4 * r.bacakSalinim;
           r.group.rotation.z = Math.sin(spin) * 0.25;
           /**
            * ⚠️ ÇARPMA ANI EZİLİR — bu türün bütün mizahı burada.
@@ -1595,17 +1371,17 @@ const PartyGame = () => {
           r.body.rotation.set(0, 0, 0);
           r.body.scale.set(1, 1, 1);   // takladan çıkınca ezilme sıfırlanır
           r.arms[0].rotation.x = -2.4; r.arms[1].rotation.x = -2.4;
-          r.legs[0].rotation.x = 0.7; r.legs[1].rotation.x = -0.4;
-          r.body.position.y = 1.25;
+          r.legs[0].rotation.x = 0.7 * r.bacakSalinim; r.legs[1].rotation.x = -0.4 * r.bacakSalinim;
+          r.body.position.y = KARAKTER_GOVDE_Y;
         } else {
           // koşu: kollar ve bacaklar ZIT fazda sallanır, gövde hafif sekip eğilir
           r.group.rotation.z = 0;
           r.body.rotation.x = 0;
           r.body.scale.set(1, 1, 1);   // takladan çıkınca ezilme sıfırlanır
           r.body.rotation.z = swing * 0.08;
-          r.body.position.y = 1.25 + Math.abs(swing) * 0.09;
-          r.legs[0].rotation.x = swing * 0.85;
-          r.legs[1].rotation.x = -swing * 0.85;
+          r.body.position.y = KARAKTER_GOVDE_Y + Math.abs(swing) * 0.09;
+          r.legs[0].rotation.x = swing * 0.85 * r.bacakSalinim;
+          r.legs[1].rotation.x = -swing * 0.85 * r.bacakSalinim;
           r.arms[0].rotation.x = -swing * 0.75;
           r.arms[1].rotation.x = swing * 0.75;
         }
@@ -1764,10 +1540,10 @@ const PartyGame = () => {
 
       // taç döner, oyuncunun oku zıplar (süsler kare döngüsünde güncellenir)
       const tNow = performance.now() * 0.001;
-      crown.rotation.y = Math.sin(tNow * 2) * 0.4;
+      crown.rotation.y = tNow * 0.9;
       const marker = player.group.getObjectByName("marker");
       if (marker) {
-        marker.position.y = 3.35 + Math.abs(Math.sin(tNow * 4)) * 0.32;
+        marker.position.y = OK_Y + Math.abs(Math.sin(tNow * 4)) * 0.32;
         marker.rotation.y = tNow * 1.6;
       }
       // ⚠️ GÖRÜNÜRLÜĞÜN TEK SAHİBİ BURASI. İki kural birleştirilir, yoksa
@@ -2137,7 +1913,9 @@ const PartyGame = () => {
                  className={cn(
                    "pointer-events-none absolute inset-x-0 top-1/3 z-30 animate-pop text-center text-2xl font-extrabold drop-shadow",
                    flash.good ? "text-success" : "text-destructive",
-                 )}>
+                 )}
+                 // Yol artık doygun renkli: yazı beyaz çerçeveyle her dünyada okunur (kırmızı yazı kızıl yolda kayboluyordu).
+                 style={{ textShadow: "0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff" }}>
               {flash.text}
               {flash.kart?.emoji && (
                 <div data-dogru-kart className="mx-auto mt-2 flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-success bg-white text-5xl text-foreground shadow-lg">

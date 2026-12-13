@@ -68,6 +68,16 @@
     görüldü). Sayı ekranın ortasında değil YOLUN ÜSTÜNDE (`pt-[26vh]`) —
     tam ortada karakterin ve "Sen" etiketinin üzerine biniyordu.
     Bekçi: `gameFeelKapsam.test.ts` → "geri sayım (Parti)".
+  - **Görünüm (13 Aralık 2026, Endless Mum'daki Kelime Partisi'nden taşındı; oynanış aynı)**: yol `_partiYol.ts`,
+    engel görünüşü `_partiEngel.ts` (yer, hız, çarpışma, `clear` eşikleri PartyGame'de kalır), gök/ışık/sis temadan
+    (`_partiTema.ts` → "IŞIK BÜTÇESİ": yarım küre + güneş × dikey pay ≈ π), yol kenarı SAKİN çayır `_partiCevre.ts`
+    (palet `_partiCevrePalet.ts`, ağaç kalıpları `_partiCevreParca.ts`; bekçi `partiCevre.test.ts`). Yol kenarı süs
+    dizisi (balon, fener, kardan adam, lolipop) KAPALI (`YOL_SUSU = false`); Kar dünyasında yalnız karlı çam ve buz
+    sütunu var (süslü çam yok). Soru panoları sisten muaf (`fog: false`). DEV'de `?tema=<ad>` temayı zorlar.
+  - **Karakterler kutudan kurulur ve VERİDİR** (`_partiKarakter.ts`, kadro `_partiKadro.ts`): oyuncu `lib/karakter.ts`
+    seçiminden Mim (takke, yelek, uzun pantolon) ya da başörtülü Elif (`basortu` + `etek`; saç çizilmez, bacak etek
+    renginde, salınım `ETEK_BACAK_SALINIM`). Botlarda kızlar başörtülü ve uzun etekli; kurucuda kol hep bileğe kadar,
+    bacak hep giysi renginde (şort/kısa kol çizilemez). Maskot kedi bu uygulamada yok.
   - Diğer tuzaklar: kamera oyuncunun ~17 birim gerisinde → geçilen kapı
     gizlenmeli, kameraya yakın yarışmacı `visible=false`; çekiç direği pivotun
     çocuğu OLMAYACAK (yoksa çekiçle döner); yüz düzlemi kapsülün DIŞINDA ve
