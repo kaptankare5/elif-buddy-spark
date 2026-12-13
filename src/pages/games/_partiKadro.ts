@@ -58,7 +58,7 @@ export const PARTI_BOTLAR: ReadonlyArray<{ ad: string; tanim: PartiKarakterTanim
     sac: { renk: 0x1b1b24, bicim: "kisa" }, baslik: { tur: "bere", renk: 0xff7a1a, kat: 0xffffff },
     sirt: { tur: "numara", sayi: 3, renk: 0xffd23f },
   } },
-  { ad: "Elif", tanim: {
+  { ad: "Fatma", tanim: {
     ten: 0xffe0c4, ust: 0xfff1c9, alt: 0x7a3b12, ayakkabi: 0xffffff,
     basortu: 0x8b5cf6, etek: true, yuz: { yanak: 0xffa3b5 },
     sirt: { tur: "canta", renk: 0x38bdf8, cep: 0xffe14d },
