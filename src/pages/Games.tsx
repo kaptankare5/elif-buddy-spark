@@ -21,7 +21,7 @@ const GAMES: GameDef[] = [
   // Harf Çiftliği: blok dünyada sakin çiftlik; ✨ parıltılı ürün ve 🐾 Pıtırcık soruları SRS'e yazılır.
   { id: "ciftlik", title: "Harf Çiftliği", emoji: "🌾", color: "tus-zumrut", desc: "Ek, sula, topla; Pıtırcıklarla dost ol", diff: "kolay" },
   // Survival Academy'nin SAKİN sürümü (dövüşsüz hazır paket). Rota /oyunlar/survival (App.tsx, ayrı sayfa).
-  { id: "survival", title: "Survival Academy", emoji: "🏕️", color: "tus-altin", desc: "Blok dünyayı keşfet, ev yap, harfi bul", diff: "kolay" },
+  { id: "survival", title: "Doğada Elifbâ", emoji: "🏕️", color: "tus-altin", desc: "Blok dünyayı keşfet, ev yap, harfi bul", diff: "kolay" },
   // — Zor —
   // ElifBa Koşusu KAPALI (kapaliOyun.ts, 13 Aralık 2026); listede yerini hemen altındaki Ray Koşusu alır.
   { id: "subway", title: "ElifBa Koşusu", emoji: "🏃", color: "tus-gok", desc: "3D koşu! Doğru harfin rayına geç", diff: "zor" },
@@ -37,14 +37,19 @@ const GAMES: GameDef[] = [
   { id: "match3", title: "Üçlü Eşleştir", emoji: "🍬", color: "tus-altin", desc: "3'lü dizip patlat", diff: "zor" },
 ];
 
+const ONE_CIKAN = ["raylar", "survival", "ciftlik", "kart"];
+
 const Games = () => {
   const [mode] = useGameMode();
   const kayitlar = useOyunKayitlari();
   // Kapalı oyunlar (kapaliOyun.ts) listede görünmez; ElifBa Koşusu kapalı, yerinde Ray Koşusu.
   const acik = GAMES.filter((g) => !oyunKapali(g.id));
   const visible = mode === "super" ? acik.filter((g) => SUPER_MODE_GAMES.has(g.id)) : acik;
-  const kolay = visible.filter((g) => g.diff === "kolay");
-  const zor = visible.filter((g) => g.diff === "zor");
+  // En üstte, başlıksız: kullanıcının öne aldığı dört oyun, bu sırayla (13 Aralık 2026). Gerisi zorluğuna göre alttadır.
+  const one = ONE_CIKAN.map((id) => visible.find((g) => g.id === id)).filter((g): g is GameDef => !!g);
+  const kalan = visible.filter((g) => !ONE_CIKAN.includes(g.id));
+  const kolay = kalan.filter((g) => g.diff === "kolay");
+  const zor = kalan.filter((g) => g.diff === "zor");
 
   // ⚠️ Ö-4 — LİSTE KONUŞSUN. Kartlarda yalnız ad ve açıklama vardı; çocuk 15
   // oyunun hangisini oynadığını, hangisinde ne yaptığını göremiyordu. Rekor ve
@@ -81,7 +86,7 @@ const Games = () => {
     <div className="min-h-screen bg-background">
       <RouteHead
         title="Elifbâ Oyunları — ElifMim"
-        description="Balon Patlatma, Elif Ba Macerası, Hafıza Kartları ve daha fazlası: çocuklar Kur'an harflerini oyunlarla pekiştirir."
+        description="Ray Koşusu, Doğada Elifbâ, Harf Çiftliği, Elifbâ Yarışı ve daha fazlası: çocuklar Kur'an harflerini oyunlarla pekiştirir."
         path="/oyunlar"
       />
       <main className="container mx-auto max-w-3xl px-4 pb-20">
@@ -90,6 +95,12 @@ const Games = () => {
         <p className="text-center text-muted-foreground font-semibold mb-5 text-sm sm:text-base">
           {mode === "super" ? "Her doğru cevap harfin seviyesine sayılır" : "Hangi oyunu oynamak istersin?"}
         </p>
+
+        {one.length > 0 && (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+            {one.map((g) => <Card key={g.id} g={g} />)}
+          </div>
+        )}
 
         {zor.length > 0 && (
           <>
