@@ -24,6 +24,11 @@ export const KAPALI_OYUNLAR: ReadonlySet<string> = new Set<string>([
   // ElifBa Koşusu (SubwayGame.tsx) — yerine Ray Koşusu (/oyunlar/raylar) geçti (kullanıcı, 13 Aralık 2026:
   // "silme de en azından oyuncunun erişimi kalksın şu anlık"). Geri açmak: bu satırı sil. Bkz. docs/claude/oyunlar/kosu.md.
   "subway",
+  // Dinî hassasiyet denetimi (kullanıcı onayı, 13 Aralık 2026): bu üç oyunda harfe zarar veriliyor
+  // (harf balonla patlıyor, harfe ateş ediliyor, harf yeniyor). Düzeltilene kadar kapalı; dosyalar duruyor.
+  "balloon",    // Balon Patlatma — harfli balon patlar
+  "runner",     // Uzay Savaşı    — harfli hedefe ateş edilir
+  "snake",      // Yılan Oyunu    — yılan harfi yer
   "terazi",     // Ağır & Hafif   — Tahterevalli
   "semsiye",    // Açık & Kapalı  — Şemsiye
   "saklan",     // Nerede?        — Saklan

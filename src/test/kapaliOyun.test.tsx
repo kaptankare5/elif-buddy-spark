@@ -43,3 +43,30 @@ describe("kapalı oyun: ElifBa Koşusu", () => {
     expect(screen.getByTestId("yer")).toHaveTextContent("/oyunlar/raylar");
   });
 });
+
+// Dinî hassasiyet (13 Aralık 2026): harfe zarar verilen üç oyun kapalı. Oyun düzeltilip açılınca id buradan çıkarılır.
+describe("kapalı oyun: harfe zarar verilen üç oyun", () => {
+  const UC = [["balloon", "Balon Patlatma"], ["runner", "Uzay Savaşı"], ["snake", "Yılan Oyunu"]] as const;
+
+  it("listede görünmezler", () => {
+    render(<MemoryRouter><Games /></MemoryRouter>);
+    const linkler = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    for (const [id, ad] of UC) {
+      expect(oyunKapali(id)).toBe(true);
+      expect(screen.queryByText(ad)).not.toBeInTheDocument();
+      expect(linkler).not.toContain(`/oyunlar/${id}`);
+    }
+  });
+
+  it.each(UC)("/oyunlar/%s adresi listeye döner", (id) => {
+    render(
+      <MemoryRouter initialEntries={[`/oyunlar/${id}`]}>
+        <Routes>
+          <Route path="/oyunlar/:gameId" element={<Game />} />
+          <Route path="*" element={<Yer />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("yer")).toHaveTextContent("/oyunlar");
+  });
+});
