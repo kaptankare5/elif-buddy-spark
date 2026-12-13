@@ -5,7 +5,8 @@ import { RouteHead } from "@/components/RouteHead";
 import { primeAudio } from "@/lib/audio";
 import { elifbaDili as getGameLang } from "./games/_ciftlikDil";
 import { gomuluMesaj } from "./games/_gomuluSoru";
-import { RAYLAR_ONEK, raylarSoruYoneticisi } from "./games/_raylarSoru";
+import { RAYLAR_ONEK, RAYLAR_OYUN_KIMLIGI, raylarSoruYoneticisi } from "./games/_raylarSoru";
+import { useGameSession } from "@/hooks/useGameSession";
 import { tamEkranAc, tamEkranKapat, tarayiciDestekler, tarayiciTamEkranda, yerelMi } from "@/lib/tamEkran";
 
 // RAY KOŞUSU: birinci şahıs sonsuz koşu, ayrı depoda (`kosu-oyunu`) derlenir, paketi
@@ -37,6 +38,9 @@ function useKisaYatay(): boolean {
 type GameWindow = Window & { endlessRaylar?: { ready: boolean; dispose: () => void } };
 
 export default function SwordRails() {
+  // Oyun süresi/oturum kaydı (anonim, yalnız onay verilmişse; `app: "elifba"` analytics.ts'te). Öbür oyunlar bunu `/oyunlar/:id`
+  // rotasındaki `Game.tsx` → `TrackedGame` ile alıyor; bu sayfa kendi rotasında olduğu için oradan geçmiyor ve süre hiç yazılmıyordu.
+  useGameSession(RAYLAR_OYUN_KIMLIGI);
   const frame = useRef<HTMLIFrameElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");

@@ -6,6 +6,11 @@ import * as T from "@/lib/soruTemposu";
 vi.mock("@/components/RouteHead", () => ({ RouteHead: () => null }));
 vi.mock("@/pages/games/_shared", () => ({ gamePool: () => [], shuffle: <T,>(a: T[]) => a, pickWrongs: () => [] }));
 vi.mock("@/pages/games/_ciftlikDil", () => ({ elifbaDili: () => "tr" }));
+const oturum = vi.hoisted(() => ({
+  baslat: vi.fn(async (_oyun: string, _konu?: string | null) => "oturum-1" as string | null),
+  bitir: vi.fn(async (_id: string | null, _s: { startedAt: number }) => {}),
+}));
+vi.mock("@/lib/analytics", () => ({ startGameSession: oturum.baslat, endGameSession: oturum.bitir }));
 
 function openGame() {
   const view = render(<MemoryRouter><SwordRails /></MemoryRouter>);
@@ -39,6 +44,17 @@ describe("Ray Koşusu kabuğu", () => {
     notify(iframe, "endlessmum:raylar-ready");
     unmount();
     expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("oyun oturumu \"raylar\" kimliğiyle açılır, sayfadan çıkınca süresiyle kapanır (öbür oyunların Game.tsx kaydı gibi)", async () => {
+    oturum.baslat.mockClear(); oturum.bitir.mockClear();
+    const { unmount } = openGame();
+    expect(oturum.baslat).toHaveBeenCalledWith("raylar", undefined);
+    await act(async () => { await Promise.resolve(); });
+    unmount();
+    expect(oturum.bitir).toHaveBeenCalledOnce();
+    expect(oturum.bitir.mock.calls[0][0]).toBe("oturum-1");
+    expect(oturum.bitir.mock.calls[0][1]).toMatchObject({ startedAt: expect.any(Number) });
   });
 
   it("açılış hatasında yeni iframe ile yeniden dener", () => {
