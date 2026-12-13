@@ -312,7 +312,11 @@ export function pickNameWrongs(
     gorulen.add(x.ad);
     return true;
   });
-  benzersiz.sort((a, b) => mesafe(a.ad, hedefAd) - mesafe(b.ad, hedefAd));
+  // ⚠️ Mesafe aday başına BİR KEZ hesaplanır. Önce karşılaştırıcının içindeydi: 28 adlık havuzda ~130 karşılaştırma × 2
+  // mesafe × 2 `toLocaleLowerCase("tr")` (ICU, ~3 µs) → çağrı başına 2.2 ms; "kademeli çeldirici" testi (2240 çağrı) 7 sn
+  // sürüp 5 sn sınırına düşüyordu. Sıralama kararlı, sonuç aynı.
+  const uzaklik = new Map(benzersiz.map((x) => [x, mesafe(x.ad, hedefAd)]));
+  benzersiz.sort((a, b) => uzaklik.get(a)! - uzaklik.get(b)!);
   // Pencere: zorluk 1 → başa (en benzer), 0 → sona (en farklı) kayar.
   const z = Math.min(1, Math.max(0, opts?.zorluk ?? 1));
   const pencere = Math.max(n, 6);
