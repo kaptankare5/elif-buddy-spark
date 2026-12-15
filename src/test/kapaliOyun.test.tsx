@@ -25,7 +25,8 @@ describe("kapalı oyun: ElifBa Koşusu", () => {
     expect(screen.queryByText("ElifBa Koşusu")).not.toBeInTheDocument();
     const linkler = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
     expect(linkler).not.toContain("/oyunlar/subway");
-    const oyunlar = linkler.filter((h) => h?.startsWith("/oyunlar/"));
+    // Dolap düğmesi oyun değil (listenin üstünde durur).
+    const oyunlar = linkler.filter((h) => h?.startsWith("/oyunlar/") && !h.startsWith("/oyunlar/dolap"));
     expect(oyunlar[0]).toBe("/oyunlar/raylar");
     expect(screen.getByText("Ray Koşusu")).toBeInTheDocument();
   });

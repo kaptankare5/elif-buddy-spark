@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
+import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { RouteHead } from "@/components/RouteHead";
 import { useGameMode, SUPER_MODE_GAMES } from "@/lib/gameMode";
 import { useOyunKayitlari, neZaman } from "@/lib/oyunSonucu";
@@ -95,6 +96,11 @@ const Games = () => {
         <p className="text-center text-muted-foreground font-semibold mb-5 text-sm sm:text-base">
           {mode === "super" ? "Her doğru cevap harfin seviyesine sayılır" : "Hangi oyunu oynamak istersin?"}
         </p>
+
+        {/* Dolap: Parti karakterinin kıyafeti (`src/lib/dolap.ts`); oyun sırasında değil, burada. */}
+        <div className="mb-4 flex justify-center">
+          <DolapDugmesi geri="/oyunlar" />
+        </div>
 
         {one.length > 0 && (
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">

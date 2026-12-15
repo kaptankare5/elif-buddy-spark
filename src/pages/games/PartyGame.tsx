@@ -68,8 +68,11 @@ import { partiEngelKur, sarkacAcisi, SARKAC_ASKI_Y, TAMBUR_R } from "./_partiEng
 import {
   karakterGolgesi, partiKarakterKur, partiKarakterOrtak, KARAKTER_BAS_UST, KARAKTER_GOVDE_Y, type PartiKarakterTanim,
 } from "./_partiKarakter";
-import { PARTI_BOTLAR, partiOyuncuTanimi } from "./_partiKadro";
+import { PARTI_BOTLAR, partiBotlariAyir } from "./_partiKadro";
 import { oyuncuGorunumu } from "@/lib/karakter";
+import { oyuncuGorunusu } from "@/lib/dolap";
+import { karakterResimleri } from "./_dolapOnizleme";
+import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { YarisBitis } from "./_yarisBitis";
 import {
   LEVELS, kapiZleri, PROMPT_LEAD, KAPI_CLEAR, KAPI_MIN, KAPI_MAX, TAMPON_R, TAMPON_ITIS, TRAMBOLIN_R, TRAMBOLIN_V,
@@ -282,6 +285,20 @@ interface Racer {
   aura: THREE.Mesh | null;              // güç aktifken açılan ışık küresi
 }
 
+/**
+ * Oyuncunun görünüşü: Mim ya da başörtülü Elif (`lib/karakter.ts`), kıyafeti DOLAPTAN (`src/lib/dolap.ts`; hiç dolaba
+ * girmemiş çocukta dolaptan önceki görünüşün aynısı). Başlangıç ekranındaki resim de bunu çizer.
+ * 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
+ */
+function oyuncuKarakteri(): PartiKarakterTanim {
+  let g = oyuncuGorunumu();
+  if (import.meta.env.DEV) {
+    const k = new URLSearchParams(window.location.search).get("karakter");
+    if (k === "mim" || k === "kiz") g = k;
+  }
+  return oyuncuGorunusu(g);
+}
+
 const PartyGame = () => {
   const navigate = useNavigate();
   useLockBodyScroll();
@@ -299,6 +316,12 @@ const PartyGame = () => {
   const premiumRef = useRef(isPremium);
   useEffect(() => { premiumRef.current = isPremium; }, [isPremium]);
   const [proBolum, setProBolum] = useState<number | null>(null);
+  // Başlangıç ekranında çocuğun kendi karakteri (dolaptan; tek geçici WebGL bağlamında çizilir).
+  const [oyuncuResmi, setOyuncuResmi] = useState("");
+  useEffect(() => {
+    if (phase !== "levels") return;
+    try { setOyuncuResmi(karakterResimleri([oyuncuKarakteri()], { boy: 200 })[0] ?? ""); } catch { setOyuncuResmi(""); }
+  }, [phase]);
   /**
    * ⚠️ OYUN DÖNGÜSÜ REF ÜZERİNDEN ÇAĞIRIR: `step` uzun ömürlü bir efektin
    * içinde yaşıyor, kutlamayı doğrudan yakalamak efekt bağımlılığı
@@ -914,14 +937,16 @@ const PartyGame = () => {
       };
     };
 
-    // Oyuncu uygulamanın TEK karakter seçimidir (`lib/karakter.ts`): Mim ya da başörtülü Elif.
-    const oyuncuTanimi = partiOyuncuTanimi(oyuncuGorunumu());
+    // Oyuncu uygulamanın TEK karakter seçimidir (`lib/karakter.ts`): Mim ya da başörtülü Elif; kıyafeti dolaptan.
+    const oyuncuTanimi = oyuncuKarakteri();
     const racers: Racer[] = [makeRacer(0, partiMetni("sen"), oyuncuTanimi, true, 0)];
+    // Oyuncu dolaptan bir bota benzer giydiyse o bot başka renge geçer (çocuk kendini bulsun).
+    const botlar = partiBotlariAyir(oyuncuTanimi, PARTI_BOTLAR);
     // Botlara ayrı seyir şeritleri: ORTA ŞERİT oyuncunun — bot oraya park
     // ederse çocuk kendi karakterini bulamıyor (üst üste biniyorlar).
     const BOT_LANES = [-7.4, -4.4, 4.4, 7.4, -2.6];
     for (let i = 0; i < RACERS - 1; i++) {
-      racers.push(makeRacer(i + 1, PARTI_BOTLAR[i].ad, PARTI_BOTLAR[i].tanim, false, BOT_LANES[i]));
+      racers.push(makeRacer(i + 1, botlar[i].ad, botlar[i].tanim, false, BOT_LANES[i]));
       racers[i + 1].z = -1.6 - 1.1 * i;   // başlangıç ızgarası: oyuncunun hafif gerisinde
     }
     racersRef.current = racers;
@@ -2007,6 +2032,12 @@ const PartyGame = () => {
             {partiMetni("tanitimBas")}
             <b className="text-primary">{partiMetni("tanitimOrta")}</b>{partiMetni("tanitimSon")}
           </p>
+
+          {/* Karakter + Dolap (oyun sırasında dolap yok; yalnız burada ve Oyunlar sayfasında). */}
+          <div className="mx-auto mt-2 flex items-center justify-center gap-3">
+            {oyuncuResmi && <img src={oyuncuResmi} alt="" draggable={false} className="h-24 w-24" />}
+            <DolapDugmesi geri="/oyunlar/party" />
+          </div>
 
           {/* ⚠️ BÖLÜM KAROSU DÜNYASININ RENGİNDE: on beş beyaz kart bir
               tablo gibi okunuyordu; çocuk hangi dünyada olduğunu (gündüz,

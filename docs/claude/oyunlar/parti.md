@@ -78,6 +78,14 @@
     seçiminden Mim (takke, yelek, uzun pantolon) ya da başörtülü Elif (`basortu` + `etek`; saç çizilmez, bacak etek
     renginde, salınım `ETEK_BACAK_SALINIM`). Botlarda kızlar başörtülü ve uzun etekli; kurucuda kol hep bileğe kadar,
     bacak hep giysi renginde (şort/kısa kol çizilemez). Maskot kedi bu uygulamada yok.
+  - **DOLAP (15 Aralık 2026, Endless Mum'dan taşındı)**: oyuncunun kıyafeti `src/lib/dolap.ts`'ten (`oyuncuGorunusu`);
+    sayfa `/oyunlar/dolap` (`src/pages/Dolap.tsx`), giriş YALNIZ Oyunlar sayfası ve Parti'nin başlangıç ekranı
+    (`DolapDugmesi`; oyun sırasında yok). Parçalar öğrenilen harf/hece sayısıyla açılır (`ogrenilenKart.ts`, Veli
+    Paneli'nin kaydı); giymek BEDAVA, dokununca giyilir. 🧕 Elif'te saç/saç rengi/şapka sekmesi yok, başörtüsü rengi
+    var; Mim'de yalnız kısa saç, doğal renk, takke ve kasket. Kulaklık, pelerin, forma numarası yok. Dolaba girmemiş
+    çocuk dolaptan önceki görünüşün aynısıyla koşar. Oyuncu bir bota iki bölgeden (baş, gövde, alt) benzerse o botun
+    o bölgeleri boyanır (`partiBotlariAyir`; varsayılanda kadro aynı). Bekçi `dolap.test.ts`. DEV: `?karakter=mim|kiz`,
+    `?ogrenilen=N`, `?dokum=1` (bütün parçalar).
   - Diğer tuzaklar: kamera oyuncunun ~17 birim gerisinde → geçilen kapı
     gizlenmeli, kameraya yakın yarışmacı `visible=false`; çekiç direği pivotun
     çocuğu OLMAYACAK (yoksa çekiçle döner); yüz düzlemi kapsülün DIŞINDA ve

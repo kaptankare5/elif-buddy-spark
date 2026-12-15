@@ -11,29 +11,19 @@
 // pantolonlu (kurucuda kol hep bileğe kadar, bacak hep giysi rengindedir); kızlar başörtülü, uzun kollu, uzun etekli.
 // Saçı görünen kız, kısa kol, şort, kısa etek YOK. Botlar oyuncudan ve birbirinden üst rengi + başlık/örtü + sırt
 // eşyasıyla ayrışır (kamera arkadan baktığı için sırt önemlidir). Oyuncunun zümrüt yeşili ve gül pembesi bot
-// örtüsünde/üstünde kullanılmaz: çocuk kendi karakterini kalabalıkta bulsun.
-import { KIZ_RENK, MIM_RENK, type OyuncuGorunum } from "@/lib/karakter";
+// örtüsünde/üstünde kullanılmaz: çocuk kendi karakterini kalabalıkta bulsun. Oyuncu DOLAPTAN bota benzer bir şey
+// giyerse o botun rengi değişir (`partiBotlariAyir`, aşağıda).
+import type { OyuncuGorunum } from "@/lib/karakter";
+import { gorunusTanimi } from "@/lib/dolap";
 import type { PartiKarakterTanim } from "./_partiKarakter";
 
-const hex = (s: string) => parseInt(s.replace("#", ""), 16);
-
-/** Oyuncunun ayakkabısı (Harf Çiftliği'ndeki Mim/Elif ile aynı kahve). */
-const AYAKKABI = 0x5a3a24;
-
-/** Oyuncu: Mim ya da başörtülü Elif (seçim `oyuncuGorunumu()`'nden gelir). */
+/**
+ * Oyuncunun VARSAYILAN görünüşü: Mim ya da başörtülü Elif (seçim `oyuncuGorunumu()`'nden gelir). Varsayılanlar
+ * dolaptadır (`src/lib/dolap.ts`, renkler `lib/karakter.ts` paletinden; dolaptan önceki görünüşle birebir aynı).
+ * Oyunda koşan görünüşü `oyuncuGorunusu` verir (dolap kaydı); bu işlev dolap seçimini ALMAZ.
+ */
 export function partiOyuncuTanimi(g: OyuncuGorunum): PartiKarakterTanim {
-  if (g === "kiz") {
-    return {
-      ten: hex(KIZ_RENK.ten), ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise), ayakkabi: AYAKKABI,
-      basortu: hex(KIZ_RENK.basortu), etek: true, yuz: { yanak: 0xffa3b5 },
-    };
-  }
-  return {
-    ten: hex(MIM_RENK.ten), ust: hex(MIM_RENK.gomlek), alt: hex(MIM_RENK.pantolon), ayakkabi: AYAKKABI,
-    yelek: hex(MIM_RENK.yelek),
-    sac: { renk: hex(MIM_RENK.sac), bicim: "kisa" },
-    baslik: { tur: "takke", renk: hex(MIM_RENK.takke), serit: hex(MIM_RENK.serit) },
-  };
+  return gorunusTanimi({}, g);
 }
 
 /** Botlar: ad + görünüş. Sıra, başlangıç ızgarasındaki şerit sırasıdır. Kızlarda `basortu` + `etek` ŞART. */
@@ -64,3 +54,79 @@ export const PARTI_BOTLAR: ReadonlyArray<{ ad: string; tanim: PartiKarakterTanim
     sirt: { tur: "canta", renk: 0x38bdf8, cep: 0xffe14d },
   } },
 ];
+
+// ---------------- oyuncu botlardan ayrışsın ----------------
+
+/** İki rengin (0xRRGGBB) uzaklığı: düz RGB uzayında öklit (0-441). */
+export function renkUzakligi(a: number, b: number): number {
+  const dr = ((a >> 16) & 255) - ((b >> 16) & 255);
+  const dg = ((a >> 8) & 255) - ((b >> 8) & 255);
+  const db = (a & 255) - (b & 255);
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+/** Bu uzaklığın altındaki iki renk arkadan "aynı" okunur. */
+export const BOT_RENK_ESIGI = 100;
+
+/**
+ * Arkadan görünen üç bölge: BAŞ (başörtüsü, yoksa başlık, yoksa saç), GÖVDE (yelek, yoksa üst), ALT (pantolon/etek).
+ * Elif Ba'da gövde tek başına yetmez: Mim'in sırtını yelek, Elif'inkini örtü kaplar; ikisinin de üstü krem.
+ */
+export type BotBolge = "bas" | "govde" | "alt";
+export function bolgeRengi(t: PartiKarakterTanim, b: BotBolge): number | undefined {
+  if (b === "alt") return t.alt;
+  if (b === "govde") return t.yelek ?? t.ust;
+  return t.basortu ?? t.baslik?.renk ?? t.sac?.renk;
+}
+
+/** Saf: botun oyuncuya YAKIN bölgeleri. İki ya da üç bölge yakınsa bot oyuncuya benzer (`partiBotlariAyir`). */
+export function yakinBolgeler(oyuncu: PartiKarakterTanim, bot: PartiKarakterTanim): BotBolge[] {
+  return (["bas", "govde", "alt"] as const).filter((b) => {
+    const o = bolgeRengi(oyuncu, b), r = bolgeRengi(bot, b);
+    return o !== undefined && r !== undefined && renkUzakligi(o, r) < BOT_RENK_ESIGI;
+  });
+}
+
+/**
+ * Yedek bot renkleri: oyuncunun zümrüt yeşili ve gül pembesi YOK (yukarıdaki kadro kuralı). Doğal saç rengine
+ * dönülmez: yalnız başörtüsü ya da başlığı olan botun başı boyanır.
+ */
+const BOT_YEDEK_RENK: readonly number[] = [0x84cc16, 0xf8fafc, 0x78350f, 0x0f172a, 0xfde047, 0xc2410c, 0x9ca3af];
+
+/**
+ * Saf: oyuncu dolaptan bir botunkine benzer giydiyse (arkadan görünen üç bölgeden en az İKİSİ yakın renk), o botun
+ * yakın bölgeleri oyuncuya ve öbür botlara EN UZAK yedek renkle değişir. Çocuk kalabalıkta kendini bulsun (kamera
+ * arkadan bakar). Tek bölge yakınlığı benzerlik sayılmaz: varsayılan Mim ve Elif'te kadro BİREBİR eskisi gibi kalır
+ * (ikisinin de üstü krem, Fatma'nın üstü krem; ama başı ve eteği bambaşka). Benzer bot yoksa dizi aynen döner.
+ */
+export function partiBotlariAyir<T extends { tanim: PartiKarakterTanim }>(oyuncu: PartiKarakterTanim, botlar: readonly T[]): T[] {
+  const sonuc: T[] = [...botlar];
+  const enUzak = (yasak: readonly number[]) => {
+    let en = BOT_YEDEK_RENK[0], enD = -1;
+    for (const r of BOT_YEDEK_RENK) {
+      const d = Math.min(...yasak.map((x) => renkUzakligi(r, x)));
+      if (d > enD) { en = r; enD = d; }
+    }
+    return en;
+  };
+  for (let i = 0; i < sonuc.length; i++) {
+    const t = sonuc[i].tanim;
+    const yakin = yakinBolgeler(oyuncu, t);
+    if (yakin.length < 2) continue;
+    const yeni: PartiKarakterTanim = { ...t };
+    for (const b of yakin) {
+      const yasak = [
+        ...(["bas", "govde", "alt"] as const).map((x) => bolgeRengi(oyuncu, x)),
+        ...sonuc.filter((_, j) => j !== i).map((x) => bolgeRengi(x.tanim, b)),
+        ...(["bas", "govde", "alt"] as const).filter((x) => x !== b).map((x) => bolgeRengi(yeni, x)),
+      ].filter((x): x is number => x !== undefined);
+      const r = enUzak(yasak);
+      if (b === "alt") yeni.alt = r;
+      else if (b === "govde") { if (yeni.yelek !== undefined) yeni.yelek = r; else yeni.ust = r; }
+      else if (yeni.basortu !== undefined) yeni.basortu = r;
+      else if (yeni.baslik) yeni.baslik = { ...yeni.baslik, renk: r };
+    }
+    sonuc[i] = { ...sonuc[i], tanim: yeni };
+  }
+  return sonuc;
+}

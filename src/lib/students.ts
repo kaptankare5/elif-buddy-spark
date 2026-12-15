@@ -54,6 +54,8 @@ export function removeStudent(id: string) {
   for (const ns of ["quiz", "games"]) {
     try { localStorage.removeItem(`elifba-srs-${ns}-student-${id}-v1`); } catch { /* */ }
   }
+  // Dolap kaydı da (`dolap.ts` → `dolapAnahtari`; içe aktarılmaz, öğrenci modülü sade kalsın).
+  try { localStorage.removeItem(`elifba-dolap-v1-${id}`); } catch { /* */ }
 }
 
 export function getActiveStudent(): Student | null {

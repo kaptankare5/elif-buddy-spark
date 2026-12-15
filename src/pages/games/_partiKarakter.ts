@@ -198,8 +198,14 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
           K(0.18, 0.14, 0.18, s * 0.4, 1.3, 0.5, S);
         }
       } else if (t.sac.bicim === "topuz") {
-        K(0.46, 0.38, 0.46, 0, 2.8, 0.2, S);
-        K(0.5, 0.08, 0.5, 0, 2.66, 0.2, toka);
+        // Kasket ya da bere varken topuz ŞAPKANIN İÇİNDEN çıkıyordu (dolap): o zaman ensede, alçak topuz.
+        if (t.baslik?.tur === "kasket" || t.baslik?.tur === "bere") {
+          K(0.42, 0.36, 0.34, 0, 2.36, 0.66, S);
+          K(0.46, 0.08, 0.1, 0, 2.36, 0.5, toka);
+        } else {
+          K(0.46, 0.38, 0.46, 0, 2.8, 0.2, S);
+          K(0.5, 0.08, 0.5, 0, 2.66, 0.2, toka);
+        }
       }
     }
   }
@@ -237,28 +243,32 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
   }
 
   // ---- başlık (başörtülü karakterde çizilmez: örtünün üstüne bant, fiyonk binmez) ----
+  // ⚠️ KABARIK SAÇ başın dışına taşar (genişlik 1.3, tepe ~2.85): başlık onun ÜSTÜNE oturur, yoksa saçın içinde
+  // kaybolur (dolapta kasket yalnız ince bir çizgi görünüyordu). Öbür saçlarda ölçüler eskisi gibi.
   const b = t.basortu === undefined ? t.baslik : undefined;
+  const kab = t.sac?.bicim === "kabarik";
+  const yk = kab ? 0.22 : 0, gk = kab ? 1.2 : 1;
   if (b?.tur === "takke") {
     // Şerit saçtan (1.1 × 1.0) geniş: aynı ölçüde yüzler çakışıp titrer.
-    K(1.04, 0.2, 0.98, 0, 2.76, 0, b.renk);
-    K(1.14, 0.08, 1.06, 0, 2.64, 0, b.serit ?? ton(b.renk, 0.75));
+    K(1.04 * gk, 0.2, 0.98 * gk, 0, 2.76 + yk, 0, b.renk);
+    K(1.14 * gk, 0.08, 1.06 * gk, 0, 2.64 + yk, 0, b.serit ?? ton(b.renk, 0.75));
   } else if (b?.tur === "kasket") {
-    K(1.14, 0.3, 1.04, 0, 2.66, 0, b.renk);
-    K(0.2, 0.08, 0.2, 0, 2.84, 0, ton(b.renk, 0.75));
-    K(0.84, 0.08, 0.44, 0, 2.56, b.ters ? 0.7 : -0.7, ton(b.renk, 0.8));
+    K(1.14 * gk, 0.3, 1.04 * gk, 0, 2.66 + yk, 0, b.renk);
+    K(0.2, 0.08, 0.2, 0, 2.84 + yk, 0, ton(b.renk, 0.75));
+    K(0.84, 0.08, 0.44, 0, 2.56 + yk, (b.ters ? 0.7 : -0.7) * gk, ton(b.renk, 0.8));
   } else if (b?.tur === "bere") {
-    K(1.14, 0.32, 1.04, 0, 2.72, 0, b.renk);
-    K(1.2, 0.14, 1.1, 0, 2.54, 0, b.kat ?? 0xfffbeb);
-    K(0.3, 0.26, 0.3, 0, 3.0, 0, b.kat ?? 0xfffbeb);
+    K(1.14 * gk, 0.32, 1.04 * gk, 0, 2.72 + yk, 0, b.renk);
+    K(1.2 * gk, 0.14, 1.1 * gk, 0, 2.54 + yk, 0, b.kat ?? 0xfffbeb);
+    K(0.3, 0.26, 0.3, 0, 3.0 + yk, 0, b.kat ?? 0xfffbeb);
   } else if (b?.tur === "bant") {
-    K(1.14, 0.14, 1.04, 0, 2.42, 0, b.renk);
-    K(0.3, 0.22, 0.12, 0.2, 2.42, BAS_DER + 0.12, b.renk);
+    K(kab ? 1.42 : 1.14, 0.14, kab ? 1.34 : 1.04, 0, 2.42 + (kab ? 0.08 : 0), kab ? 0.03 : 0, b.renk);
+    K(0.3, 0.22, 0.12, 0.2, 2.42 + (kab ? 0.08 : 0), BAS_DER + 0.12 + (kab ? 0.2 : 0), b.renk);
   } else if (b?.tur === "fiyonk") {
-    for (const s of [-1, 1]) K(0.34, 0.3, 0.2, s * 0.24, BAS_UST + 0.2, 0.26, b.renk);
-    K(0.16, 0.2, 0.24, 0, BAS_UST + 0.18, 0.26, ton(b.renk, 0.78));
+    for (const s of [-1, 1]) K(0.34, 0.3, 0.2, s * 0.24, BAS_UST + 0.2 + yk, 0.26 + (kab ? 0.1 : 0), b.renk);
+    K(0.16, 0.2, 0.24, 0, BAS_UST + 0.18 + yk, 0.26 + (kab ? 0.1 : 0), ton(b.renk, 0.78));
   } else if (b?.tur === "kulaklik") {
-    K(1.2, 0.1, 0.22, 0, BAS_UST + 0.1, 0.05, ton(b.renk, 0.6));
-    for (const s of [-1, 1]) K(0.18, 0.46, 0.46, s * 0.6, 2.12, 0.05, b.renk);
+    K(1.2 * gk, 0.1, 0.22, 0, BAS_UST + 0.1 + yk, 0.05, ton(b.renk, 0.6));
+    for (const s of [-1, 1]) K(0.18, 0.46, 0.46, s * 0.6 * gk, 2.12, 0.05, b.renk);
   }
 
   // ---- boyun ----
