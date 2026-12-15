@@ -1,7 +1,8 @@
 // ÇOCUĞUN ÖĞRENDİĞİ HARF/HECE SAYISI — dolabın açılma ölçüsü (`dolap.ts`).
 //
-// Veli Paneli'nin saydığı kayıtla aynıdır: konu konu beceri anahtarları (`skillIdsOf(practiceItems(...))`), "quiz"
-// ad alanı, etkin kapsam (öğrenci ya da bu cihaz; `getTopicSrs` içinde). Öğrenme motoruna dokunmaz; yalnız OKUR.
+// Kayıt Veli Paneli'nin okuduğu kayıttır (konu konu beceri anahtarları `skillIdsOf(practiceItems(...))`, "quiz" ad
+// alanı, etkin kapsam: öğrenci ya da bu cihaz); ÖLÇÜ ise ondan biraz farklıdır, bkz. `kartOgrenildiMi`. Öğrenme
+// motoruna dokunmaz; yalnız OKUR.
 import { getAllTopics } from "@/data/subjects";
 import { getTopicSrs, type LetterSrsEntry } from "@/data/srs";
 import { skillIdsOf } from "@/lib/skills";
@@ -13,7 +14,7 @@ export interface OgrenmeKonusu {
   kayitlar: ReadonlyArray<LetterSrsEntry | undefined>;
 }
 
-/** Etkin kapsamın SRS kayıtları, alıştırması olan bütün konulardan (Veli Paneli'nin "Öğrenilen" kutusu gibi). */
+/** Etkin kapsamın SRS kayıtları, alıştırması olan bütün konulardan. */
 export function ogrenmeKonulari(): OgrenmeKonusu[] {
   return getAllTopics()
     .filter((t) => !t.noPractice && t.items.length > 0)
@@ -28,8 +29,9 @@ export function ogrenmeKonulari(): OgrenmeKonusu[] {
 
 /**
  * Bir kayıt "öğrenildi" mi? Öğrenme anı yazılmış (`learnedAt`: seviye 3'e ilk varış, `srs.ts`) YA DA kart şu an
- * seviye 3 ve üstünde (Veli Paneli'nin "Öğrenilen" kutusu). İkincisi şart: önceden bilinen kart (`knewBefore`)
- * öğrenme anı almaz ama Veli Paneli onu öğrenilmiş sayar.
+ * seviye 3 ve üstünde. ⚠️ Veli Paneli'nin "Öğrenilen" kutusu YALNIZ şimdiki seviyeye bakar; burada yanlışla seviyesi
+ * 3'ün altına inen kart öğrenme anı sayesinde SAYILMAYA DEVAM EDER (dolap ödülü geri almaz). İkinci koşul da şart:
+ * önceden bilinen kart (`knewBefore`) öğrenme anı almaz.
  */
 export function kartOgrenildiMi(e: Pick<LetterSrsEntry, "level" | "learnedAt"> | undefined): boolean {
   if (!e) return false;

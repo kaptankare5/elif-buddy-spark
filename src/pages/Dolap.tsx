@@ -17,7 +17,7 @@ import {
   canliOnizleme, karakterResimleri, resimCiziciniBirak, UC_DORTTE_ARKA, UC_DORTTE_ON,
 } from "@/pages/games/_dolapOnizleme";
 import {
-  DOLAP_TUR_ADI, DOLAP_TURLERI, dolapAcildi, dolapGiy, dolapKaydiOku, gecerliSecim, gorunusTanimi, karakterParcalari,
+  acilmaSayisi, DOLAP_TUR_ADI, DOLAP_TURLERI, dolapAcildi, dolapGiy, dolapKaydiOku, gecerliSecim, gorunusTanimi, karakterParcalari,
   parcaAcikMi, parcaEsigi, varsayilanSecim,
   type DolapParca, type DolapSecim, type DolapTur, type Karakter,
 } from "@/lib/dolap";
@@ -51,18 +51,22 @@ export default function Dolap() {
 
   // Öğrenci değişince o çocuğun dolabı okunur (kayıt öğrenci başınadır).
   const kapsam = active?.id ?? "ben";
+  // ⚠️ İLK ÇİZİMDE HAZIR: açılma sayısı 0'dan başlayınca ilk kare varsayılan görünüşle çiziliyor, sonra ikinci kez
+  // çiziliyordu. Okuma ilk render'da (yazmadan) yapılır; yazan `dolapAcildi` efekttedir ve aynı sayıyı döndürür.
   const [kayit, setKayit] = useState(() => dolapKaydiOku());
-  const [acilma, setAcilma] = useState(0);
+  const [acilma, setAcilma] = useState(() => acilmaSayisi());
   useEffect(() => {
     setAcilma(dolapAcildi(karakter));
     setKayit(dolapKaydiOku());
   }, [kapsam, karakter]);
   const n = devOgrenilen ?? acilma;
 
-  // Giyilen = oyunda görünen (kilitli parça süzülmüş).
+  // Giyilen = oyunda görünen (kilitli parça süzülmüş). Seçimin METNİNE bağlı: kayıt yeniden okununca (aynı seçim)
+  // yeni nesne doğmasın, önizleme ve döşemeler boşuna yeniden çizilmesin.
+  const kayitSecim = JSON.stringify(kayit.secim[karakter] ?? {});
   const giyilen = useMemo<DolapSecim>(
-    () => ({ ...varsayilanSecim(karakter), ...gecerliSecim(kayit.secim[karakter], n, karakter) }),
-    [kayit, n, karakter],
+    () => ({ ...varsayilanSecim(karakter), ...gecerliSecim(JSON.parse(kayitSecim) as DolapSecim, n, karakter) }),
+    [kayitSecim, n, karakter],
   );
 
   const sekmeler = DOLAP_TURLERI[karakter];
@@ -161,7 +165,9 @@ export default function Dolap() {
                 aria-pressed={secili}
                 className={cn(
                   "relative flex flex-col items-center rounded-2xl p-1.5 tus tus-ince tus-beyaz",
-                  secili && "border-primary ring-2 ring-primary",
+                  // ⚠️ `.tus` gölgesi Tailwind halkasını (ring) eziyor: giyili parça dış çizgiyle işaretlenir
+                  // (`KarakterSecimi.tsx` ile aynı).
+                  secili && "outline outline-4 outline-offset-2 outline-emerald-600",
                 )}
               >
                 <div key={sallanan?.id === p.id ? sallanan.k : 0} className={cn("relative w-full", sallanan?.id === p.id && "animate-juice-shake")}>

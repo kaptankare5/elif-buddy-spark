@@ -14,7 +14,7 @@
 // · İKİSİNDE DE YOK: kulaklık (müzik), pelerin (sihir/kahraman), forma numarası, simge (haç, yıldız, ay), canlı
 //   resmi, makyaj; harf ve kutsal metin hiçbir parçada süs olmaz. Sırt çantası olur. Bekçi `dolap.test.ts`.
 //
-// ⚠️ AÇILMA ÖLÇÜSÜ çocuğun öğrendiği harf/hece sayısıdır (`ogrenilenKart.ts`, Veli Paneli'nin kaydı). Açılan parça bir
+// ⚠️ AÇILMA ÖLÇÜSÜ çocuğun öğrendiği harf/hece sayısıdır (`ogrenilenKart.ts`: öğrenme anı yazılmış YA DA seviye 3+). Açılan parça bir
 // daha KİLİTLENMEZ: kayıt gördüğü en yüksek sayıyı tutar (yanlış cevap seviyeyi düşürse de dolap geri almaz).
 // Kayıt cihazda, öğrenci başına (`elifba-dolap-v1-<kapsam>`); veritabanına gitmez. Bozuk kayıt varsayılana düşer.
 //
@@ -68,32 +68,37 @@ const BUTUN_TURLER: readonly DolapTur[] = ["kiyafet", "basortu", "sac", "sacReng
  */
 export const ACILMA_ESIKLERI: readonly number[] = [1, 2, 4, 6, 9, 12, 16, 20, 25, 30, 36, 43, 50, 58, 67, 76];
 
+/**
+ * ⚠️ RENK KURALI: her kıyafetin üstü ve altı, her örtü TENDEN belirgin uzaktır (RGB uzaklığı ≥ ~90): tene yakın üst
+ * (krem, bej, beyaz) kolu ve gövdeyi çıplak gibi okutur; tene ya da saça yakın örtü arkadan açık baş gibi okunur.
+ * Tek istisna dolaptan önceki varsayılan krem gömlektir (dolaba girmemiş çocuk bugünkü görünüşle koşar).
+ */
 const P = (p: DolapParca): DolapParca => p;
 
 const HAM: ReadonlyArray<DolapParca> = [
   // ---- Elif: elbise (açık renk üst + bileğe inen bol etek; kollar bileğe kadar) ----
   P({ id: "elif-yesil", tur: "kiyafet", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: hex(KIZ_RENK.elbise), kiyafet: { ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise) } }),
   P({ id: "elif-lacivert", tur: "kiyafet", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x2c3e7a, kiyafet: { ust: 0x2c3e7a, alt: 0x2c3e7a } }),
-  P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Mor", en: "Purple" }, ornek: 0x7c5cbf, kiyafet: { ust: 0xf1e8fb, alt: 0x7c5cbf } }),
-  P({ id: "elif-gok", tur: "kiyafet", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x3a7ca5, kiyafet: { ust: 0xffffff, alt: 0x3a7ca5 } }),
+  P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Mor", en: "Purple" }, ornek: 0x7c5cbf, kiyafet: { ust: 0xb8a3e0, alt: 0x7c5cbf } }),
+  P({ id: "elif-gok", tur: "kiyafet", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x3a7ca5, kiyafet: { ust: 0x9cc4ec, alt: 0x3a7ca5 } }),
   P({ id: "elif-bordo", tur: "kiyafet", kim: "kiz", ad: { tr: "Bordo", en: "Maroon" }, ornek: 0x8a2d3b, kiyafet: { ust: 0x8a2d3b, alt: 0x8a2d3b } }),
-  P({ id: "elif-kahve", tur: "kiyafet", kim: "kiz", ad: { tr: "Kahve", en: "Brown" }, ornek: 0x7a5230, kiyafet: { ust: 0xf3e3c8, alt: 0x7a5230 } }),
-  P({ id: "elif-gri", tur: "kiyafet", kim: "kiz", ad: { tr: "Gri", en: "Grey" }, ornek: 0x4b5563, kiyafet: { ust: 0xe5e7eb, alt: 0x4b5563 } }),
+  P({ id: "elif-kahve", tur: "kiyafet", kim: "kiz", ad: { tr: "Kahve", en: "Brown" }, ornek: 0x7a5230, kiyafet: { ust: 0xb07d4f, alt: 0x7a5230 } }),
+  P({ id: "elif-gri", tur: "kiyafet", kim: "kiz", ad: { tr: "Gri", en: "Grey" }, ornek: 0x4b5563, kiyafet: { ust: 0xa7adb8, alt: 0x4b5563 } }),
   // ---- Elif: başörtüsü (sade, düz renk) ----
   P({ id: "ortu-gul", tur: "basortu", kim: "kiz", ad: { tr: "Gül", en: "Rose" }, ornek: hex(KIZ_RENK.basortu), basortu: hex(KIZ_RENK.basortu) }),
-  P({ id: "ortu-beyaz", tur: "basortu", kim: "kiz", ad: { tr: "Beyaz", en: "White" }, ornek: 0xf8f4ec, basortu: 0xf8f4ec }),
-  P({ id: "ortu-lacivert", tur: "basortu", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x2c3e7a, basortu: 0x2c3e7a }),
+  P({ id: "ortu-mint", tur: "basortu", kim: "kiz", ad: { tr: "Mint", en: "Mint" }, ornek: 0x9ad4bb, basortu: 0x9ad4bb }),
+  P({ id: "ortu-lacivert", tur: "basortu", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x30479a, basortu: 0x30479a }),
   P({ id: "ortu-lila", tur: "basortu", kim: "kiz", ad: { tr: "Lila", en: "Lilac" }, ornek: 0xb39ddb, basortu: 0xb39ddb }),
   P({ id: "ortu-gok", tur: "basortu", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x7fb8e0, basortu: 0x7fb8e0 }),
-  P({ id: "ortu-bej", tur: "basortu", kim: "kiz", ad: { tr: "Bej", en: "Beige" }, ornek: 0xd6c2a1, basortu: 0xd6c2a1 }),
+  P({ id: "ortu-gri", tur: "basortu", kim: "kiz", ad: { tr: "Gri", en: "Grey" }, ornek: 0x9ca3af, basortu: 0x9ca3af }),
   P({ id: "ortu-yesil", tur: "basortu", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: 0x4f9d77, basortu: 0x4f9d77 }),
   // ---- Mim: kıyafet (uzun kollu üst, uzun pantolon, isteğe bağlı yelek) ----
   P({ id: "mim-yesil", tur: "kiyafet", kim: "mim", ad: { tr: "Yeşil yelek", en: "Green vest" }, ornek: hex(MIM_RENK.yelek), kiyafet: { ust: hex(MIM_RENK.gomlek), alt: hex(MIM_RENK.pantolon), yelek: hex(MIM_RENK.yelek) } }),
   P({ id: "mim-gok", tur: "kiyafet", kim: "mim", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x7fb8e0, kiyafet: { ust: 0x7fb8e0, alt: 0x2c3e7a } }),
-  P({ id: "mim-lacivert", tur: "kiyafet", kim: "mim", ad: { tr: "Lacivert yelek", en: "Navy vest" }, ornek: 0x2c3e7a, kiyafet: { ust: hex(MIM_RENK.gomlek), alt: 0x4b5563, yelek: 0x2c3e7a } }),
+  P({ id: "mim-lacivert", tur: "kiyafet", kim: "mim", ad: { tr: "Lacivert yelek", en: "Navy vest" }, ornek: 0x2c3e7a, kiyafet: { ust: 0x9cc4ec, alt: 0x4b5563, yelek: 0x2c3e7a } }),
   P({ id: "mim-turuncu", tur: "kiyafet", kim: "mim", ad: { tr: "Turuncu", en: "Orange" }, ornek: 0xf08a24, kiyafet: { ust: 0xf08a24, alt: 0x374151 } }),
-  P({ id: "mim-bordo", tur: "kiyafet", kim: "mim", ad: { tr: "Bordo yelek", en: "Maroon vest" }, ornek: 0x8a2d3b, kiyafet: { ust: hex(MIM_RENK.gomlek), alt: 0x3f3f46, yelek: 0x8a2d3b } }),
-  P({ id: "mim-kahve", tur: "kiyafet", kim: "mim", ad: { tr: "Kahve yelek", en: "Brown vest" }, ornek: 0x7a5230, kiyafet: { ust: 0xf3e3c8, alt: 0x2f3e46, yelek: 0x7a5230 } }),
+  P({ id: "mim-bordo", tur: "kiyafet", kim: "mim", ad: { tr: "Bordo yelek", en: "Maroon vest" }, ornek: 0x8a2d3b, kiyafet: { ust: 0xa7adb8, alt: 0x3f3f46, yelek: 0x8a2d3b } }),
+  P({ id: "mim-kahve", tur: "kiyafet", kim: "mim", ad: { tr: "Kahve yelek", en: "Brown vest" }, ornek: 0x7a5230, kiyafet: { ust: 0xc9962c, alt: 0x2f3e46, yelek: 0x7a5230 } }),
   // ---- Mim: saç biçimi (yalnız kısa) ----
   P({ id: "sac-kisa", tur: "sac", kim: "mim", ad: { tr: "Kısa", en: "Short" }, ornek: hex(MIM_RENK.sac), sac: "kisa" }),
   P({ id: "sac-kabarik", tur: "sac", kim: "mim", ad: { tr: "Kıvırcık", en: "Curly" }, ornek: hex(MIM_RENK.sac), sac: "kabarik" }),
@@ -120,7 +125,7 @@ const HAM: ReadonlyArray<DolapParca> = [
 
 /** Baştan açık olanlar: varsayılan görünüş + bir elbise ve bir renk daha (ilk gün dolap boş olmasın). */
 const BASTAN_ACIK: Record<Karakter, ReadonlySet<string>> = {
-  kiz: new Set(["elif-yesil", "elif-lacivert", "ortu-gul", "ortu-beyaz", "sirt-yok"]),
+  kiz: new Set(["elif-yesil", "elif-lacivert", "ortu-gul", "ortu-mint", "sirt-yok"]),
   mim: new Set(["mim-yesil", "mim-gok", "sac-kisa", "renk-kahve", "renk-siyah", "takke-yesil", "baslik-yok", "sirt-yok"]),
 };
 
@@ -128,7 +133,7 @@ const BASTAN_ACIK: Record<Karakter, ReadonlySet<string>> = {
 const ACILMA_SIRASI: Record<Karakter, readonly string[]> = {
   kiz: [
     "elif-mor", "ortu-lacivert", "canta-turkuaz", "elif-gok", "ortu-lila", "canta-sari", "elif-bordo",
-    "ortu-gok", "canta-yesil", "elif-kahve", "ortu-bej", "canta-turuncu", "elif-gri", "ortu-yesil",
+    "ortu-gok", "canta-yesil", "elif-kahve", "ortu-gri", "canta-turuncu", "elif-gri", "ortu-yesil",
   ],
   mim: [
     "mim-lacivert", "takke-beyaz", "canta-turkuaz", "renk-kumral", "kasket", "mim-turuncu", "canta-sari",
@@ -292,8 +297,8 @@ export interface DolapKaydi {
   secim: Record<Karakter, DolapSecim>;
   /** Görülen en yüksek öğrenilmiş sayı: açılan parça geri kilitlenmesin. */
   enCok: number;
-  /** Dolap son açıldığında kaç parça açıktı (yeni parça işareti için). */
-  gorulen: number;
+  /** Dolap son açıldığında kaç parça açıktı, KARAKTER BAŞINA (yeni parça işareti için; iki dolabın boyu farklı). */
+  gorulen: Record<Karakter, number>;
 }
 
 /** ⚠️ `students.ts` (öğrenci silme) ve `srs.ts` (`clearLocalProgress`) bu öneki içe aktarmadan siler: değişirse orada da. */
@@ -305,7 +310,7 @@ export function dolapAnahtari(kapsam: string | null = getActiveStudentScope()): 
 }
 
 const sayi = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
-const bosKayit = (): DolapKaydi => ({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: 0 });
+const bosKayit = (): DolapKaydi => ({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: 0, mim: 0 } });
 
 /** Saf: ham kayıt metnini okur; bozuksa boş kayıt. */
 export function dolapKaydiCoz(ham: string | null): DolapKaydi {
@@ -314,19 +319,39 @@ export function dolapKaydiCoz(ham: string | null): DolapKaydi {
     if (!v || typeof v !== "object" || Array.isArray(v)) return bosKayit();
     const o = v as Record<string, unknown>;
     const s = (o.secim && typeof o.secim === "object" ? o.secim : {}) as Record<string, unknown>;
-    return { secim: { kiz: secimiTemizle(s.kiz), mim: secimiTemizle(s.mim) }, enCok: sayi(o.enCok), gorulen: sayi(o.gorulen) };
+    // Eski kayıtta `gorulen` tek sayıydı: iki karaktere de o sayı verilir (nokta yanlışlıkla yanmasın).
+    const g = o.gorulen && typeof o.gorulen === "object" ? (o.gorulen as Record<string, unknown>) : { kiz: o.gorulen, mim: o.gorulen };
+    return {
+      secim: { kiz: secimiTemizle(s.kiz), mim: secimiTemizle(s.mim) },
+      enCok: sayi(o.enCok),
+      gorulen: { kiz: sayi(g.kiz), mim: sayi(g.mim) },
+    };
   } catch {
     return bosKayit();
   }
 }
 
-const kopya = (k: DolapKaydi): DolapKaydi => ({ ...k, secim: { kiz: { ...k.secim.kiz }, mim: { ...k.secim.mim } } });
+const kopya = (k: DolapKaydi): DolapKaydi => ({
+  ...k, secim: { kiz: { ...k.secim.kiz }, mim: { ...k.secim.mim } }, gorulen: { ...k.gorulen },
+});
 
 /**
  * ⚠️ BELLEK YEDEĞİ: localStorage yazılamazsa (kota, gizli pencere) son yazılan kayıt bu oturumda bellekte durur:
  * çocuk giydiğiyle en azından bu oturumda koşar, yeni parça noktası da sönük kalır.
  */
 const bellek = new Map<string, DolapKaydi>();
+
+/**
+ * Öğrenci silme (`students.ts`) ve ilerleme sıfırlama (`srs.ts`) bu olayla bellek yedeğini de temizler (o modüller
+ * dolabı içe aktarmaz: döngü olmasın). `detail` silinen anahtar; yoksa bütün yedek.
+ */
+export const DOLAP_SIL_OLAY = "elifba-dolap-sil";
+if (typeof window !== "undefined") {
+  window.addEventListener(DOLAP_SIL_OLAY, (e) => {
+    const anahtar = (e as CustomEvent<string | null>).detail;
+    if (anahtar) bellek.delete(anahtar); else bellek.clear();
+  });
+}
 
 export function dolapKaydiOku(): DolapKaydi {
   const anahtar = dolapAnahtari();
@@ -355,7 +380,7 @@ export function acilmaSayisi(k: DolapKaydi = dolapKaydiOku(), simdiki = ogrenile
 
 /** Saf: dolap son açıldığından beri yeni parça açıldı mı? (Hiç açılmadıysa da evet: çocuk dolabı bulsun.) */
 export function yeniParcaKarari(k: DolapKaydi, ogrenilen: number, c: Karakter): boolean {
-  return acikParcalar(Math.max(k.enCok, ogrenilen), c).length > k.gorulen;
+  return acikParcalar(Math.max(k.enCok, ogrenilen), c).length > k.gorulen[kar(c)];
 }
 
 /** Dolap düğmesindeki küçük nokta (oyun sırasında değil; düğmeler oyun dışındadır). Herkeste yanar. */
@@ -368,7 +393,7 @@ export function dolapAcildi(c: Karakter): number {
   const k = dolapKaydiOku();
   const n = acilmaSayisi(k);
   const gorulen = acikParcalar(n, c).length;
-  if (n !== k.enCok || gorulen !== k.gorulen) dolapKaydiYaz({ ...k, enCok: n, gorulen });
+  if (n !== k.enCok || gorulen !== k.gorulen[kar(c)]) dolapKaydiYaz({ ...k, enCok: n, gorulen: { ...k.gorulen, [kar(c)]: gorulen } });
   return n;
 }
 

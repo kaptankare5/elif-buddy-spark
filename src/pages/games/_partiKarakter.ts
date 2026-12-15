@@ -175,9 +175,10 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
   if (t.sac && t.basortu === undefined) {
     const S = t.sac.renk, toka = t.sac.toka ?? ton(S, 0.7);
     if (t.sac.bicim === "kabarik") {
+      // Ense ve yanlar kulak hizasında biter (Elif Ba dolabı, Mim: saç enseye/yakaya inmez). Bu biçimi bot giymez.
       K(1.3, 0.46, 1.22, 0, 2.62, 0.02, S);
-      K(1.3, 0.6, 0.3, 0, 2.2, 0.5, S);
-      K(0.16, 0.5, 0.7, -0.6, 2.25, 0.1, S); K(0.16, 0.5, 0.7, 0.6, 2.25, 0.1, S);
+      K(1.3, 0.4, 0.3, 0, 2.3, 0.5, S);
+      K(0.16, 0.4, 0.7, -0.6, 2.3, 0.1, S); K(0.16, 0.4, 0.7, 0.6, 2.3, 0.1, S);
     } else {
       K(1.1, 0.14, 1.0, 0, 2.58, 0, S);                           // tepe
       K(0.7, 0.04, 0.5, -0.08, 2.66, -0.1, ton(S, 1.45));             // saç parıltısı (biçim okunur)

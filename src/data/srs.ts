@@ -232,8 +232,11 @@ export function clearLocalProgress(scope: "aktif" | "hepsi") {
   try { window.dispatchEvent(new Event("elifba-placement-updated")); } catch { /* */ }
   // Dolap kaydı (`lib/dolap.ts` → `dolapAnahtari`): açılan parçalar öğrenilen harflerden gelir; silinen ilerlemeyle
   // açılmış parça kalmasın. (İçe aktarılmaz: dolap srs'i okur, döngü olmasın.)
-  if (scope === "aktif") sil(`elifba-dolap-v1-${_activeStudent ?? "ben"}`);
+  const dolapAnahtari = `elifba-dolap-v1-${_activeStudent ?? "ben"}`;
+  if (scope === "aktif") sil(dolapAnahtari);
   else for (const k of onekleriTopla("elifba-dolap-v1-")) sil(k);
+  // Bellek yedeği de (`dolap.ts` → `DOLAP_SIL_OLAY`; localStorage yazılamayan cihazda kayıt orada durur).
+  try { window.dispatchEvent(new CustomEvent("elifba-dolap-sil", { detail: scope === "aktif" ? dolapAnahtari : null })); } catch { /* */ }
   try { window.dispatchEvent(new Event("elifba-dolap-degisti")); } catch { /* */ }
   try { window.dispatchEvent(new Event(PROGRESS_EVENT)); } catch { /* */ }
 }

@@ -91,6 +91,9 @@ export function yakinBolgeler(oyuncu: PartiKarakterTanim, bot: PartiKarakterTani
  * Yedek bot renkleri: oyuncunun zümrüt yeşili ve gül pembesi YOK (yukarıdaki kadro kuralı). Doğal saç rengine
  * dönülmez: yalnız başörtüsü ya da başlığı olan botun başı boyanır.
  */
+/** Elif'in varsayılan örtüsü (dolaba girmemiş çocuk): `partiBotlariAyir` bu örtüde rakip örtüsüne dokunmaz. */
+const VARSAYILAN_ORTU = gorunusTanimi({}, "kiz").basortu;
+
 const BOT_YEDEK_RENK: readonly number[] = [0x84cc16, 0xf8fafc, 0x78350f, 0x0f172a, 0xfde047, 0xc2410c, 0x9ca3af];
 
 /**
@@ -111,8 +114,13 @@ export function partiBotlariAyir<T extends { tanim: PartiKarakterTanim }>(oyuncu
   };
   for (let i = 0; i < sonuc.length; i++) {
     const t = sonuc[i].tanim;
-    const yakin = yakinBolgeler(oyuncu, t);
-    if (yakin.length < 2) continue;
+    let yakin = yakinBolgeler(oyuncu, t);
+    // 🧕 Elif'in arkadan en çok ÖRTÜSÜ görünür: varsayılandan farklı örtü bir rakip kızın örtüsüne yakınsa (lila ↔
+    // Fatma'nın moru) tek bölge de yeter. Varsayılan örtüde dokunulmaz (kadro elle ayarlı, birebir eskisi gibi).
+    const ortuBenzer = oyuncu.basortu !== undefined && oyuncu.basortu !== VARSAYILAN_ORTU && t.basortu !== undefined
+      && renkUzakligi(oyuncu.basortu, t.basortu) < BOT_RENK_ESIGI;
+    if (yakin.length < 2 && !ortuBenzer) continue;
+    if (yakin.length < 2) yakin = ["bas"];
     const yeni: PartiKarakterTanim = { ...t };
     for (const b of yakin) {
       const yasak = [

@@ -101,7 +101,7 @@ describe("dolap", () => {
   });
 
   it("bozuk kayıt ve yanlış türdeki parça varsayılana düşer", () => {
-    const bos = { secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: 0 };
+    const bos = { secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: 0, mim: 0 } };
     for (const ham of [null, "", "{", "[]", "5", '{"secim":7,"enCok":-3,"gorulen":"x"}', '{"secim":{"kiz":3}}']) {
       expect(dolapKaydiCoz(ham)).toEqual(bos);
     }
@@ -112,9 +112,9 @@ describe("dolap", () => {
   it("yeni parça işareti: dolap açılınca söner, yeni parça açılınca yeniden yanar", () => {
     for (const k of HERKES) {
       const gorulen = acikParcalar(0, k).length;
-      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: 0 }, 0, k)).toBe(true);
-      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen }, 0, k)).toBe(false);
-      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen }, ACILMA_ESIKLERI[0], k)).toBe(true);
+      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: 0, mim: 0 } }, 0, k)).toBe(true);
+      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: gorulen, mim: gorulen } }, 0, k)).toBe(false);
+      expect(yeniParcaKarari({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: gorulen, mim: gorulen } }, ACILMA_ESIKLERI[0], k)).toBe(true);
     }
   });
 

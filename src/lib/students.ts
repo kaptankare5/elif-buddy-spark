@@ -56,6 +56,7 @@ export function removeStudent(id: string) {
   }
   // Dolap kaydı da (`dolap.ts` → `dolapAnahtari`; içe aktarılmaz, öğrenci modülü sade kalsın).
   try { localStorage.removeItem(`elifba-dolap-v1-${id}`); } catch { /* */ }
+  try { window.dispatchEvent(new CustomEvent("elifba-dolap-sil", { detail: `elifba-dolap-v1-${id}` })); } catch { /* */ }
 }
 
 export function getActiveStudent(): Student | null {
