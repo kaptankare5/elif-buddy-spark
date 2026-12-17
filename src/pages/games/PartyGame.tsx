@@ -1715,17 +1715,32 @@ const PartyGame = () => {
      */
     let hazir = false;
     let kapandi = false;
+    const isinmayiBitir = () => {
+      setHazirlik(false);
+      setFlash(null); setPower(null); setActivePower(null); setPrompt(null); setGlifFlash(null); setGlifCue(false);
+      setHud((h) => ({ ...h, pct: 0 }));
+    };
     const basla = () => {
       if (hazir || kapandi) return;
       hazir = true;
       window.clearTimeout(emniyet);
-      setHazirlik(false);
+      isinmayiBitir();
       setGeriSayim(3);
       last = performance.now();
       raf = requestAnimationFrame(frame);
     };
     const emniyet = window.setTimeout(basla, 2500);
     setHazirlik(true);
+    // ARAYÜZ ISITMASI (ayrıntı: Kelime Yarışı `isinma`; kural `index.css` → `data-arayuz-isinma`). Yarışta
+    // belirecek arayüz öğeleri sahne derlenirken örnek değerlerle bir kez boyanır; `basla` hepsini siler.
+    // Ölçüldü (Aralık 2026, tarayıcı izi): yol çubuğunun renk geçişi koşu başlarken ilk kez boyanınca 140 ms.
+    if (pool[0]) {
+      setFlash({ k: -1, text: "✓", good: true, kart: pool[0] });
+      setPower("rocket"); setActivePower("rocket"); setPrompt(pool[0]); setGlifFlash(pool[0]); setGlifCue(true);
+      // ⚠️ Geri sayım yazısı ısıtmaya KATILMAZ: sayım açıkken arayüzün çoğu gizlenir, asıl ısıtılacak öğeler
+      // boyanmaz (denendi: koşu başındaki takılma geri geldi).
+      setHud((h) => ({ ...h, pct: 30 }));
+    }
     parcaParcaDerle(renderer, [{ kok: scene, kamera: camera, sahne: scene, hedef: null }], () => kapandi || hazir)
       .then(() => {
         if (kapandi || hazir) return;
@@ -1737,6 +1752,7 @@ const PartyGame = () => {
     return () => {
       kapandi = true;
       window.clearTimeout(emniyet);
+      if (!hazir) isinmayiBitir();
       cancelAnimationFrame(raf);
       ruzgarSes.dur();
       setGeriSayim(null);
@@ -1793,7 +1809,7 @@ const PartyGame = () => {
   const PLACE_TXT = partiSiraBasliklari();
 
   return (
-    <div ref={wrapRef} className="fixed inset-0 flex flex-col overscroll-none bg-sky-200">
+    <div ref={wrapRef} data-arayuz-isinma={hazirlik ? "" : undefined} className="fixed inset-0 flex flex-col overscroll-none bg-sky-200">
       {phase === "race" && (
         <>
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
@@ -1828,8 +1844,12 @@ const PartyGame = () => {
               <div className="mb-1 flex items-center justify-between text-[10px] font-bold text-muted-foreground">
                 <span>{partiMetni("yol")}</span><span>%{hud.pct}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-muted">
-                <div className="h-full rounded-full bg-gradient-to-r from-success to-warning transition-all"
+              <div className="relative h-2 overflow-hidden rounded-full bg-muted">
+                {/* Isıtma: çubuğun İNCECİK hâli de boyanır. Ölçüldü: geniş çubuk ısıtılmışken bile koşu başında
+                    çubuk ilk kez birkaç piksel genişlikte boyanınca tarayıcı yeniden program derletti. */}
+                {hazirlik && <div className="absolute left-0 top-0 h-full rounded-full bg-gradient-to-r from-success to-warning" style={{ width: "1%" }} />}
+                <div key={hazirlik ? "isinma" : "kosu"}   // ısıtmadaki örnek doluluktan 0'a GEÇİŞ görünmesin: öğe yeniden kurulur
+                     className="h-full rounded-full bg-gradient-to-r from-success to-warning transition-all"
                      style={{ width: `${hud.pct}%` }} />
               </div>
             </div>
@@ -1849,7 +1869,7 @@ const PartyGame = () => {
             <div className="pointer-events-none absolute inset-0 z-40 flex items-start justify-center pt-[26vh]">
               <div
                 key={geriSayim}
-                className="animate-pop text-[7rem] font-extrabold text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.55)]"
+                className="animate-pop text-[7rem] font-extrabold text-white [text-shadow:0_4px_16px_rgba(0,0,0,0.55)]"
               >
                 {geriSayim > 0 ? geriSayim : partiMetni("basla")}
               </div>
@@ -1936,11 +1956,13 @@ const PartyGame = () => {
           {flash && (
             <div key={flash.k}
                  className={cn(
-                   "pointer-events-none absolute inset-x-0 top-1/3 z-30 animate-pop text-center text-2xl font-extrabold drop-shadow",
+                   "pointer-events-none absolute inset-x-0 top-1/3 z-30 animate-pop text-center text-2xl font-extrabold",
                    flash.good ? "text-success" : "text-destructive",
                  )}
                  // Yol artık doygun renkli: yazı beyaz çerçeveyle her dünyada okunur (kırmızı yazı kızıl yolda kayboluyordu).
-                 style={{ textShadow: "0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff" }}>
+                 // Sondaki koyu gölge eskiden `drop-shadow` FİLTRESİYDİ; filtre + beliriş animasyonu ilk kullanımda
+                 // tarayıcıyı bekletiyor (ayrıntı: Kelime Yarışı'ndaki aynı öğe), o yüzden yazı gölgesi.
+                 style={{ textShadow: "0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff, 0 2px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff, 0 3px 3px rgba(0,0,0,0.16)" }}>
               {flash.text}
               {flash.kart?.emoji && (
                 <div data-dogru-kart className="mx-auto mt-2 flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-success bg-white text-5xl text-foreground shadow-lg">

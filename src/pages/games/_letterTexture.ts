@@ -15,6 +15,14 @@ const FONT_STACK = KART_TUVAL_FONT;
 // panoları çizilirken hazır olsun (bkz. `kartFontunuYukle`).
 void kartFontunuYukle();
 const cache = new Map<string, THREE.CanvasTexture>();
+/**
+ * ⚠️ KART PANOLARI İŞLEMCİDE ÇİZİLİR (`willReadFrequently` = yazılım tuvali). Bu dokular oyunun ORTASINDA
+ * üretilir (kapı silahlanınca). Ekran kartında çizilen tuvalde tarayıcı, yazıyı ilk çizişinde kendi çizim
+ * programını derletiyor ve tuvali WebGL'e kopyalarken ekran kartının işini bitirmesini bekliyordu: Yarış'ta
+ * ilk kapı belirirken 80-100 ms'lik donuk kare (Aralık 2026, tarayıcı iziyle ölçüldü). Yazılım tuvalinde ne
+ * derleme ne bekleme var; 512² tuvale bir harf çizmek işlemcide birkaç milisaniye.
+ */
+const TUVAL_AYARI: CanvasRenderingContext2DSettings = { willReadFrequently: true };
 
 /** Beyaz zeminli, ortalanmış Arapça harf panosu dokusu. */
 export function letterTexture(text: string, opts?: { bg?: string; fg?: string }): THREE.CanvasTexture {
@@ -27,7 +35,7 @@ export function letterTexture(text: string, opts?: { bg?: string; fg?: string })
   const S = 512;
   const c = document.createElement("canvas");
   c.width = S; c.height = S;
-  const g = c.getContext("2d")!;
+  const g = c.getContext("2d", TUVAL_AYARI)!;
   g.fillStyle = bg;
   g.fillRect(0, 0, S, S);
 
@@ -84,7 +92,7 @@ export function wordTexture(word: string, opts?: { bg?: string; fg?: string }): 
 
   const c = document.createElement("canvas");
   c.width = 256; c.height = 256;
-  const g = c.getContext("2d")!;
+  const g = c.getContext("2d", TUVAL_AYARI)!;
   g.fillStyle = bg;
   g.fillRect(0, 0, 256, 256);
   g.strokeStyle = fg;
@@ -119,7 +127,7 @@ export function blockedTexture(): THREE.CanvasTexture {
   if (hit) return hit;
   const c = document.createElement("canvas");
   c.width = 128; c.height = 128;
-  const g = c.getContext("2d")!;
+  const g = c.getContext("2d", TUVAL_AYARI)!;
   g.fillStyle = "#475569";
   g.fillRect(0, 0, 128, 128);
   g.strokeStyle = "#94a3b8";

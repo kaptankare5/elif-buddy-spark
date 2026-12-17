@@ -325,6 +325,14 @@
   transform-origin: 76px 88px;
 }
 .animate-pop { animation: pop 0.4s ease-out; }
+/* 3B yarış oyunlarında ARAYÜZ ISITMASI (Kelime Yarışı `isinma`, Kelime Partisi `hazirlik`): yarışta belirecek
+   arayüz öğeleri sayımdan önce örnek değerlerle bir kez boyanır ki tarayıcı çizim programlarını oyun
+   başlamadan derlesin. O sırada üstlerini zemin renginde bir PERDE örter (kök öğenin kendi rengi).
+   ⚠️ Perde bilerek tam opak DEĞİL: tam opak örtünün altını tarayıcı hiç boyamaz, ısıtma boşa gider.
+   ⚠️ Öğeleri saydamlaştırarak gizleme (opacity: 0.01) DENENDİ, yetmedi: saydam grubun içinde boyanan renk
+   geçişi, sonradan normal boyanırken yeniden derleme istedi (Parti, Aralık 2026 ölçümü).
+   Perde dokunuşu da keser: altındaki örnek düğmelere basılamaz. */
+[data-arayuz-isinma]::after { content: ""; position: absolute; inset: 0; z-index: 70; background: inherit; opacity: 0.99; }
 .animate-confetti { animation: confetti 2s ease-in forwards; }
 .animate-shake { animation: shake 0.45s ease-in-out; }
 .animate-wiggle { animation: wiggle 0.6s ease-in-out infinite; }

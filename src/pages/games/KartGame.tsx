@@ -426,6 +426,15 @@ const KartGame = () => {
   const [flash, setFlash] = useState<{ k: number; text: string; good: boolean; kart?: ContentItem } | null>(null);
   const [result, setResult] = useState<{ place: number; correct: number; wrong: number } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  /**
+   * ARAYÜZ ISITMASI. Tarayıcı bir çizim türünü (renk geçişi, gölge, iç gölge, yuvarlak köşeli resim…) İLK
+   * kullandığında ekran kartına program derletir; o sırada ekrana hiçbir kare gitmez. Ölçüldü (Aralık 2026,
+   * tarayıcı izi): ilerleme çubuğunun renk geçişi yarış başladıktan yarım saniye sonra ilk kez boyanınca
+   * 120 ms, ilk doğru cevabın yazısı ve güç düğmesi belirince 50-140 ms donuk kare. Çözüm 3B sahnedekiyle
+   * aynı (`isitmaCizimi`): yarışta belirecek her arayüz öğesi sayımdan ÖNCE, sahne derlenirken bir kez
+   * boyanır. O sırada üstünü zemin renginde bir perde örter (`data-arayuz-isinma`, kural `index.css`te), çocuk bir şey görmez.
+   */
+  const [isinma, setIsinma] = useState(false);
   const teaseRef = useRef(gardenTease(getGameLang()));
 
   useRemedyOnGameOver(phase === "finish");
@@ -2493,15 +2502,29 @@ const KartGame = () => {
      */
     let basladi = false;
     let bitti = false;
+    const isinmayiBitir = () => {
+      setIsinma(false);
+      setFlash(null); setPower(null); setActivePower(null); setPrompt(null); setGlifFlash(null); setGlifCue(false);
+      setHud((h) => ({ ...h, tur: 0, botlar: [], kapilar: [] }));
+    };
     const basla = () => {
       if (basladi || bitti) return;
       basladi = true;
       window.clearTimeout(emniyet);
+      isinmayiBitir();
       setCountdown(3);
       last = performance.now();
       raf = requestAnimationFrame(frame);
     };
     const emniyet = window.setTimeout(basla, 2500);
+    // Arayüz ısıtması (bkz. `isinma`): yarışta belirecek öğeler örnek değerlerle şimdi boyanır, `basla` siler.
+    if (pool[0]) {
+      setIsinma(true);
+      setFlash({ k: -1, text: kartMetni("turbo"), good: true, kart: pool[0] });
+      setPower("turbo"); setActivePower("turbo"); setPrompt(pool[0]); setGlifFlash(pool[0]); setGlifCue(true);
+      // İlerleme şeridi: dolu çubuk (renk geçişi), rakip noktaları, doğru ve yanlış kapı işaretleri.
+      setHud((h) => ({ ...h, tur: 0.3, botlar: [0.2, 0.25], kapilar: [true, false] }));
+    }
     // Programlardan sonra sahne 1×1 makasla bir kez ISITILIR (sürücü boru
     // hatlarını ilk çizimde kuruyordu: sayaçtan sonraki ikinci kare uzundu, bkz.
     // `isitmaCizimi`); sayım ısıtmanın GPU işi bittikten iki kare sonra başlar.
@@ -2515,6 +2538,7 @@ const KartGame = () => {
     return () => {
       bitti = true;
       window.clearTimeout(emniyet);
+      if (!basladi) isinmayiBitir();
       cancelAnimationFrame(raf);
       motorSes.dur(); lastikSes.dur(); cimSes.dur();
       window.removeEventListener("resize", resize);
@@ -2563,7 +2587,7 @@ const KartGame = () => {
   const PLACE_TXT = useMemo(() => kartSiraBasliklari(dil), [dil]);
 
   return (
-    <div ref={wrapRef} className="fixed inset-0 flex flex-col overscroll-none bg-sky-300">
+    <div ref={wrapRef} data-arayuz-isinma={isinma ? "" : undefined} className="fixed inset-0 flex flex-col overscroll-none bg-sky-300">
       {phase === "race" && (
         <>
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
@@ -2616,6 +2640,7 @@ const KartGame = () => {
             <div className="relative h-11 min-w-0 flex-1 rounded-2xl bg-white/80 shadow-card">
               <div className="absolute inset-x-4 top-[26px] h-2 rounded-full bg-slate-200" />
               <div
+                key={isinma ? "isinma" : "yaris"}   // ısıtmadaki örnek doluluktan 0'a GEÇİŞ görünmesin: öğe yeniden kurulur
                 className="absolute left-4 top-[26px] h-2 rounded-full bg-gradient-to-r from-success to-warning transition-[width] duration-150"
                 style={{ width: `calc((100% - 2rem) * ${hud.tur})` }}
               />
@@ -2735,16 +2760,20 @@ const KartGame = () => {
 
           {countdown !== null && (
             <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-              <div key={countdown} className="animate-pop text-[7rem] font-extrabold text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.5)]">
+              <div key={countdown} className="animate-pop text-[7rem] font-extrabold text-white [text-shadow:0_4px_16px_rgba(0,0,0,0.5)]">
                 {countdown > 0 ? countdown : kartMetni("basla")}
               </div>
             </div>
           )}
 
+          {/* ⚠️ GÖLGE `text-shadow`, `drop-shadow` FİLTRESİ DEĞİL. Büyüyerek beliren (animate-pop) öğede filtre,
+              tarayıcıya ilk kullanımda ekran kartı programı derletiyor: ilk doğru cevapta 50-140 ms donuk kare
+              (Aralık 2026, tarayıcı iziyle ölçüldü; filtre ya da animasyon kalkınca takılma da kalkıyor). Yazıda
+              iki gölge aynı görünür; kartın kendi kutu gölgesi var. Geri sayım rakamı da aynı nedenle böyle. */}
           {flash && (
             <div key={flash.k}
                  className={cn(
-                   "pointer-events-none absolute inset-x-0 top-1/3 z-30 animate-pop text-center text-2xl font-extrabold drop-shadow",
+                   "pointer-events-none absolute inset-x-0 top-1/3 z-30 animate-pop text-center text-2xl font-extrabold [text-shadow:0_1px_2px_rgba(0,0,0,0.16)]",
                    flash.good ? "text-success" : "text-destructive",
                  )}>
               {flash.text}
