@@ -1,3 +1,4 @@
+import { GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import SwordRails from "@/pages/SwordRails";
@@ -66,11 +67,39 @@ describe("Ray Koşusu kabuğu", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Tren hazırlanıyor");
   });
 
-  it("paket hiç hazır demezse 30 sn sonra yeniden denenebilir hata", () => {
+  it("çerçeve hiç yüklenmezse son çare süresi dolunca yeniden denenebilir hata; dolmadan çıkmaz", () => {
     vi.useFakeTimers();
     const { unmount } = openGame();
-    act(() => { vi.advanceTimersByTime(30_000); });
+    act(() => { vi.advanceTimersByTime(GOMULU_ZAMAN_ASIMI_MS - 1); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => { vi.advanceTimersByTime(1); });
     expect(screen.getByRole("alert")).toHaveTextContent("Oyun başlatılamadı");
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("çerçeve yüklendi ama paket hazır demedi (kodu inemedi): kısa sürede hata; geç de olsa hazır derse oyun açılır", () => {
+    vi.useFakeTimers();
+    const { iframe, unmount } = openGame();
+    fireEvent.load(iframe);
+    act(() => { vi.advanceTimersByTime(GOMULU_YUK_SONRASI_MS - 1); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(screen.getByRole("alert")).toHaveTextContent("Oyun başlatılamadı");
+    notify(iframe, "endlessmum:raylar-ready");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    unmount();
+    vi.useRealTimers();
+  });
+
+  it("çerçeve yüklendikten sonra paket hazır dediyse süre dolunca hata çıkmaz", () => {
+    vi.useFakeTimers();
+    const { iframe, unmount } = openGame();
+    fireEvent.load(iframe);
+    notify(iframe, "endlessmum:raylar-ready");
+    act(() => { vi.advanceTimersByTime(GOMULU_ZAMAN_ASIMI_MS); });
+    expect(screen.queryByRole("alert")).toBeNull();
     unmount();
     vi.useRealTimers();
   });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GomuluPerde, GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
 import { Link } from "react-router-dom";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { RouteHead } from "@/components/RouteHead";
@@ -35,6 +36,7 @@ type GameWindow = Window & {
  * picks the card with the shared SRS rules, plays its sound and records the answer. */
 export default function SurvivalAcademy() {
   const frame = useRef<HTMLIFrameElement>(null);
+  const yukSonrasi = useRef<ReturnType<typeof setTimeout>>();
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const en = getGameLang() === "en";
@@ -83,7 +85,7 @@ export default function SurvivalAcademy() {
 
   useEffect(() => {
     const gameWindow = frame.current?.contentWindow as GameWindow | null;
-    const timer = setTimeout(() => setStatus("error"), 30_000);
+    const timer = setTimeout(() => setStatus("error"), GOMULU_ZAMAN_ASIMI_MS);
     const soruYon = survivalSoruYoneticisi({
       gonder: (veri) => gameWindow?.postMessage(veri, window.location.origin),
       durum: setSoru,
@@ -108,6 +110,7 @@ export default function SurvivalAcademy() {
     }
     return () => {
       clearTimeout(timer);
+      clearTimeout(yukSonrasi.current);
       soruYon.kapat();
       yonetici.current = null;
       setSoru(null);
@@ -140,6 +143,9 @@ export default function SurvivalAcademy() {
           allowFullScreen
           onError={() => setStatus("error")}
           onLoad={() => {
+            // Çerçeve yüklendi: paketin kodu ya çalıştı ya inemedi. Kısa sürede "hazır" gelmezse beklemenin anlamı yok.
+            clearTimeout(yukSonrasi.current);
+            yukSonrasi.current = setTimeout(() => setStatus((s) => (s === "loading" ? "error" : s)), GOMULU_YUK_SONRASI_MS);
             // Dokunuşlar oyunun belgesinde olur, uygulamanın ses kilidi (installAudioUnlock)
             // onları görmez; soru kaydı UYGULAMADA çaldığı için kilidi buradan da aç.
             const w = frame.current?.contentWindow;
@@ -195,17 +201,13 @@ export default function SurvivalAcademy() {
           </div>
         )}
         {status !== "ready" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-white" role={status === "error" ? "alert" : "status"}>
-            <span className="text-5xl" aria-hidden="true">🏕️</span>
-            <p className="font-bold">{status === "loading"
-              ? (en ? "Preparing your world…" : "Dünyan hazırlanıyor…")
-              : (en ? "The game could not start. Please try again." : "Oyun başlatılamadı. Yeniden deneyebilirsin.")}</p>
-            {status === "error" && (
-              <button className="rounded-xl bg-emerald-600 px-5 py-3 font-bold" onClick={() => { setStatus("loading"); setAttempt((n) => n + 1); }}>
-                {en ? "Try again" : "Yeniden dene"}
-              </button>
-            )}
-          </div>
+          <GomuluPerde
+            durum={status}
+            simge="🏕️"
+            hazirlaniyor={en ? "Preparing your world…" : "Dünyan hazırlanıyor…"}
+            en={en}
+            tekrar={() => { setStatus("loading"); setAttempt((n) => n + 1); }}
+          />
         )}
       </div>
     </main>

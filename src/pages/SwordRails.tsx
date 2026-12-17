@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { GomuluPerde, GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
 import { Link } from "react-router-dom";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { RouteHead } from "@/components/RouteHead";
@@ -42,6 +43,7 @@ export default function SwordRails() {
   // rotasındaki `Game.tsx` → `TrackedGame` ile alıyor; bu sayfa kendi rotasında olduğu için oradan geçmiyor ve süre hiç yazılmıyordu.
   useGameSession(RAYLAR_OYUN_KIMLIGI);
   const frame = useRef<HTMLIFrameElement>(null);
+  const yukSonrasi = useRef<ReturnType<typeof setTimeout>>();
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const en = getGameLang() === "en";
@@ -85,7 +87,7 @@ export default function SwordRails() {
 
   useEffect(() => {
     const gameWindow = frame.current?.contentWindow as GameWindow | null;
-    const timer = setTimeout(() => setStatus("error"), 30_000);
+    const timer = setTimeout(() => setStatus("error"), GOMULU_ZAMAN_ASIMI_MS);
     const soruYon = raylarSoruYoneticisi((veri) => gameWindow?.postMessage(veri, window.location.origin));
     const receive = (event: MessageEvent) => {
       if (event.source !== gameWindow || event.origin !== window.location.origin) return;
@@ -105,6 +107,7 @@ export default function SwordRails() {
     }
     return () => {
       clearTimeout(timer);
+      clearTimeout(yukSonrasi.current);
       soruYon.kapat();
       window.removeEventListener("message", receive);
       // ses, döngü ve WebGL bırakılır. React bu temizliği iframe DOM'dan çıktıktan sonra çalıştırır (oyunun pagehide'ı da
@@ -136,6 +139,9 @@ export default function SwordRails() {
           allowFullScreen
           onError={() => setStatus("error")}
           onLoad={() => {
+            // Çerçeve yüklendi: paketin kodu ya çalıştı ya inemedi. Kısa sürede "hazır" gelmezse beklemenin anlamı yok.
+            clearTimeout(yukSonrasi.current);
+            yukSonrasi.current = setTimeout(() => setStatus((s) => (s === "loading" ? "error" : s)), GOMULU_YUK_SONRASI_MS);
             // Dokunuşlar oyunun belgesinde olur; kelime kaydı UYGULAMADA çaldığı için uygulamanın ses kilidini buradan da aç.
             const w = frame.current?.contentWindow;
             if (!w) return;
@@ -159,17 +165,13 @@ export default function SwordRails() {
           </div>
         )}
         {status !== "ready" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-white" role={status === "error" ? "alert" : "status"}>
-            <span className="text-5xl" aria-hidden="true">🚂</span>
-            <p className="font-bold">{status === "loading"
-              ? (en ? "Getting the train ready…" : "Tren hazırlanıyor…")
-              : (en ? "The game could not start. Please try again." : "Oyun başlatılamadı. Yeniden deneyebilirsin.")}</p>
-            {status === "error" && (
-              <button className="rounded-xl bg-emerald-600 px-5 py-3 font-bold" onClick={() => { setStatus("loading"); setAttempt((n) => n + 1); }}>
-                {en ? "Try again" : "Yeniden dene"}
-              </button>
-            )}
-          </div>
+          <GomuluPerde
+            durum={status}
+            simge="🚂"
+            hazirlaniyor={en ? "Getting the train ready…" : "Tren hazırlanıyor…"}
+            en={en}
+            tekrar={() => { setStatus("loading"); setAttempt((n) => n + 1); }}
+          />
         )}
       </div>
     </main>

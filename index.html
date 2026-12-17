@@ -16,6 +16,17 @@
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+    <style>
+      /* Açılış perdesi (#acilis): renkler src/index.css'teki --background, --primary ve --muted-foreground ile aynı. */
+      html { background: hsl(44 50% 97%); }
+      #acilis { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 16px; text-align: center; color: hsl(172 12% 36%); font: 700 16px system-ui, sans-serif; }
+      #acilis p { margin: 0; }
+      #acilis .acilis-halka { width: 48px; height: 48px; box-sizing: border-box; border-radius: 50%; border: 6px solid hsl(158 62% 30% / 0.2); border-top-color: hsl(158 62% 30%); animation: acilisDon 1s linear infinite; }
+      #acilis button { font: inherit; color: #fff; background: hsl(158 62% 30%); border: 0; border-radius: 999px; padding: 12px 28px; box-shadow: 0 4px 0 hsl(158 62% 16%); }
+      @keyframes acilisDon { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #acilis .acilis-halka { animation-duration: 2.4s; } }
+    </style>
+
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://elifmim.com/" />
 
@@ -92,7 +103,25 @@
   </script>
 </head>
   <body>
-    <div id="root"></div>
+    <!-- Açılış perdesi: uygulama kodu inip çalışana dek boş ekran yerine bu görünür (React ilk çizimde #root'un içini siler).
+         Görünüşü src/components/SayfaYukleniyor.tsx ile AYNIDIR; birini değiştirirsen öbürünü de değiştir. -->
+    <div id="root"><div id="acilis" role="status"><div class="acilis-halka"></div><p id="acilisNot">Yükleniyor…</p></div></div>
+    <script>
+      // Kod inemese de çalışsın diye sayfanın içinde: uzun sürerse yazı değişir, kod yüklenemezse "Yeniden dene" çıkar.
+      (function () {
+        function not() { return document.getElementById("acilisNot"); }
+        function hata() {
+          var a = document.getElementById("acilis"); if (!a || a.querySelector("button")) return;
+          a.querySelector(".acilis-halka").style.display = "none";
+          not().textContent = "Açılamadı";
+          var d = document.createElement("button"); d.textContent = "Yeniden dene"; d.onclick = function () { location.reload(); }; a.appendChild(d);
+        }
+        setTimeout(function () { if (document.getElementById("acilis") && not().textContent === "Yükleniyor…") not().textContent = "Biraz uzun sürdü, hâlâ yükleniyor…"; }, 8000);
+        // Uygulamanın kendi kodu inemezse (hedef: modül betiği) ya da çalışırken çökerse (hedef: pencere). Başka bir betiğin
+        // (tarayıcı eklentisi gibi) ya da bir resmin hatası sayılmaz. Perde kalktıktan sonra hata() hiçbir şey yapmaz.
+        addEventListener("error", function (e) { var h = e.target; if (h && (!h.tagName || (h.tagName === "SCRIPT" && h.type === "module"))) hata(); }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

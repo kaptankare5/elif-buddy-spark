@@ -1,34 +1,35 @@
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { lazyYukle } from "@/lib/lazyYukle";
 import Index from "./pages/Index.tsx";
-const Topic = lazy(() => import("./pages/Topic.tsx"));
-const Flashcard = lazy(() => import("./pages/Flashcard.tsx"));
-const Games = lazy(() => import("./pages/Games.tsx"));
-const Game = lazy(() => import("./pages/Game.tsx"));
-const SurvivalAcademy = lazy(() => import("./pages/SurvivalAcademy.tsx"));
-const SwordRails = lazy(() => import("./pages/SwordRails.tsx"));
-const Dolap = lazy(() => import("./pages/Dolap.tsx"));
-const Progress = lazy(() => import("./pages/Progress.tsx"));
-const Settings = lazy(() => import("./pages/Settings.tsx"));
-const Olcum = lazy(() => import("./pages/Olcum.tsx"));
-const Deney = lazy(() => import("./pages/Deney.tsx"));
-const Ezber = lazy(() => import("./pages/Ezber.tsx"));
-const EzberCalis = lazy(() => import("./pages/EzberCalis.tsx"));
-const Bahce = lazy(() => import("./pages/Bahce.tsx"));
-const Koleksiyon = lazy(() => import("./pages/Koleksiyon.tsx"));
-const YazilisHafiza = lazy(() => import("./pages/YazilisHafiza.tsx"));
-const Prova = lazy(() => import("./pages/Prova.tsx"));
-const Veli = lazy(() => import("./pages/Veli.tsx"));
-const Auth = lazy(() => import("./pages/Auth.tsx"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword.tsx"));
-const Paywall = lazy(() => import("./pages/Paywall.tsx"));
-const Admin = lazy(() => import("./pages/Admin.tsx"));
-const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy.tsx"));
-const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const Topic = lazyYukle(() => import("./pages/Topic.tsx"));
+const Flashcard = lazyYukle(() => import("./pages/Flashcard.tsx"));
+const Games = lazyYukle(() => import("./pages/Games.tsx"));
+const Game = lazyYukle(() => import("./pages/Game.tsx"));
+const SurvivalAcademy = lazyYukle(() => import("./pages/SurvivalAcademy.tsx"));
+const SwordRails = lazyYukle(() => import("./pages/SwordRails.tsx"));
+const Dolap = lazyYukle(() => import("./pages/Dolap.tsx"));
+const Progress = lazyYukle(() => import("./pages/Progress.tsx"));
+const Settings = lazyYukle(() => import("./pages/Settings.tsx"));
+const Olcum = lazyYukle(() => import("./pages/Olcum.tsx"));
+const Deney = lazyYukle(() => import("./pages/Deney.tsx"));
+const Ezber = lazyYukle(() => import("./pages/Ezber.tsx"));
+const EzberCalis = lazyYukle(() => import("./pages/EzberCalis.tsx"));
+const Bahce = lazyYukle(() => import("./pages/Bahce.tsx"));
+const Koleksiyon = lazyYukle(() => import("./pages/Koleksiyon.tsx"));
+const YazilisHafiza = lazyYukle(() => import("./pages/YazilisHafiza.tsx"));
+const Prova = lazyYukle(() => import("./pages/Prova.tsx"));
+const Veli = lazyYukle(() => import("./pages/Veli.tsx"));
+const Auth = lazyYukle(() => import("./pages/Auth.tsx"));
+const ResetPassword = lazyYukle(() => import("./pages/ResetPassword.tsx"));
+const Paywall = lazyYukle(() => import("./pages/Paywall.tsx"));
+const Admin = lazyYukle(() => import("./pages/Admin.tsx"));
+const PrivacyPolicy = lazyYukle(() => import("./pages/PrivacyPolicy.tsx"));
+const NotFound = lazyYukle(() => import("./pages/NotFound.tsx"));
 import { AuthProvider } from "@/hooks/useAuth";
 import { SubscriptionProvider } from "@/hooks/useSubscription";
 import { BottomNav } from "@/components/BottomNav";
@@ -39,10 +40,17 @@ import { ConsentModal } from "@/components/ConsentModal";
 import { CapacitorBackHandler } from "@/components/CapacitorBackHandler";
 
 import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
+import { HataSiniri } from "@/components/HataSiniri";
 
 import { installAudioUnlock } from "@/lib/audio";
 
 const queryClient = new QueryClient();
+
+// Hata sınırı adres değişince sıfırlanır; alt menü (BottomNav) sınırın DIŞINDA kalır.
+function RotaHataSiniri({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return <HataSiniri sifirlaAnahtari={pathname}>{children}</HataSiniri>;
+}
 
 const AppShell = () => {
   useEffect(() => {
@@ -57,6 +65,7 @@ const AppShell = () => {
         <AuthProvider>
           <CapacitorBackHandler />
           <SubscriptionProvider>
+            <RotaHataSiniri>
             <Suspense fallback={<SayfaYukleniyor />}>
             <Routes>
               <Route path="/" element={<Index />} />
@@ -92,6 +101,7 @@ const AppShell = () => {
               <Route path="*" element={<NotFound />} />
             </Routes>
             </Suspense>
+            </RotaHataSiniri>
             <BottomNav />
             <DebugHud />
             <RemedyOverlay />
