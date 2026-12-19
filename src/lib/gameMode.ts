@@ -70,6 +70,8 @@ export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter",
   "survival",
   // Ray Koşusu (gömülü koşu oyunu): pano soruları SRS'e yazılır (_raylarSoru.ts → _gomuluSoru.ts).
   "raylar",
+  // Küp Macerası (gömülü 2B platform oyunu): kutu soruları SRS'e yazılır (_gomuluMacera.ts → _gomuluSoru.ts).
+  "macera",
   // Kavram oyunları: cevap SRS'e yazılır (2 şık → kanıt yarım), süper modda görünür.
   "dev", "kopru", "firlat", "bardak", "terazi", "saklan",
   "sikis", "semsiye", "gaz", "kalabalik", "atesbuz", "inis", "eslesme"]);
