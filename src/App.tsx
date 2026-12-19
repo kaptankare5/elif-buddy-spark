@@ -12,6 +12,7 @@ const Games = lazyYukle(() => import("./pages/Games.tsx"));
 const Game = lazyYukle(() => import("./pages/Game.tsx"));
 const SurvivalAcademy = lazyYukle(() => import("./pages/SurvivalAcademy.tsx"));
 const SwordRails = lazyYukle(() => import("./pages/SwordRails.tsx"));
+const Macera = lazyYukle(() => import("./pages/Macera.tsx"));
 const Dolap = lazyYukle(() => import("./pages/Dolap.tsx"));
 const Progress = lazyYukle(() => import("./pages/Progress.tsx"));
 const Settings = lazyYukle(() => import("./pages/Settings.tsx"));
@@ -79,6 +80,8 @@ const AppShell = () => {
               <Route path="/oyunlar/survival" element={<SurvivalAcademy />} />
               {/* Ray Koşusu: ayrı depoda (kosu-oyunu) derlenen koşu oyunu, public/games/sword-rails. :gameId'den ÖNCE. */}
               <Route path="/oyunlar/raylar" element={<SwordRails />} />
+              {/* Küp Macerası: ayrı depoda derlenen 2B platform oyunu, public/games/macera. Eski platform (Elif Ba Macerası) yerinde. :gameId'den ÖNCE. */}
+              <Route path="/oyunlar/macera" element={<Macera />} />
               {/* Dolap: Parti karakterinin kıyafeti (öğrendikçe açılır). :gameId'den ÖNCE. */}
               <Route path="/oyunlar/dolap" element={<Dolap />} />
               <Route path="/oyunlar/:gameId" element={<Game />} />

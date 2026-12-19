@@ -31,6 +31,9 @@ const GAMES: GameDef[] = [
   // ayrı sayfa SwordRails.tsx; paket ?hassas=1 ile açılır: harf panosu patlamaz, efekt melodisiz).
   { id: "raylar", title: "Ray Koşusu", emoji: "🚂", color: "tus-zumrut", desc: "Vagonların üstünde koş, doğru harfin panosuna geç", diff: "zor" },
   { id: "platform", title: "Elif Ba Macerası", emoji: "🕌", color: "tus-gul", desc: "10 bölüm! Zıpla, koş, harf topla", diff: "zor" },
+  // Küp Macerası: ayrı depoda derlenen 2B platform oyunu, hazır paket public/games/macera. Rota /oyunlar/macera (App.tsx, ayrı sayfa
+  // Macera.tsx; paket ?hassas=1 ile açılır). Eski Elif Ba Macerası (platform) yerinde kalır.
+  { id: "macera", title: "Küp Macerası", emoji: "🏔️", color: "tus-gok", desc: "12 bölüm! Zıpla, koş, kutuları aç, harfi seç", diff: "zor" },
   { id: "party", title: "Elifbâ Partisi", emoji: "🎉", color: "tus-altin", desc: "3B engel parkuru: çekiçten kaç, doğru kapıdan geç", diff: "zor" },
   { id: "kart", title: "Elifbâ Yarışı", emoji: "🏎️", color: "tus-gul", desc: "3B kart yarışı: virajları al, doğru kapıdan geç", diff: "zor" },
   { id: "flappy", title: "Uçan Kuş", emoji: "🐤", color: "tus-gok", desc: "Doğru harfi yut, sorulara cevap ver", diff: "zor" },
