@@ -1,0 +1,58 @@
+{
+ "tur": "serit",
+ "zemin": {
+  "h": 320,
+  "yuzey": 52,
+  "boy": 123.37400443357761,
+  "sol": {
+   "ad": "zemin-sol",
+   "w": 287,
+   "yurumeBasi": 27
+  },
+  "orta": [
+   {
+    "ad": "zemin-orta1",
+    "w": 286,
+    "h": 320,
+    "dikis": 6.4,
+    "icOrtalama": 8.8
+   },
+   {
+    "ad": "zemin-orta2",
+    "w": 286,
+    "h": 320,
+    "dikis": 6.4,
+    "icOrtalama": 6.6
+   },
+   {
+    "ad": "zemin-orta3",
+    "w": 286,
+    "h": 320,
+    "dikis": 6.4,
+    "icOrtalama": 8.9
+   }
+  ],
+  "sag": {
+   "ad": "zemin-sag",
+   "w": 287,
+   "yurumeSonu": 270
+  }
+ },
+ "ada": [
+  {
+   "ad": "ada1",
+   "w": 900,
+   "h": 254,
+   "yuzey": 25,
+   "yurumeBasi": 22,
+   "yurumeSonu": 880
+  }
+ ],
+ "toprak": {
+  "renk": [
+   160,
+   103,
+   60
+  ]
+ }
+}

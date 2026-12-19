@@ -1,0 +1,96 @@
+{
+ "katman": {
+  "uzak": {
+   "w": 2436,
+   "h": 1100,
+   "ust": 0,
+   "onarimli": false,
+   "ikinci": false,
+   "dikis": 1.9,
+   "icOrtalama": 1.2
+  },
+  "orta": {
+   "w": 6122,
+   "h": 765,
+   "ust": 5,
+   "onarimli": true,
+   "ikinci": false,
+   "dikis": 26.8,
+   "icOrtalama": 20.5
+  },
+  "yakin": {
+   "w": 2535,
+   "h": 820,
+   "ust": 4,
+   "onarimli": false,
+   "ikinci": false,
+   "dikis": 9.5,
+   "icOrtalama": 13.7
+  }
+ },
+ "gokUst": [
+  29,
+  141,
+  255
+ ],
+ "toprakRenk": [
+  108,
+  77,
+  49
+ ],
+ "zemin": {
+  "blok": 256,
+  "parcalar": {
+   "zemin-sol": {
+    "w": 285,
+    "h": 313,
+    "yuzey": 58
+   },
+   "zemin-orta1": {
+    "w": 256,
+    "h": 297,
+    "yuzey": 43
+   },
+   "zemin-orta2": {
+    "w": 256,
+    "h": 297,
+    "yuzey": 43
+   },
+   "zemin-sag": {
+    "w": 285,
+    "h": 291,
+    "yuzey": 37
+   },
+   "toprak1": {
+    "w": 255,
+    "h": 256,
+    "yuzey": 0
+   },
+   "toprak2": {
+    "w": 255,
+    "h": 256,
+    "yuzey": 0
+   }
+  },
+  "orta": [
+   "zemin-orta1",
+   "zemin-orta2"
+  ],
+  "toprak": [
+   "toprak1",
+   "toprak2"
+  ]
+ },
+ "kutu": {
+  "w": 420,
+  "h": 419
+ },
+ "yildiz": {
+  "w": 420,
+  "h": 421
+ },
+ "kemer": {
+  "w": 1148,
+  "h": 900
+ }
+}
