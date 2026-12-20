@@ -13,6 +13,7 @@
 //  · Kafa gövdeye göre İRİ (figür boyunun ~%50'si): "küçük gövdede büyük
 //    kafa sevimli okunur" (Minecraft oranları + EoW figürleri).
 import * as THREE from "three";
+import { BlokYigin } from "./_partiBlok";
 
 const PX = 16;
 
@@ -125,12 +126,12 @@ function basortusu(Y: KutuYapici, ortu: THREE.Color) {
 }
 
 /**
- * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon simidi hariç).
+ * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon hariç; direksiyon `direksiyonDugumu`).
  * Ön = +Z (bkz. KartGame: `Object3D.lookAt` yerel +Z'yi hedefe çevirir).
- * Sürücünün oturduğu yükseklik ve direksiyonun yeri döner. `ortu`: kız botun başörtüsü rengi (yoksa saçlı erkek bot).
- * Sürücüsüz kabuk (oyuncunun kartı) direksiyon MİLİNİ taşır: mil dönmez, simit ayrı düğümde döner.
+ * `ortu`: kız botun başörtüsü rengi (yoksa saçlı erkek bot).
+ * Sürücüsüz kabuk (oyuncunun kartı) direksiyon MİLİNİ taşır: mil dönmez, direksiyon ayrı düğümde döner.
  */
-export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; ortu?: number } = {}): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
+export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; ortu?: number } = {}): { geo: THREE.BufferGeometry } {
   const Y = new KutuYapici();
   const govde = new THREE.Color(renkHex);
   const acik = govde.clone().lerp(new THREE.Color(1, 1, 1), 0.42);
@@ -168,39 +169,59 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; o
     Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon
     for (const sx of [-1, 1]) Y.kutu(sx * 0.66, 2.42, -0.25, 0.14, 0.42, 0.42, new THREE.Color(0xfff7ed));  // kulaklık
   } else {
-    // Direksiyon mili: simidin ortasından öne ve hafif aşağı inip burnun içinde biter (koyu, kare kesitli).
+    // Direksiyon mili: direksiyonun ortasından öne ve aşağı inip burnun içinde biter (koyu, kare kesitli). Direksiyonla
+    // dönmez: dönseydi kare kesitin köşesi dönüşte ayakkabılara ve bacaklara giriyordu.
     const m = new THREE.Matrix4().makeTranslation(0, DIREKSIYON.y, DIREKSIYON.z)
       .multiply(new THREE.Matrix4().makeRotationX(DIREKSIYON.milEgim))
       .multiply(new THREE.Matrix4().makeTranslation(0, 0, DIREKSIYON.mil / 2));
     Y.kutu(0, 0, 0, 0.08, 0.08, DIREKSIYON.mil, koyu, { matris: m });
   }
-  return { geo: Y.geometri(), direksiyon: new THREE.Vector3(0, DIREKSIYON.y, DIREKSIYON.z) };
+  return { geo: Y.geometri() };
 }
 
 /**
- * Direksiyon (yalnız oyuncunun kartında çizilir): sürücünün göğsünün hemen önünde, yüzü ONA dönük; simidin üstü öne,
- * altı karna doğru yatık, mili öne ve aşağı inip kartın burnuna girer. Kullanıcı, 21 Aralık 2026: *"Bu bisiklet değil
- * ki. Direksiyon senin önünde olur, sana doğru eğimli olur."* (eskisi kartın ortasında dik duruyordu, kollar düz
- * uzanıyordu). `egim`: dik duruştan sürücüye doğru yatış (radyan); `r`: simidin yarıçapı.
- * 🧕 Elif Ba: `z` Endless Mum'dakinden (0.2) 0.05 önde: başörtüsünün boyun kısmı çenenin önüne iner ve simidin üst
- * kenarı Elif'in örtüsüne giriyordu (bekçi `kartSurucu.test.ts`, 0.23'ten önü temiz; eller simidin kenarında kalır).
- * MİL simitle birlikte DÖNMEZ, kartın kabuğundadır (`kartKabugu`): `milEgim` yataydan aşağı açı, `mil` boyu. Simidin
- * ekseni boyunca inen eski mil (25.8°) oturan çocuğun iki ayakkabısının iç üst köşesine 0.03 giriyordu (ayakkabılar
- * arası 0.024, mil 0.1 kalın: arasından geçemez); 19° ile köşenin 0.03 üstünden geçip yine burna girer.
+ * Direksiyon (yalnız oyuncunun kartında çizilir): sürücünün göğsünün hemen önünde, yüzü ONA dönük; üstü öne, altı karna
+ * doğru yatık, mili öne ve aşağı inip kartın burnuna girer. Kullanıcı, 21 Aralık 2026: *"Bu bisiklet değil ki. Direksiyon
+ * senin önünde olur, sana doğru eğimli olur."* ve (Elif'in ekran görüntüsünde) *"Direksiyon sanki full sağa veya sola
+ * çevirmişsin de o şekilde tutuyorsun gibi … yarış arabalarının direksiyon dikdörtgene benzer bir şeydir."*: küçük yuvarlak
+ * simit çapraz açıdan "sonuna kadar kırılmış" okunuyordu. Biçim kart direksiyonu: YATAY uzun dikdörtgen çerçeve
+ * (`en` × `boy`), iki yanda dikey TUTAMAÇ, eller tutamaçların ortasında, üst çubukta sarı "düz" işareti.
+ * `egim`: dik duruştan sürücüye doğru yatış (radyan). Mil kart kabuğundadır (`kartKabugu`), direksiyonla dönmez:
+ * `milEgim` yataydan aşağı açısı, `mil` boyu; ucu burnun İÇİNDE biter.
+ * `donus`: görünen en büyük dönüş (radyan, ~17°); eller direksiyonla döner, kollar dönmez. `elGeri`: el tutamaçtan biraz
+ * sürücüye doğru durur ki kolun ucu ele değsin (kolun boyu karakterden gelir; kol elin ortasına çevrilir).
+ * 🧕 Elif Ba (Endless Mum'un z 0.3 / eğim 0.35 / dönüş 0.35 değerleri burada çarpışıyordu): dönüşte yukarı kalkan el
+ * Elif'in başörtüsünün çene altına (y ≥ 1.88, önü z 0.37) 7 cm giriyordu; direksiyon öne alınınca da aşağı inen el
+ * ayakkabıların üstüne (y ≤ 1.42) ve çanta askısına değiyordu. Yer, eğim, dönüş ve `elGeri` her giyim × 11 dönüş
+ * açısında kesin örtüşme (SAT) taramasıyla seçildi: daha dik eğim kalkan eli çenenin ÖNÜNDEN geçirir; dar pencere,
+ * üst sınırı kolun boyu (kol ele uzanmalı, dönüşte dıştaki el yenden 5 cm'den fazla kopmamalı). Bekçi `kartSurucu.test.ts`.
+ * Mil: 0.45 rad, 1.75 boy, ucu burnun ortasında; Mim'in ayakkabılarından ~6 cm uzak.
  */
-export const DIREKSIYON = { y: 1.62, z: 0.25, egim: 0.45, r: 0.3, milEgim: 0.33, mil: 2.0 } as const;
+export const DIREKSIYON = {
+  y: 1.62, z: 0.345, egim: 0.6, milEgim: 0.45, mil: 1.75,
+  en: 0.8, boy: 0.4, cubuk: 0.07, derin: 0.07, tutamac: 0.11, el: 0.24, elGeri: 0.04, donus: 0.3,
+} as const;
 
 /**
- * Direksiyon düğümü: kartın yerelinde yerine konmuş ve yatırılmış (oyun ve bekçi bunu çağırır). Direksiyonu
- * çevirmek için `rotation.z` döndürülür (simit kendi ekseninde döner; mil kabukta, dönmez).
+ * Direksiyon düğümü: kartın yerelinde yerine konmuş ve yatırılmış (oyun ve bekçi bunu çağırır). `ten` verilirse eller
+ * (ten renginde yumruk kutuları) tutamaçlarda direksiyonla birlikte çizilir: tek geometri, köşe rengi. Oyun kartın
+ * malzemesini verir (atlasın düz noktası, `ATLAS_DUZ_UV`): güç ışığı eli de yakar, ten yüzle aynı tonda.
+ * Çevirmek için `direksiyonCevir`.
  */
-export function direksiyonDugumu(mat: THREE.Material): THREE.Mesh {
-  const m = new THREE.Mesh(direksiyonGeo(), mat);
+export function direksiyonDugumu(mat: THREE.Material, ten?: number): THREE.Mesh {
+  const m = new THREE.Mesh(direksiyonGeo(ten), mat);
   m.position.set(0, DIREKSIYON.y, DIREKSIYON.z);
-  m.rotation.x = DIREKSIYON.egim;   // yerel +Z (simidin ekseni, mil) öne ve aşağı bakar: simidin yüzü sürücüye
+  m.rotation.x = DIREKSIYON.egim;   // yerel +Z (direksiyonun ekseni) öne ve aşağı bakar: yüzü sürücüye
   return m;
 }
 
+/**
+ * Direksiyonu ön tekerin açısına göre kendi düzleminde çevirir (kart direksiyonu ~1:1'e yakın; `donus`la sınırlı).
+ * steer > 0 = sola: direksiyonun üstü sürücünün soluna (+X) gider.
+ */
+export function direksiyonCevir(m: THREE.Object3D, steer: number): void {
+  m.rotation.z = Math.max(-DIREKSIYON.donus, Math.min(DIREKSIYON.donus, -steer * 2.2));
+}
 /**
  * Plastik oyuncak malzemesi + KENAR IŞIĞI (Fresnel). Araştırma tarifi:
  * `opaque_fragment`'tan hemen önce eklenir (r160'ta doğrulandı).
@@ -227,7 +248,28 @@ export function tekerGeometrileri(): { lastik: THREE.BufferGeometry; jant: THREE
   };
 }
 
-/** Direksiyon simidi: ince sekizgen disk, ekseni yerel Z (mili kabukta, `kartKabugu`). */
-export function direksiyonGeo(): THREE.BufferGeometry {
-  return new THREE.CylinderGeometry(DIREKSIYON.r, DIREKSIYON.r, 0.08, 8, 1).rotateX(Math.PI / 2);
+/** Kart atlasında pahın ortası (#ececec): düz renkli parçalar (sürücü, direksiyon) bütün köşelerinde bunu taşır. */
+export const ATLAS_DUZ_UV: readonly [number, number] = [0.25, 0.5];
+
+/**
+ * Kart direksiyonu (ekseni yerel Z, uzun kenarı yerel X) + isteğe bağlı eller; hepsi kutu, tek geometri, uv'si atlasın
+ * düz noktası. Çubuk uçları tutamaçların, orta kol göbeğin İÇİNDE biter (aynı düzlemde iki yüz titrer). Mil kabukta.
+ */
+export function direksiyonGeo(ten?: number): THREE.BufferGeometry {
+  const { en, boy, cubuk, derin, tutamac, el, elGeri } = DIREKSIYON;
+  const KOYU = 0x4b4660, TUTAMAC = 0x2b2b38, GOBEK = 0x3a3550, ISARET = 0xffd23f;
+  const Y = new BlokYigin();
+  for (const s of [-1, 1]) {
+    Y.kutu(en, cubuk, derin, 0, s * (boy / 2 - cubuk / 2), 0, KOYU);              // üst ve alt çubuk
+    Y.kutu(tutamac, boy + 0.02, tutamac, s * en / 2, 0, 0, TUTAMAC);             // yan tutamaç
+    if (ten !== undefined) Y.kutu(el, el, el, s * en / 2, 0, -elGeri, ten);        // el, tutamacın ortasını kavrar
+  }
+  Y.kutu(en, 0.05, 0.05, 0, 0, 0, KOYU);                                          // orta kol (tutamaçtan tutamaca)
+  Y.kutu(0.16, 0.12, 0.1, 0, 0, 0, GOBEK);                                        // göbek (mil arkasından girer)
+  Y.kutu(0.06, cubuk + 0.02, derin + 0.02, 0, boy / 2 - cubuk / 2, 0, ISARET);    // "düz" işareti
+  const g = Y.bitir();
+  const n = g.getAttribute("position").count, uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { uv[i * 2] = ATLAS_DUZ_UV[0]; uv[i * 2 + 1] = ATLAS_DUZ_UV[1]; }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
 }

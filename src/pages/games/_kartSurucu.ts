@@ -17,12 +17,10 @@
 import * as THREE from "three";
 import { partiKarakterKur, partiKarakterOrtak, KOL_EL_Y, type PartiKarakterTanim } from "./_partiKarakter";
 import { BlokYigin } from "./_partiBlok";
-import { kartKabugu, DIREKSIYON } from "./_kartModel";
+import { kartKabugu, DIREKSIYON, ATLAS_DUZ_UV as ATLAS_UV } from "./_kartModel";
 
 /** Kalçanın kartın yerelindeki yeri (koltuk); eski figürün gövdesiyle aynı yer. */
 export const KOLTUK = { y: 1.0, z: -0.3 } as const;
-/** Kartın atlasında pahın ortası (#ececec): kabuğun düz yüzleriyle aynı ton. */
-const ATLAS_UV: readonly [number, number] = [0.25, 0.5];
 
 /**
  * 🧕 Oturan etekli çocuğun eteği: öne uzanan iki bacağı birlikte örten, kalçanın arkasından bileğe kadar inen tek blok
@@ -44,7 +42,8 @@ function kucakEtegi(legs: readonly THREE.Object3D[], renk: number): THREE.Buffer
 /**
  * Oturan sürücünün geometrisi, KARTIN yerel uzayında (+Z ön): köşe renkli, dizinsiz; konum, normal, renk ve
  * (kartın atlası için sabit) uv taşır. Kurucunun bütün geçici geometri ve malzemeleri burada atılır.
- * `eller`: iki elin ortası (kartın yerelinde), bekçi direksiyonu tuttuklarını ölçer.
+ * ELLER BURADA YOK: direksiyonla dönsünler diye direksiyonun geometrisindedir (`direksiyonDugumu(mat, ten)`); kollar
+ * omuzdan tutamaçların ortasına uzanır. `eller`: kolların elin ortasına uzandığı nokta (kartın yerelinde), bekçi ölçer.
  */
 export function surucuGeometrisi(t: PartiKarakterTanim): { geo: THREE.BufferGeometry; eller: THREE.Vector3[] } {
   const atilacak: Array<{ dispose(): void }> = [];
@@ -61,13 +60,20 @@ export function surucuGeometrisi(t: PartiKarakterTanim): { geo: THREE.BufferGeom
   const kalcaY = k.legs[0].position.y;
   const kartaGec = new THREE.Matrix4().makeTranslation(0, KOLTUK.y - kalcaY, KOLTUK.z)
     .multiply(new THREE.Matrix4().makeRotationY(Math.PI));
-  // Kollar direksiyonun iki yanına (saat 9 ve 3) uzanır: kol, omuzdan simidin kenarına doğru çevrilir.
+  // Kollar direksiyonun iki yan tutamacına uzanır: kol, omuzdan elin ortasına (tutamacın ortasından `elGeri` kadar
+  // sürücüye doğru, direksiyonun eğimiyle) çevrilir.
   const karaktere = kartaGec.clone().invert();
-  const asagi = new THREE.Vector3(0, -1, 0);
+  const elYeri = (yan: number) => new THREE.Vector3(yan * DIREKSIYON.en / 2, 0, -DIREKSIYON.elGeri)
+    .applyAxisAngle(new THREE.Vector3(1, 0, 0), DIREKSIYON.egim).add(new THREE.Vector3(0, DIREKSIYON.y, DIREKSIYON.z));
+  // Bilek: kolun kendi ekseni çevresindeki dönüşü serbesttir; yenin DAR yanı (yerel x) göğse bakacak biçimde seçilir
+  // (yalnız kolu çevirince yen göğse giriyordu, Endless Mum'da denetçi, 21 Aralık 2026).
+  const gogse = new THREE.Vector3(0, 0, 1);   // karakterin +Z'si kartın −Z'si: elden göğse doğru
   for (const a of k.arms) {
     const yan = a.position.x > 0 ? -1 : 1;   // karakter yarım tur döner: karakterin +x'i kartın −x'i
-    const tutus = new THREE.Vector3(yan * DIREKSIYON.r, DIREKSIYON.y, DIREKSIYON.z).applyMatrix4(karaktere);
-    a.quaternion.setFromUnitVectors(asagi, tutus.sub(a.position).normalize());
+    const tutus = elYeri(yan).applyMatrix4(karaktere);
+    const y = a.position.clone().sub(tutus).normalize();                        // kolun yerel +Y'si: elden omza
+    const x = gogse.clone().addScaledVector(y, -gogse.dot(y)).normalize();
+    a.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, new THREE.Vector3().crossVectors(x, y)));
   }
   k.group.updateMatrixWorld(true);
   const eller = k.arms.map((a) => new THREE.Vector3(0, KOL_EL_Y, 0).applyMatrix4(a.matrixWorld).applyMatrix4(kartaGec));
@@ -78,11 +84,14 @@ export function surucuGeometrisi(t: PartiKarakterTanim): { geo: THREE.BufferGeom
     if (!(o instanceof THREE.Mesh)) return;
     const kaynak = o.geometry as THREE.BufferGeometry;
     const g = kaynak.index ? kaynak.toNonIndexed() : kaynak.clone();
+    // Kolun el kutusu (kolun yerelinde ortası (0, KOL_EL_Y, 0)) atlanır: el direksiyonun geometrisinde.
+    const atla = k.arms.includes(o.parent!) ? elKutusu(g) : null;
     g.applyMatrix4(m.multiplyMatrices(kartaGec, o.matrixWorld));
     const P = g.getAttribute("position"), N = g.getAttribute("normal"), C = g.getAttribute("color");
     // Köşe rengi yoksa (bacak, ayakkabı) malzemenin rengi; ikisi de doğrusal renk uzayında.
     const renk = (o.material as THREE.MeshLambertMaterial).color;
     for (let i = 0; i < P.count; i++) {
+      if (atla && i >= atla[0] && i < atla[1]) continue;
       pos.push(P.getX(i), P.getY(i), P.getZ(i));
       nor.push(N.getX(i), N.getY(i), N.getZ(i));
       if (C) col.push(C.getX(i), C.getY(i), C.getZ(i));
@@ -102,10 +111,20 @@ export function surucuGeometrisi(t: PartiKarakterTanim): { geo: THREE.BufferGeom
   return { geo, eller };
 }
 
+/** Kol geometrisinde ortası elin yerinde olan 36 köşelik kutunun köşe aralığı (yoksa null). */
+function elKutusu(g: THREE.BufferGeometry): [number, number] | null {
+  const P = g.getAttribute("position");
+  for (let b = 0; b + 36 <= P.count; b += 36) {
+    let x = 0, y = 0, z = 0;
+    for (let i = b; i < b + 36; i++) { x += P.getX(i) / 36; y += P.getY(i) / 36; z += P.getZ(i) / 36; }
+    if (Math.abs(x) + Math.abs(y - KOL_EL_Y) + Math.abs(z) < 1e-4) return [b, b + 36];
+  }
+  return null;
+}
+
 /** OYUNCUNUN kartı: sürücüsüz kabuk + dolaptaki çocuk, tek geometri (oyun ve bekçi bunu çağırır). */
-export function oyuncuKabugu(renk: number, no: number, t: PartiKarakterTanim): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
-  const kabuk = kartKabugu(renk, no, { surucu: false });
-  return { geo: kabugaKat(kabuk.geo, surucuGeometrisi(t).geo), direksiyon: kabuk.direksiyon };
+export function oyuncuKabugu(renk: number, no: number, t: PartiKarakterTanim): { geo: THREE.BufferGeometry } {
+  return { geo: kabugaKat(kartKabugu(renk, no, { surucu: false }).geo, surucuGeometrisi(t).geo) };
 }
 
 /** Kabuk (dizinli) + sürücü (dizinsiz) → tek dizinsiz geometri; ikisi de atılır. */

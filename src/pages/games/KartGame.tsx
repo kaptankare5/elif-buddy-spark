@@ -78,7 +78,7 @@ import {
   oyuncuHalkasiDokusu,
   katmanTuvali, pikselle,
 } from "./_kartDoku";
-import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu, BOT_COLORS, PLAYER_COLOR } from "./_kartModel";
+import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu, direksiyonCevir, BOT_COLORS, PLAYER_COLOR } from "./_kartModel";
 import { oyuncuKabugu } from "./_kartSurucu";
 import { oyuncuKarakteri, oyunSecimi } from "@/lib/dolap";
 import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
@@ -1178,13 +1178,15 @@ const KartGame = () => {
       // bakacak şekilde kurulduğunda araç bütün yarışı geri geri gidiyordu.
       // Oyuncunun sürücüsü dolaptaki ÇOCUKTUR: Mim ya da başörtülü Elif, Parti'yle aynı işlevden (`oyuncuKarakteri`,
       // `_kartSurucu.ts`); botlarınki kasklı figür, kız botta kaskın altında başörtüsü (`ortu`).
-      const kabuk = isPlayer ? oyuncuKabugu(color, id, oyuncuKarakteri()) : kartKabugu(color, id, { ortu });
+      const tanim = isPlayer ? oyuncuKarakteri() : null;
+      const kabuk = tanim ? oyuncuKabugu(color, id, tanim) : kartKabugu(color, id, { ortu });
       keep(kabuk.geo);
       shell.add(new THREE.Mesh(kabuk.geo, bodyMat));
-      // Direksiyon simidi yalnız OYUNCUDA ayrı düğüm (kamera onu görür, döner).
+      // Direksiyon yalnız OYUNCUDA ayrı düğüm (kamera onu görür, döner); çocuğun elleri direksiyonla döner (köşe rengi).
+      // Kartın malzemesini paylaşır: güç ışığı elleri de yakar, ten yüzle aynı tonda (ayrı çizim çağrısı yine bir).
       let wheelRing: THREE.Object3D | null = null;
-      if (isPlayer) {
-        const simit = direksiyonDugumu(keep(bukumEkle(new THREE.MeshStandardMaterial({ color: 0x4b4660, roughness: 0.5 }))));
+      if (tanim) {
+        const simit = direksiyonDugumu(bodyMat, tanim.ten);
         keep(simit.geometry);
         wheelRing = simit;
         shell.add(simit);
@@ -1474,9 +1476,8 @@ const KartGame = () => {
         // hubs[0] yerel −X'te = SAĞ teker. Sağa dönerken (sgn<0) iç odur.
         r.hubs[0].rotation.y = sgn * (sgn < 0 ? ic : dis);
         r.hubs[1].rotation.y = sgn * (sgn < 0 ? dis : ic);
-        // Sürücünün elindeki direksiyon da döner (kart direksiyonu ~1:1'e
-        // yakındır; 2.2 çarpanı okunur ama abartısız).
-        if (r.steerWheel) r.steerWheel.rotation.z = -r.steer * 2.2;
+        // Sürücünün elindeki direksiyon da döner (sınırlı: eller direksiyonla döner, kollar dönmez).
+        if (r.steerWheel) direksiyonCevir(r.steerWheel, r.steer);
 
         // Yuvarlanma: ω = v / yarıçap (arka tekerlek daha büyük → daha yavaş
         // döner). `+` yön ileri: +X aksı etrafında pozitif dönüş tepedeki

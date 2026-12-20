@@ -2,12 +2,16 @@
 // kıyafeti, sırtındaki). Kullanıcı, 20 Aralık 2026 (Endless Mum'da; 21 Aralık'ta "aynı düzeltmeleri aynen Elif Ba'ya da
 // yap"): *"arabayı kullanan bizim karakter olsun ya. Rastgele karakterler değil de."* Oyunun çağırdığı `oyuncuKabugu`
 // ve `oyuncuKarakteri` (Parti ile aynı işlev) burada aynen çağrılır; Elif Ba dolabının her parçası taranır.
+// Direksiyon kart direksiyonudur (yatay dikdörtgen, eller tutamaçta, direksiyonla döner). Kullanıcı, 21 Aralık 2026
+// (Elif'in ekran görüntüsüyle): *"Direksiyon sanki full sağa veya sola çevirmişsin de o şekilde tutuyorsun gibi …
+// yarış arabalarının direksiyon dikdörtgene benzer bir şeydir."*
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { oyuncuKabugu, surucuGeometrisi, KOLTUK } from "@/pages/games/_kartSurucu";
-import { geoSekli, titreyenler } from "@/test/_titreme";
-import { kartKabugu, direksiyonDugumu, DIREKSIYON } from "@/pages/games/_kartModel";
-import { gorunusTanimi, oyuncuGorunusu, oyuncuKarakteri, parcaListede, dolapGiy, DOLAP, type Karakter } from "@/lib/dolap";
+import { oyuncuKabugu, surucuGeometrisi, kabugaKat, KOLTUK } from "@/pages/games/_kartSurucu";
+import { geoSekli, titreyenler, type Kutu } from "@/test/_titreme";
+import { kartKabugu, direksiyonDugumu, direksiyonCevir, PLAYER_COLOR } from "@/pages/games/_kartModel";
+import { MAX_LOCK } from "@/pages/games/_kartSabit";
+import { gorunusTanimi, oyuncuGorunusu, oyuncuKarakteri, parcaListede, dolapGiy, DOLAP, type Karakter, type DolapSecim } from "@/lib/dolap";
 import { oyuncuGorunumYaz } from "@/lib/karakter";
 import type { PartiKarakterTanim } from "@/pages/games/_partiKarakter";
 
@@ -24,136 +28,232 @@ const TANIMLAR: Array<[string, PartiKarakterTanim]> = KARAKTERLER.flatMap((c) =>
   [`varsayılan ${c}`, gorunusTanimi({}, c)] as [string, PartiKarakterTanim],
   ...DOLAP.filter((p) => parcaListede(p, c)).map((p) => [`${c} giyili ${p.id}`, gorunusTanimi({ [p.tur]: p.id }, c)] as [string, PartiKarakterTanim]),
 ]);
+/**
+ * Çarpışma taraması için giyimler: TANIMLAR + biçimi değiştiren parçaların bütün birleşimleri. Mim: her saç × başlık
+ * (takke, yok, kasket) × her sırt × yelekli/yeleksiz; Elif (başörtüsü + kucak eteği): her sırt (göğüsteki çanta askısı).
+ * Renk değiştiren parçalar (örtü ve saç rengi, öteki kıyafetler) biçimi değiştirmez, TANIMLAR'da birer kez var.
+ */
+const SIRTLAR = DOLAP.filter((p) => p.tur === "sirt").map((p) => p.id);
+const GIYIMLER: Array<[string, PartiKarakterTanim]> = [
+  ...TANIMLAR,
+  ...DOLAP.filter((p) => p.tur === "sac").flatMap((sac) => ["takke-yesil", "baslik-yok", "kasket"].flatMap((baslik) =>
+    SIRTLAR.flatMap((sirt) => ["mim-yesil", "mim-gok"].map((kiyafet) => {
+      const s: DolapSecim = { sac: sac.id, baslik, sirt, kiyafet };
+      return [`mim ${sac.id} ${baslik} ${sirt} ${kiyafet}`, gorunusTanimi(s, "mim")] as [string, PartiKarakterTanim];
+    })))),
+  ...SIRTLAR.map((sirt) => [`kiz ${sirt}`, gorunusTanimi({ sirt }, "kiz")] as [string, PartiKarakterTanim]),
+];
 
-/** Sürücünün eksene hizalı kutuları (kollar dönük olduğu için atlanır: elin direksiyona değmesi istenir). */
-function hizaliKutular(g: THREE.BufferGeometry): THREE.Box3[] {
-  const P = g.getAttribute("position"), N = g.getAttribute("normal"), out: THREE.Box3[] = [];
-  for (let b = 0; b + 36 <= P.count; b += 36) {
-    let hizali = true;
-    for (let i = b; i < b + 36 && hizali; i++) {
-      const m = Math.max(Math.abs(N.getX(i)), Math.abs(N.getY(i)), Math.abs(N.getZ(i)));
-      if (m < 0.999) hizali = false;
-    }
-    if (!hizali) continue;
-    const k = new THREE.Box3();
-    for (let i = b; i < b + 36; i++) k.expandByPoint(new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)));
-    out.push(k);
+const V = (a: number[]) => new THREE.Vector3(...a);
+/**
+ * Direksiyonun oyunda ÇİZİLEN geometrisi (eller dahil), kartın yerelinde, oyundaki `direksiyonCevir` dönüşüyle: köşeler,
+ * kutular (her biri rengiyle), merkez ve eksen. Direksiyon yalnız kutudan kurulur: kutu sırası = köşe sırası/36.
+ */
+function direksiyonCizimi(ten?: number, steer = 0) {
+  const d = direksiyonDugumu(new THREE.MeshBasicMaterial(), ten);
+  direksiyonCevir(d, steer);
+  d.updateMatrixWorld(true);
+  const g = (d.geometry as THREE.BufferGeometry).clone().applyMatrix4(d.matrixWorld);
+  const P = g.getAttribute("position"), C = g.getAttribute("color");
+  const koseler = Array.from({ length: P.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(P, i));
+  const sekil = geoSekli(g);
+  expect(sekil.kutular.length * 36, "direksiyon yalnız kutudan kurulmalı").toBe(P.count);
+  const kutular = sekil.kutular.map((k, i) => ({ k, renk: new THREE.Color(C.getX(i * 36), C.getY(i * 36), C.getZ(i * 36)).getHex() }));
+  const merkez = new THREE.Vector3().setFromMatrixPosition(d.matrixWorld);
+  const eksen = new THREE.Vector3(0, 0, 1).transformDirection(d.matrixWorld);
+  return { g, koseler, sekil, kutular, merkez, eksen, t: (p: THREE.Vector3) => p.clone().sub(merkez).dot(eksen) };
+}
+/** Dönmüş kutunun 27 noktası: köşeler, kenar ve yüz ortaları, merkez. */
+function noktalar(k: Kutu): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (const sx of [-1, 0, 1]) for (const sy of [-1, 0, 1]) for (const sz of [-1, 0, 1]) {
+    const p = V(k.merkez!);
+    [sx, sy, sz].forEach((s, a) => p.addScaledVector(V(k.eksenler![a]), s * k.yari![a]));
+    out.push(p);
   }
   return out;
 }
-
-/** Kutunun yüzleri (bir köşe + dış normal), dizinsiz geometride `b`'den başlayan 36 köşeden. */
-function yuzleri(g: THREE.BufferGeometry, b: number): Array<[THREE.Vector3, THREE.Vector3]> {
-  const P = g.getAttribute("position"), N = g.getAttribute("normal"), out: Array<[THREE.Vector3, THREE.Vector3]> = [];
-  for (let f = 0; f < 6; f++) {
-    const i = b + f * 6;
-    out.push([new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)), new THREE.Vector3(N.getX(i), N.getY(i), N.getZ(i))]);
-  }
-  return out;
+/** Noktanın dönmüş kutuya uzaklığı (içindeyse 0). */
+function kutuyaUzaklik(p: THREE.Vector3, k: Kutu): number {
+  const d = p.clone().sub(V(k.merkez!));
+  return Math.hypot(...k.eksenler!.map((e, a) => Math.max(0, Math.abs(d.dot(V(e))) - k.yari![a])));
 }
+const icinde = (p: THREE.Vector3, k: Kutu, pay = 1e-3) => k.eksenler!.every((e, a) => Math.abs(p.clone().sub(V(k.merkez!)).dot(V(e))) < k.yari![a] - pay);
+const hex2 = (n: number) => new THREE.Color().setHex(n).getHex();
+/** Düz, ara açılar, tam sağa ve tam sola (oyunun en büyük teker açısı; görünen dönüş `direksiyonCevir`le sınırlı). */
+const DONUSLER = [0, 0.04, -0.04, 0.08, -0.08, 0.12, -0.12, 0.16, -0.16, MAX_LOCK, -MAX_LOCK];
+/** İki dönmüş kutunun kesin örtüşme derinliği (ayrık kutu için ≤ 0): ayırıcı eksen sınaması (SAT). */
+function ortusme(A: Kutu, B: Kutu): number {
+  const d = V(B.merkez!).sub(V(A.merkez!));
+  const eks = [...A.eksenler!, ...B.eksenler!].map(V);
+  for (const a of A.eksenler!) for (const b of B.eksenler!) { const c = V(a).cross(V(b)); if (c.length() > 1e-6) eks.push(c.normalize()); }
+  let en = Infinity;
+  for (const L of eks) {
+    const ra = A.eksenler!.reduce((t, e, i) => t + A.yari![i] * Math.abs(V(e).dot(L)), 0);
+    const rb = B.eksenler!.reduce((t, e, i) => t + B.yari![i] * Math.abs(V(e).dot(L)), 0);
+    en = Math.min(en, ra + rb - Math.abs(d.dot(L)));
+  }
+  return en;
+}
+const hizaliMi = (k: Kutu) => k.eksenler!.every((e) => e.some((c) => Math.abs(Math.abs(c) - 1) < 1e-3));
+/** Giyimlerin sürücü kutuları (bir kez kurulur): hepsi, kolların yenleri dönmüş kutulardır. */
+const surucuKutulari = (() => {
+  let v: Array<{ ad: string; t: PartiKarakterTanim; kutular: Kutu[] }> | null = null;
+  return () => (v ??= GIYIMLER.map(([ad, t]) => { const { geo } = surucuGeometrisi(t); const kutular = geoSekli(geo).kutular; geo.dispose(); return { ad, t, kutular }; }));
+})();
+/** Kart kabuğunun (sürücüsüz, oyuncunun kartı) dönmüş kutusu: direksiyon mili. */
+const milKutulari = () => geoSekli(kartKabugu(PLAYER_COLOR, 0, { surucu: false }).geo).kutular.filter((k) => !hizaliMi(k));
 
 /**
- * Sürücüsüz kabuktaki direksiyon mili: kabuğun eksene hizalı OLMAYAN tek kutusu. `noktalar`: milin yüzeyinden ızgara
- * (dört uzun yüzü boyunca); `bas`/`uc`: iki ucun ortası.
+ * Direksiyon + eller her giyim ve her dönüş açısında sürücüyle ve kabukla kesin örtüşme (SAT) taraması: [bulgu, derinlik].
+ * Tek ayrık: el ile kendi kolunun yeni (kol ucu elin içine girer; boşluğu öbür test ölçer). Ayar taraması da bunu çağırır.
  */
-function milKutusu(): { noktalar: THREE.Vector3[]; bas: THREE.Vector3; uc: THREE.Vector3 } {
-  const g = kartKabugu(0x22c55e, 0, { surucu: false }).geo.toNonIndexed(), P = g.getAttribute("position");
-  const miller: number[] = [];
-  for (let b = 0; b + 36 <= P.count; b += 36) {
-    if (yuzleri(g, b).some(([, n]) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)) < 0.999)) miller.push(b);
+function direksiyonCarpismalari(): Array<[string, number]> {
+  const hatalar = new Map<string, number>();
+  const yaz = (k: string, d: number) => hatalar.set(k, Math.max(hatalar.get(k) ?? 0, d));
+  const kabuk = geoSekli(kartKabugu(PLAYER_COLOR, 0, { surucu: false }).geo).kutular.filter(hizaliMi);
+  for (const steer of DONUSLER) for (const { k: kutu } of direksiyonCizimi(0xffd9b8, steer).kutular) for (const k of kabuk) {
+    const d = ortusme(kutu, k);
+    if (d > 1e-4) yaz(`dönüş ${steer}: direksiyon kartın kabuğuna giriyor`, d);
   }
-  expect(miller.length, "kabukta tek döndürülmüş kutu (mil) olmalı").toBe(1);
-  const kose: THREE.Vector3[] = [];
-  for (let i = miller[0]; i < miller[0] + 36; i++) {
-    const v = new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i));
-    if (!kose.some((k) => k.distanceTo(v) < 1e-5)) kose.push(v);
+  for (const { ad, t, kutular } of surucuKutulari()) {
+    for (const steer of DONUSLER) for (const { k: kutu, renk } of direksiyonCizimi(t.ten, steer).kutular) for (const k of kutular) {
+      if (renk === hex2(t.ten) && !hizaliMi(k)) continue;
+      const d = ortusme(kutu, k);
+      if (d > 1e-4) yaz(`${ad} dönüş ${steer}: ${renk === hex2(t.ten) ? "el" : "direksiyon"} sürücünün kutusuna (${k.merkez!.map((v) => v.toFixed(2))}) giriyor`, d);
+    }
   }
-  expect(kose.length).toBe(8);
-  // İki uç: ilk köşeye yakın dört köşe (kesit 0.08, boy 2) bir uç, kalanı öbür uç.
-  const bir = kose.filter((k) => k.distanceTo(kose[0]) < 0.3), obur = kose.filter((k) => k.distanceTo(kose[0]) >= 0.3);
-  expect(bir.length).toBe(4);
-  const orta = (l: THREE.Vector3[]) => l.reduce((t, k) => t.add(k), new THREE.Vector3()).multiplyScalar(1 / l.length);
-  let [bas, uc, arka] = [orta(bir), orta(obur), bir];
-  if (uc.y > bas.y) [bas, uc, arka] = [uc, bas, obur];
-  // Kesitin dört köşesi çevre sırasıyla (uca göre): komşu köşeler arası kenar uzunluğunda.
-  const yan0 = arka.map((k) => k.clone().sub(bas));
-  const yan = [yan0[0]];
-  while (yan.length < 4) yan.push(yan0.filter((v) => !yan.includes(v)).sort((p, q) => p.distanceTo(yan[yan.length - 1]) - q.distanceTo(yan[yan.length - 1]))[0]);
-  const noktalar: THREE.Vector3[] = [];
-  for (let s = 0; s <= 200; s++) for (let a = 0; a < 4; a++) for (let t = 0; t <= 4; t++) {
-    const p = yan[a].clone().lerp(yan[(a + 1) % 4], t / 4);
-    noktalar.push(bas.clone().lerp(uc, s / 200).add(p));
-  }
-  return { noktalar, bas, uc };
+  return [...hatalar].sort((x, y) => y[1] - x[1]);
 }
 
 describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
-  it("direksiyon mili sürücünün hiçbir kutusuna girmez (ayakkabılar, etek, eller dahil)", () => {
+  it("direksiyon kart direksiyonu: YATAY dikdörtgen, yüzü sürücüye dönük ve eğik, göğsün önünde; hiçbir açıda sürücüye ve kabuğa girmez", () => {
+    const { koseler: K, merkez, eksen, g } = direksiyonCizimi();
+    const yuz = eksen.clone().negate();                                            // sürücüye bakan yüz
+    expect(yuz.z, "direksiyonun yüzü sürücüye bakmıyor").toBeLessThan(-0.5);
+    expect(yuz.y, "direksiyon sürücüye doğru yatık değil").toBeGreaterThan(0.25);
+    expect(yuz.y, "direksiyon yatay tepsi gibi").toBeLessThan(0.85);
+    // Biçim (eller dahil): kartın yan ekseni (X) boyunca uzun, direksiyon düzleminde yukarı doğru kısa.
+    const ust = new THREE.Vector3().crossVectors(eksen, new THREE.Vector3(1, 0, 0)).normalize();
+    const genis = Math.max(...K.map((p) => p.x)) - Math.min(...K.map((p) => p.x));
+    const yuksek = Math.max(...K.map((p) => p.dot(ust))) - Math.min(...K.map((p) => p.dot(ust)));
+    expect(genis, `direksiyon yatay dikdörtgen değil (en ${genis.toFixed(2)}, boy ${yuksek.toFixed(2)})`).toBeGreaterThan(yuksek * 1.6);
+    expect(Math.abs(Math.max(...K.map((p) => p.x)) + Math.min(...K.map((p) => p.x))), "direksiyon ortalı değil").toBeLessThan(1e-3);
+    expect(titreyenler(geoSekli(g)), "direksiyonun kendi yüzleri titriyor").toEqual([]);
+
+    for (const { ad, kutular } of surucuKutulari()) {
+      // Göğsün önü: direksiyonun yüksekliğinde, ortada duran kutuların en öndeki yüzü.
+      const gogus = Math.max(...kutular.filter(hizaliMi).filter((k) => k.min[0] < 0 && k.max[0] > 0 && k.min[1] < merkez.y && k.max[1] > merkez.y).map((k) => k.max[2]));
+      expect(merkez.z - gogus, `${ad}: direksiyon göğsün önünde, yakınında değil`).toBeGreaterThan(0.08);
+      expect(merkez.z - gogus, `${ad}: direksiyon göğsten uzak`).toBeLessThan(0.45);
+    }
+    // 🧕 Elif'in başörtüsü (boyun kısmı çenenin önüne iner), kucak eteği ve çanta askısı dahil; kesin (SAT).
+    expect(direksiyonCarpismalari().map(([k, d]) => `${d.toFixed(4)} ${k}`).slice(0, 12)).toEqual([]);
+  }, 180_000);
+
+  it("direksiyon gerçekten döner ve doğru yöne: sola (steer > 0) dönerken üstü sürücünün soluna (+X) gider", () => {
+    // Oyunda steer > 0 = sola (bkz. `direksiyonCevir`, `rotation.z = −steer·k`).
+    const ust = (steer: number) => {
+      const d = direksiyonDugumu(new THREE.MeshBasicMaterial());
+      direksiyonCevir(d, steer);
+      d.updateMatrixWorld(true);
+      return new THREE.Vector3(0, 1, 0).transformDirection(d.matrixWorld);
+    };
+    const duz = ust(0);
+    expect(Math.abs(duz.x), "düz giderken direksiyon eğri").toBeLessThan(1e-6);
+    for (const s of [MAX_LOCK, MAX_LOCK / 2]) {
+      expect(ust(s).x, `sola (steer ${s}) dönerken direksiyonun üstü sola gitmiyor`).toBeGreaterThan(0);
+      expect(ust(-s).x, `sağa (steer ${-s}) dönerken direksiyonun üstü sağa gitmiyor`).toBeLessThan(0);
+    }
+    // Tam dönüşte görünen dönüş en az ~0.25 rad (sıfıra ya da göze görünmeyecek kadar küçüğe sınırlanmaz).
+    expect(duz.angleTo(ust(MAX_LOCK)), "direksiyon tam dönüşte yeterince dönmüyor").toBeGreaterThan(0.25);
+    expect(duz.angleTo(ust(-MAX_LOCK)), "direksiyon tam dönüşte yeterince dönmüyor").toBeGreaterThan(0.25);
+  });
+
+  it("eller iki yan tutamacın ortasında, sol-sağ ayna simetrik; kollar ortada buluşmaz; her açıda el tutamaçta, kolla arasında boşluk yok", () => {
+    for (const [ad, tn] of TANIMLAR) {
+      const { geo, eller } = surucuGeometrisi(tn);
+      // Kolların ulaştığı yer: biri sağda biri solda, ayna simetrik.
+      expect(Math.sign(eller[0].x) * Math.sign(eller[1].x), `${ad}: iki kol aynı yanda`).toBe(-1);
+      expect(Math.abs(eller[0].x + eller[1].x), `${ad}: kollar simetrik değil (x)`).toBeLessThan(1e-3);
+      expect(Math.abs(eller[0].y - eller[1].y) + Math.abs(eller[0].z - eller[1].z), `${ad}: kollar simetrik değil (y, z)`).toBeLessThan(1e-3);
+      // Yenler: kolların dönmüş kutuları (her yanda ele en yakın olanı); hiçbir noktası ortaya ya da öbür yana geçmez.
+      const kutular = geoSekli(geo).kutular;
+      const donmus = kutular.filter((k) => !hizaliMi(k));
+      const yenler = eller.map((el) => donmus.reduce((a, b) => (kutuyaUzaklik(el, a) <= kutuyaUzaklik(el, b) ? a : b)));
+      // El tektir: kolun kendi eli (Parti kurucusunun) çizilmez, el direksiyonda; kolun ucunda sürücünün kutusu yok.
+      for (const el of eller) expect(Math.min(...kutular.map((k) => kutuyaUzaklik(el, k))), `${ad}: kolun ucunda ikinci el`).toBeGreaterThan(0.05);
+      yenler.forEach((yen, i) => { for (const p of noktalar(yen)) expect(p.x * Math.sign(eller[i].x), `${ad}: kol ortaya geçiyor`).toBeGreaterThan(0.02); });
+      for (const steer of DONUSLER) {
+        const D = direksiyonCizimi(tn.ten, steer);
+        const yumruk = D.kutular.filter((x) => x.renk === hex2(tn.ten)).map((x) => x.k);
+        const tutamaclar = D.kutular.filter((x) => x.renk !== hex2(tn.ten)).map((x) => x.k);
+        expect(yumruk.length, `${ad}: direksiyonda iki el yok`).toBe(2);
+        const [a, b] = yumruk.map((k) => V(k.merkez!));
+        if (steer === 0) {
+          // Düz gidişte eller iki yanda (ortada değil), ayna simetrik.
+          expect(Math.abs(a.x + b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z), `${ad}: eller simetrik değil`).toBeLessThan(1e-3);
+          expect(Math.min(Math.abs(a.x), Math.abs(b.x)), `${ad}: eller ortada`).toBeGreaterThan(0.25);
+        }
+        for (const y of yumruk) {
+          const c = V(y.merkez!);
+          // El bir tutamacı kavrar: elin ortası direksiyonun bir parçasının içinde.
+          expect(tutamaclar.some((k) => icinde(c, k)), `${ad} (dönüş ${steer}): el direksiyonu tutmuyor`).toBe(true);
+          // Aynı yandaki kolun yeni elden kopmaz.
+          const i = Math.sign(c.x) === Math.sign(eller[0].x) ? 0 : 1;
+          const bosluk = Math.min(...noktalar(yenler[i]).map((p) => kutuyaUzaklik(p, y)));
+          expect(bosluk, `${ad} (dönüş ${steer}): kol ile el arası boşluk`).toBeLessThan(0.05);
+          if (steer === 0) expect(eller[i].distanceTo(c), `${ad}: kol elin yerine uzanmıyor`).toBeLessThan(0.05);
+        }
+      }
+      geo.dispose();
+    }
+  });
+
+  it("direksiyonun mili kartın kabuğunda, direksiyonla dönmez: ortasından öne-aşağı uzanır, ucu burnun içinde biter, sürücüye girmez", () => {
     // Denetçi, 21 Aralık 2026: simidin ekseni boyunca inen eski mil iki ayakkabının iç üst köşesine ~0.03 giriyordu.
-    const { noktalar } = milKutusu();
-    for (const [ad, t] of TANIMLAR) {
-      const { geo } = surucuGeometrisi(t);
-      const P = geo.getAttribute("position");
-      for (let b = 0; b + 36 <= P.count; b += 36) {
-        const y = yuzleri(geo, b);
-        const derin = Math.max(0, ...noktalar.map((p) => -Math.max(...y.map(([a, n]) => p.clone().sub(a).dot(n)))));
-        expect(derin, `${ad}: mil ${b / 36}. kutuya ${derin.toFixed(3)} giriyor`).toBeLessThan(0.002);
-      }
-      geo.dispose();
+    const { merkez, eksen } = direksiyonCizimi();
+    const miller = milKutulari();
+    expect(miller.length, "direksiyonun mili yok (kabukta dönmüş kutu yok)").toBe(1);
+    const mil = miller[0];
+    // Uzun ekseni ve iki ucunun ortası.
+    const a = mil.yari!.indexOf(Math.max(...mil.yari!)), e = V(mil.eksenler![a]);
+    const uclar = [1, -1].map((s) => V(mil.merkez!).addScaledVector(e, s * mil.yari![a]));
+    const [bas, uc] = uclar[0].distanceTo(merkez) < uclar[1].distanceTo(merkez) ? uclar : [uclar[1], uclar[0]];
+    expect(bas.distanceTo(merkez), "mil direksiyonun ortasından çıkmıyor").toBeLessThan(0.05);
+    const yon = uc.clone().sub(bas);
+    expect(yon.length(), "mil direksiyondan dışarı uzanmıyor").toBeGreaterThan(0.5);
+    expect(yon.z, "mil öne uzanmıyor (sürücüye dönük)").toBeGreaterThan(0);
+    expect(yon.y, "mil aşağı inmiyor").toBeLessThan(0);
+    expect(yon.clone().normalize().dot(eksen), "mil direksiyonun ekseninden çok sapıyor").toBeGreaterThan(0.9);
+    // Milin ucu (kapağının bütün köşeleri) kart kabuğunun eksene hizalı bir kutusunun İÇİNDE: havada kalmaz.
+    const kabuk = geoSekli(kartKabugu(PLAYER_COLOR, 0, { surucu: false }).geo).kutular.filter(hizaliMi);
+    const enine = [0, 1, 2].filter((i) => i !== a);
+    for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
+      const p = uc.clone().addScaledVector(V(mil.eksenler![enine[0]]), s1 * mil.yari![enine[0]]).addScaledVector(V(mil.eksenler![enine[1]]), s2 * mil.yari![enine[1]]);
+      const ic = kabuk.find((k) => [0, 1, 2].every((x) => p.getComponent(x) > k.min[x] + 1e-3 && p.getComponent(x) < k.max[x] - 1e-3));
+      expect(ic, `milin ucu (${p.toArray().map((v) => v.toFixed(3))}) kartın içinde değil: havada`).toBeDefined();
     }
-  });
-
-
-  it("direksiyon göğsün hemen önünde, yüzü sürücüye dönük; eller simidin iki yanında; simit gövdeye girmez", () => {
-    // Kullanıcı, 21 Aralık 2026: "Bu bisiklet değil ki. Direksiyon senin önünde olur, sana doğru eğimli olur."
-    const d = direksiyonDugumu(new THREE.MeshBasicMaterial());
-    d.updateMatrixWorld(true);
-    const merkez = new THREE.Vector3().setFromMatrixPosition(d.matrixWorld);
-    const eksen = new THREE.Vector3(0, 0, 1).transformDirection(d.matrixWorld);   // simidin ekseni (mil yönü)
-    const yuz = eksen.clone().negate();                                            // simidin sürücüye bakan yüzü
-    const enine = new THREE.Vector3(1, 0, 0).transformDirection(d.matrixWorld);
-    const ust = new THREE.Vector3().crossVectors(eksen, enine).normalize();
-    // Yüz geriye (sürücüye) ve yukarı bakar; ne dik duvar ne yatay tepsi.
-    expect(yuz.z, "simidin yüzü sürücüye bakmıyor").toBeLessThan(-0.5);
-    expect(yuz.y, "simit sürücüye doğru yatık değil").toBeGreaterThan(0.25);
-    expect(yuz.y, "simit yatay tepsi gibi").toBeLessThan(0.85);
-    // Mil (kabukta, dönmez) simidin ortasından öne ve aşağı iner, kartın burnuna girer.
-    const mil = milKutusu();
-    expect(mil.bas.distanceTo(merkez), "mil simidin ortasından çıkmıyor").toBeLessThan(0.01);
-    expect(mil.uc.z).toBeGreaterThan(merkez.z);
-    expect(mil.uc.y, "mil kartın burnuna ulaşmıyor").toBeLessThan(1.0);
-    expect(mil.uc.z, "mil kartın burnundan çıkıyor").toBeLessThan(2.3);
-
-    for (const [ad, t] of TANIMLAR) {
-      const { geo, eller } = surucuGeometrisi(t);
-      const kutular = hizaliKutular(geo);
-      // Göğsün önü: simidin yüksekliğinde, ortada duran kutuların en öndeki yüzü.
-      const gogus = Math.max(...kutular.filter((k) => k.min.x < 0 && k.max.x > 0 && k.min.y < merkez.y && k.max.y > merkez.y).map((k) => k.max.z));
-      expect(merkez.z - gogus, `${ad}: simit göğsün önünde, yakınında değil`).toBeGreaterThan(0.08);
-      expect(merkez.z - gogus, `${ad}: simit göğsten uzak`).toBeLessThan(0.45);
-      // Simit (iki yüzü, kenarı ve içi) sürücünün gövdesine, başına, bacaklarına girmez.
-      for (const yaricap of [0, DIREKSIYON.r / 2, DIREKSIYON.r]) for (let a = 0; a < 16; a++) for (const kal of [-0.04, 0.04]) {
-        const p = merkez.clone().addScaledVector(enine, Math.cos(a / 16 * Math.PI * 2) * yaricap)
-          .addScaledVector(ust, Math.sin(a / 16 * Math.PI * 2) * yaricap).addScaledVector(eksen, kal);
-        const ic = kutular.find((k) => k.clone().expandByScalar(-0.01).containsPoint(p));
-        expect(ic, `${ad}: simit sürücünün içinde (${p.toArray().map((v) => v.toFixed(2))})`).toBeUndefined();
-      }
-      // Eller simidin kenarında, biri sağda biri solda.
-      expect(Math.sign(eller[0].x) * Math.sign(eller[1].x)).toBe(-1);
-      for (const el of eller) {
-        const v = el.clone().sub(merkez), duz = v.clone().addScaledVector(eksen, -v.dot(eksen));
-        const kenar = merkez.clone().addScaledVector(duz.normalize(), DIREKSIYON.r);
-        expect(el.distanceTo(kenar), `${ad}: el simidin kenarında değil`).toBeLessThan(0.12);
-      }
-      geo.dispose();
+    // Mil sürücünün hiçbir kutusuyla (dönmüş kollar, ayakkabılar, kucak eteği dahil) örtüşmez (kesin, SAT); dönmediği
+    // için tek açı yeter.
+    const hatalar: string[] = [];
+    for (const { ad, kutular } of surucuKutulari()) for (const k of kutular) {
+      const d = ortusme(mil, k);
+      if (d > 1e-4) hatalar.push(`${d.toFixed(3)} ${ad}: mil sürücünün kutusuna (${k.merkez!.map((v) => v.toFixed(2))}) giriyor`);
     }
-  });
+    expect(hatalar.slice(0, 12)).toEqual([]);
+    // Direksiyonun kendisi milsizdir: hiçbir parçası eksen boyunca ±0.3'ten öteye uzanmaz (dönen mil yok).
+    const D = direksiyonCizimi();
+    expect(Math.max(...D.koseler.map((p) => Math.abs(D.t(p)))), "direksiyonla dönen bir mil var").toBeLessThan(0.3);
+  }, 60_000);
 
   it("dolaptaki görünüşün renkleri kartta: ten, üst, alt, saç, başlık, başörtüsü, yelek, sırt", () => {
     expect(TANIMLAR.some(([, t]) => t.basortu !== undefined && t.etek), "Elif taranmıyor").toBe(true);
     for (const [ad, t] of TANIMLAR) {
       const r = renkleri(oyuncuKabugu(0x22c55e, 0, t).geo);
-      const beklenen = [t.ten, t.ust, t.alt, t.sac?.renk, t.baslik && "renk" in t.baslik ? t.baslik.renk : undefined,
+      // Ten: kolların eli artık direksiyonda; ten rengi yüzde ve direksiyonun ellerinde.
+      expect(renkleri(direksiyonDugumu(new THREE.MeshBasicMaterial(), t.ten).geometry as THREE.BufferGeometry).has(hex(t.ten)), `${ad}: direksiyonda el yok`).toBe(true);
+      const beklenen = [t.ust, t.alt, t.sac?.renk, t.baslik && "renk" in t.baslik ? t.baslik.renk : undefined,
         t.basortu, t.yelek, t.sirt && "renk" in t.sirt && t.sirt.tur !== "numara" ? t.sirt.renk : undefined];
       for (const b of beklenen) if (b !== undefined) expect(r.has(hex(b)), `${ad}: ${b.toString(16)} yok`).toBe(true);
     }
@@ -170,9 +270,20 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
     expect(renkleri(oyuncu).has(hex(0xfff7ed))).toBe(false);
   });
 
-  it("sürücü ile kartın görünen yüzleri aynı düzlemde üst üste binmez (titreme)", () => {
+  // Kartın malzemesi DOKULUDUR (pah atlası her yüzün kenarına kendi boyunda çerçeve gerer): aynı renkli iki yüz de aynı
+  // düzlemde üst üste binerse titrer (`geoSekli(…, { doku: true })`).
+  it("sürücü ile kartın görünen yüzleri aynı düzlemde üst üste binmez (titreme; dokulu: aynı renk de sayılır)", () => {
     const hatalar: string[] = [];
-    for (const [ad, t] of TANIMLAR) for (const b of titreyenler(geoSekli(oyuncuKabugu(0x22c55e, 0, t).geo))) hatalar.push(`${ad}: ${b}`);
+    for (const [ad, t] of TANIMLAR) for (const b of titreyenler(geoSekli(oyuncuKabugu(PLAYER_COLOR, 0, t).geo, { doku: true }))) hatalar.push(`${ad}: ${b}`);
+    // Direksiyon ayrı ağdır ama aynı malzemeyle kartın içinde durur: kabukla birlikte, her açıda taranır (Mim ve Elif).
+    const ikisi = [TANIMLAR.find(([ad]) => ad === "varsayılan mim")!, TANIMLAR.find(([ad]) => ad === "varsayılan kiz")!];
+    for (const [ad, t] of ikisi) for (const steer of [0, MAX_LOCK / 2, MAX_LOCK, -MAX_LOCK]) {
+      const d = direksiyonDugumu(new THREE.MeshBasicMaterial(), t.ten);
+      direksiyonCevir(d, steer);
+      d.updateMatrixWorld(true);
+      const g = kabugaKat(oyuncuKabugu(PLAYER_COLOR, 0, t).geo, (d.geometry as THREE.BufferGeometry).clone().applyMatrix4(d.matrixWorld));
+      for (const b of titreyenler(geoSekli(g, { doku: true }))) hatalar.push(`${ad} + direksiyon (dönüş ${steer}): ${b}`);
+    }
     expect(hatalar.slice(0, 12)).toEqual([]);
   });
 
@@ -220,11 +331,11 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
   it("🧕 etekli Elif oturunca etek kucağı örter: iki bacağın arası açık değil, etek koltuğun altına sarkmaz", () => {
     for (const [ad, t] of TANIMLAR.filter(([, x]) => x.etek)) {
       const { geo } = surucuGeometrisi(t);
-      const kutular = hizaliKutular(geo);
+      const kutular = geoSekli(geo).kutular.filter(hizaliMi);
       // Kucak boyunca (kalçanın önünden dizlere) ortadaki dikey çizgi: üstünde bir blok olmalı (yoksa iki bacak
       // pantolon gibi ayrı görünür). Bacakların arasında 0.1 birimlik boşluk var.
       for (const z of [KOLTUK.z + 0.2, KOLTUK.z + 0.4, KOLTUK.z + 0.6]) {
-        const ust = kutular.filter((k) => k.min.x < 0 && k.max.x > 0 && k.min.z < z && k.max.z > z && k.max.y < KOLTUK.y + 0.6);
+        const ust = kutular.filter((k) => k.min[0] < 0 && k.max[0] > 0 && k.min[2] < z && k.max[2] > z && k.max[1] < KOLTUK.y + 0.6);
         expect(ust.length, `${ad}: z ${z.toFixed(2)}'de bacakların arası açık`).toBeGreaterThan(0);
       }
       // Etek koltuğun (kalçanın) çok altına inmez: ayakta duran etek oturunca kartın tabanını deliyordu.
