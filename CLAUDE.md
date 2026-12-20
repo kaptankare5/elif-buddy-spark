@@ -84,6 +84,11 @@ yazılmış eki arar.
   kullanıcı "internetten bakalım" derse bu yayın demektir.
 - Lovable artık kullanılmıyor. main dalın atasıysa düz ileri push (`git push origin HEAD:main`); force-push yok.
   Göndermeden önce `git fetch` + `git merge-base --is-ancestor origin/main HEAD`.
+- **Arama görünürlüğü** (Aralık 2026; Google'da sitenin hiç sayfası yoktu): `vite.config.ts`teki `aramaSayfalari` eklentisi
+  derlemeden önce `scripts/generate-sitemap.ts`i, sonra `scripts/on-cizim.ts`i çalıştırır (yayın `npx vite build` ile
+  yapıldığı için npm betiği değil eklenti). Her arama adresi `dist/<yol>.html` olur: kendi başlığı, canonical'ı ve `#root`
+  içinde kısa metin (React ilk çizimde siler). Adres listesi ve metinler TEK yerde: `src/lib/aramaMetni.ts`; sayfaların
+  `RouteHead`'i aynı işlevleri çağırır. `index.html`deki arama etiketleri `data-rh="true"` taşır (çift etiket olmasın).
 - Supabase: ortak `oyunlar-ortak` projesi; Elif Ba her yazışta `app: "elifba"` verir (ayrıntı `docs/claude/git-dagitim.md`).
 - Depo shallow klon; gh CLI yok (gerekirse REST API + `git credential fill`). `.claude/` commit'lenmez.
   Commit mesajları Türkçe özet + madde.

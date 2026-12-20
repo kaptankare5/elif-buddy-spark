@@ -5,6 +5,7 @@ import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
 import { useGameSession } from "@/hooks/useGameSession";
 import { releaseRemedy } from "@/lib/remedial";
 import { RouteHead } from "@/components/RouteHead";
+import { oyunMetni } from "@/lib/aramaMetni";
 import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
 import { oyunKapali, kapaliOyunYerine } from "@/lib/kapaliOyun";
 const QuizGame = lazyYukle(() => import("./games/QuizGame"));
@@ -25,23 +26,7 @@ const CiftlikGame = lazyYukle(() => import("./games/CiftlikGame"));
 
 const GAMES = ["memory", "balloon", "sorter", "match3", "triple", "quiz", "snake", "flappy", "puzzle", "runner", "subway", "platform", "party", "kart", "ciftlik"] as const;
 
-const GAME_META: Record<string, { title: string; desc: string }> = {
-  memory: { title: "Hafıza Kartları", desc: "Eşleşen Elifbâ harflerini bul." },
-  balloon: { title: "Balon Patlatma", desc: "Doğru harfi patlat, sesini öğren." },
-  sorter: { title: "Kutu Boşalt", desc: "Sorulan harfleri seç, kutuyu boşalt." },
-  match3: { title: "Üçlü Eşleştir", desc: "3'lü diz, harfleri patlat." },
-  triple: { title: "Üçlü Eşle", desc: "3 kartı eşle, sesi duy." },
-  quiz: { title: "Hızlı Quiz", desc: "60 saniyede kaç harf bileceksin?" },
-  snake: { title: "Yılan Oyunu", desc: "Doğru harfleri ye, büyü." },
-  flappy: { title: "Uçan Kuş", desc: "Doğru harfleri yut, sorulara cevap ver." },
-  puzzle: { title: "Yapboz", desc: "Parçaları birleştir, harfin sesini duy." },
-  runner: { title: "Uzay Savaşı", desc: "Doğru hedefi vur, yanlışı vurma." },
-  subway: { title: "ElifBa Koşusu", desc: "3D koşu — doğru harfin rayına geç." },
-  platform: { title: "Elif Ba Macerası", desc: "10 bölümlük platform macerası: zıpla, koş, harf topla." },
-  party: { title: "Elifbâ Partisi", desc: "5 botla 3B engel parkuru: çekiçten kaç, çubuğu zıpla, doğru harfin kapısından geç." },
-  kart: { title: "Elifbâ Yarışı", desc: "5 botla 3B kart yarışı: virajları al, doğru harfin kapısından geç, turbo kap." },
-  ciftlik: { title: "Harf Çiftliği", desc: "Blok dünyada çiftlik: ek, sula, topla, sat; Pıtırcıklarla dost ol, harflerin sesini dinle." },
-};
+// Oyun adları ve tanımları `lib/aramaMetni.ts`te: önceden çizilen sayfa da aynı metni kullanır.
 
 const Game = () => {
   useLockBodyScroll();
@@ -62,11 +47,11 @@ const TrackedGame = ({ gameId }: { gameId: string }) => {
   // NOT: Normal modda "📝 Test sorusu sayıldı" bildirimi KALDIRILDI —
   // arada bir sayılan cevap mekaniğiyle birlikte (bkz. lib/gameProgress.ts).
 
-  const meta = GAME_META[gameId] ?? { title: "Oyun", desc: "ElifMim oyunu." };
+  const meta = oyunMetni(gameId);
   const head = (
     <RouteHead
-      title={`${meta.title} — ElifMim Oyunları`}
-      description={meta.desc}
+      title={meta.baslik}
+      description={meta.aciklama}
       path={`/oyunlar/${gameId}`}
     />
   );

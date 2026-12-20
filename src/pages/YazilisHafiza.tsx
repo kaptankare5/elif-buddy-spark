@@ -9,6 +9,7 @@
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { RouteHead } from "@/components/RouteHead";
+import { yazilisHafizaMetni } from "@/lib/aramaMetni";
 import { BuddyWithBubble } from "@/components/Buddy";
 import { KuyrukAtolyesi } from "@/components/mnemonics/KuyrukAtolyesi";
 import { TAIL_RULES } from "@/data/writingMnemonics";
@@ -43,8 +44,8 @@ const YazilisHafiza = () => {
   return (
     <div className="min-h-screen bg-background">
       <RouteHead
-        title="Yazılış Hafıza Yöntemi — Başta, Ortada, Sonda | ElifMim"
-        description="Arap harflerinin başta, ortada ve sonda hallerini ezberlemeden öğren: değişmeyen 6 harf, kuyruk silme kuralı ve nokta yöntemi — animasyonlu anlatım."
+        title={yazilisHafizaMetni().baslik}
+        description={yazilisHafizaMetni().aciklama}
         path="/yazilis-hafiza"
       />
       <main className="container mx-auto max-w-2xl px-4 pb-24">

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { RouteHead } from "@/components/RouteHead";
+import { oyunlarMetni } from "@/lib/aramaMetni";
 import { useGameMode, SUPER_MODE_GAMES } from "@/lib/gameMode";
 import { useOyunKayitlari, neZaman } from "@/lib/oyunSonucu";
 import { oyunKapali } from "@/lib/kapaliOyun";
@@ -86,8 +87,8 @@ const Games = () => {
   return (
     <div className="min-h-screen bg-background">
       <RouteHead
-        title="Elifbâ Oyunları — ElifMim"
-        description="Ray Koşusu, Doğada Elifbâ, Harf Çiftliği, Elifbâ Yarışı ve daha fazlası: çocuklar Kur'an harflerini oyunlarla pekiştirir."
+        title={oyunlarMetni().baslik}
+        description={oyunlarMetni().aciklama}
         path="/oyunlar"
       />
       <main className="container mx-auto max-w-3xl px-4 pb-20">

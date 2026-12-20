@@ -3,6 +3,7 @@ import { GomuluPerde, GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/com
 import { Link } from "react-router-dom";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { RouteHead } from "@/components/RouteHead";
+import { oyunMetni } from "@/lib/aramaMetni";
 import { primeAudio } from "@/lib/audio";
 import { elifbaDili as getGameLang } from "./games/_ciftlikDil";
 import { survivalSoruYoneticisi, type SoruDurumu } from "./games/_survivalSoru";
@@ -122,7 +123,7 @@ export default function SurvivalAcademy() {
 
   return (
     <main ref={kabuk} className="fixed inset-0 z-50 grid grid-rows-[auto_minmax(0,1fr)] bg-slate-950">
-      <RouteHead title="Doğada Elifbâ — ElifMim Oyunları" description="Blok dünyasını keşfet, inşa et ve hayatta kal." path="/oyunlar/survival" />
+      <RouteHead title={oyunMetni("survival").baslik} description={oyunMetni("survival").aciklama} path="/oyunlar/survival" />
       {kompakt ? <div aria-hidden="true" /> : (
         <header className="flex items-center gap-3 bg-slate-900 px-3 pb-2 text-white" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
           <Link to="/oyunlar" className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold focus-visible:outline focus-visible:outline-2">

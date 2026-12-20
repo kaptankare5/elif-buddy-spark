@@ -1,6 +1,8 @@
 // Ezber ana sayfası: sure/dua listesi + ilerleme. Çalışma /ezber/:suraId'de.
 import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
+import { RouteHead } from "@/components/RouteHead";
+import { ezberMetni } from "@/lib/aramaMetni";
 import { SURAS } from "@/data/ezber";
 import { getSuraProgress, suraMasteryPct, suraMastered } from "@/lib/ezberSrs";
 import { Crown } from "lucide-react";
@@ -17,6 +19,7 @@ const LEVEL_CHIP = [
 const Ezber = () => {
   return (
     <div className="min-h-screen bg-background">
+      <RouteHead title={ezberMetni().baslik} description={ezberMetni().aciklama} path="/ezber" />
       <main className="container mx-auto max-w-xl px-4 pb-16">
         <PageHeader title="Ezber" backTo="/" centered />
 

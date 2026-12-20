@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
+import { RouteHead } from "@/components/RouteHead";
+import { suraMetni } from "@/lib/aramaMetni";
 import { playFeedback } from "@/lib/audio";
 import { getSura } from "@/data/ezber";
 import {
@@ -99,6 +101,7 @@ const EzberCalis = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      <RouteHead title={suraMetni(sura).baslik} description={suraMetni(sura).aciklama} path={`/ezber/${sura.id}`} />
       <main className="container mx-auto max-w-xl px-4 pb-16">
         <PageHeader title={sura.title} backTo="/ezber" centered />
 

@@ -42,6 +42,7 @@ const ProgressPage = () => {
         title="İlerlemem — ElifMim"
         description="Öğrendiğin harfleri, ustalık seviyeni ve günlük seri sayacını gör."
         path="/ilerleme"
+        noindex
       />
       <main className="container mx-auto max-w-2xl px-4 pb-16">
         <PageHeader title="İlerleme" backTo="/" centered />

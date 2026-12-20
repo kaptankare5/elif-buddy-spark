@@ -4,6 +4,7 @@ import { getSubject, getTopic } from "@/data/subjects";
 import { PageHeader } from "@/components/PageHeader";
 import { EmojiView } from "@/components/EmojiView";
 import { RouteHead } from "@/components/RouteHead";
+import { konuMetni } from "@/lib/aramaMetni";
 import { playItem, playFeedback, preloadItems } from "@/lib/audio";
 import { Volume2, Layers, Zap, Lock, Gamepad2 } from "lucide-react";
 import type { ContentItem, SubjectId } from "@/data/types";
@@ -412,8 +413,8 @@ const Topic = () => {
     return (
       <div className="min-h-screen bg-background">
         <RouteHead
-          title={`${topic.title} — Elifbâ | ElifMim`}
-          description={`${topic.title}: ${topic.description} — çocuklar için sesli Elifbâ dersi.`}
+          title={konuMetni(topic).baslik}
+          description={konuMetni(topic).aciklama}
           path={`/konu/${subjectId}/${topicId}`}
         />
         <main className="container mx-auto max-w-2xl px-4 pb-24">
@@ -687,8 +688,8 @@ const Topic = () => {
   return (
     <div className="min-h-screen bg-background">
       <RouteHead
-        title={`${topic.title} Testi — Elifbâ | ElifMim`}
-        description={`${topic.title} konusunu test ederek pekiştir. ${topic.description}`}
+        title={konuMetni(topic).baslik}
+        description={konuMetni(topic).aciklama}
         path={`/konu/${subjectId}/${topicId}`}
       />
       <main className="container mx-auto max-w-xl px-4 pb-24">

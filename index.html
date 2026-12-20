@@ -7,9 +7,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#137a56" />
-    <title>ElifMim — Çocuklar için Eğitici Elif Ba Oyunları</title>
-    <meta name="description" content="ElifMim: çocuklar için Elif Ba'yı eğlenceli oyunlarla öğreten uygulama.">
-    <meta name="author" content="Endless Mum" />
+    <!-- ⚠️ ARAMA ETİKETLERİ: `data-rh="true"` olanları sayfanın RouteHead'i (react-helmet) DEĞİŞTİRİR; işaretsiz
+         kalsalardı JavaScript çalışınca her sayfada iki açıklama, iki og:url olurdu. Metinler `src/lib/aramaMetni.ts`te;
+         derlemeden sonra `scripts/on-cizim.ts` her adres için bu etiketleri o sayfanın metniyle doldurur. -->
+    <title>ElifMim: Çocuklar için Oyunla Elif Ba Öğrenme</title>
+    <meta name="description" content="Çocuklar Elif Ba'yı oyunlarla öğrenir: 28 harf, harekeler, cezm, şedde, med ve tenvin. Gerçek hoca sesi, Diyanet Elifbası sırası, reklamsız." data-rh="true">
+    <link rel="canonical" href="https://elifmim.com/" data-rh="true">
+    <meta name="author" content="ElifMim" />
 
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -28,9 +32,11 @@
     </style>
 
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://elifmim.com/" />
+    <meta property="og:site_name" content="ElifMim" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:url" content="https://elifmim.com/" data-rh="true" />
 
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -52,13 +58,16 @@
       />
     </noscript>
 
-  <meta property="og:image" content="https://elifmim.com/favicon.png">
-  <meta name="twitter:image" content="https://elifmim.com/favicon.png">
+  <meta property="og:image" content="https://elifmim.com/paylasim.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="ElifMim: çocuklar için oyunla Elif Ba">
+  <meta name="twitter:image" content="https://elifmim.com/paylasim.jpg">
 
-  <meta property="og:title" content="ElifMim — Çocuklar için Eğitici Elif Ba Oyunları">
-  <meta name="twitter:title" content="ElifMim — Çocuklar için Eğitici Elif Ba Oyunları">
-  <meta property="og:description" content="ElifMim: çocuklar için Elif Ba'yı eğlenceli oyunlarla öğreten uygulama.">
-  <meta name="twitter:description" content="ElifMim: çocuklar için Elif Ba'yı eğlenceli oyunlarla öğreten uygulama.">
+  <meta property="og:title" content="ElifMim: Çocuklar için Oyunla Elif Ba Öğrenme" data-rh="true">
+  <meta name="twitter:title" content="ElifMim: Çocuklar için Oyunla Elif Ba Öğrenme" data-rh="true">
+  <meta property="og:description" content="Çocuklar Elif Ba'yı oyunlarla öğrenir: 28 harf, harekeler, cezm, şedde, med ve tenvin. Gerçek hoca sesi, Diyanet Elifbası sırası, reklamsız." data-rh="true">
+  <meta name="twitter:description" content="Çocuklar Elif Ba'yı oyunlarla öğrenir: 28 harf, harekeler, cezm, şedde, med ve tenvin. Gerçek hoca sesi, Diyanet Elifbası sırası, reklamsız." data-rh="true">
 
   <script type="application/ld+json">
     {
@@ -71,18 +80,13 @@
           "name": "ElifMim",
           "description": "Çocuklar için Elif Ba öğrenme uygulaması",
           "publisher": { "@id": "https://elifmim.com/#organization" },
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://elifmim.com/?q={search_term_string}",
-            "query-input": "required name=search_term_string"
-          },
           "inLanguage": "tr"
         },
         {
           "@type": "Organization",
           "@id": "https://elifmim.com/#organization",
           "name": "ElifMim",
-          "alternateName": "Endless Mum",
+          "alternateName": "Elif Mim",
           "url": "https://elifmim.com/",
           "logo": "https://elifmim.com/favicon.png",
           "sameAs": []
