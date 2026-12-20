@@ -89,7 +89,8 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
   const sarkacCatiGeo = bir(() => {
     const Y = new BlokYigin();
     for (const s of [-1, 1]) {
-      Y.kutu(1.0, SARKAC_ASKI_Y + 1.6, 1.0, s * CATI_X, (SARKAC_ASKI_Y + 1.6) / 2 - 1, 0, koyu);
+      // Direk kirişin ALTINDA biter: kirişin içine girince dış yanı ve önü kirişinkiyle aynı düzlemde titriyordu (denetçi, 20 Aralık 2026).
+      Y.kutu(1.0, SARKAC_ASKI_Y + 1, 1.0, s * CATI_X, (SARKAC_ASKI_Y + 1) / 2 - 1, 0, koyu);
       Y.kutu(1.5, 0.5, 1.5, s * CATI_X, -0.75, 0, bant);
       for (const y of [4, 8, 12]) Y.kutu(1.1, 0.6, 1.1, s * CATI_X, y, 0, bant);
     }
@@ -191,8 +192,10 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
       // İçeride: ıslaklık parıltıları (yatay açık çizgiler), orta ton lekeler, kabarcıklar.
       for (let i = 0; i < 6; i++) {
         const x = (karma(i, 11) - 0.5) * (w - 3), z = (karma(i, 12) - 0.5) * (d - 2.6);
-        Y.kutu(0.9 + karma(i, 13) * 0.9, 0.02, 0.16, x, 0.15, z, CAMUR.parlak);
-        Y.kutu(0.35, 0.02, 0.12, x + 0.5, 0.15, z + 0.3, CAMUR.kopuk);
+        // Her parıltının yüksekliği AYRI: rastgele yerleri üst üste düşünce aynı düzlemde iki renk titriyordu.
+        const y = 0.15 + i * 0.006;
+        Y.kutu(0.9 + karma(i, 13) * 0.9, 0.02, 0.16, x, y, z, CAMUR.parlak);
+        Y.kutu(0.35, 0.02, 0.12, x + 0.5, y + 0.003, z + 0.3, CAMUR.kopuk);
       }
       for (let i = 0; i < 6; i++) {
         const x = (karma(i, 31) - 0.5) * (w - 2.4), z = (karma(i, 32) - 0.5) * (d - 2.4);
@@ -219,7 +222,8 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
       .kutu(1, 0.3, 1.24, 0, 0.99, 0, bant)
       .kutu(1, 0.62, 1.2, 0, 1.45, 0, ana)
       .kutu(1, 0.44, 1.34, 0, 1.98, 0, bant);
-    for (let i = 0; i < 5; i++) Y.kutu(0.07, 0.44, 1.4, 0.5, 0.22 + i * 0.44, 0, i % 2 ? bant : koyu);
+    // Uç şeridi 5 × 0.45 = 2.25: üstü bandın üstüyle (2.2) aynı düzlemde olunca iki renk titriyordu.
+    for (let i = 0; i < 5; i++) Y.kutu(0.07, 0.45, 1.4, 0.5, 0.225 + i * 0.45, 0, i % 2 ? bant : koyu);
     return birak(Y.bitir());
   });
   /** `sag` yanı 180° döner: boşluğa bakan çizgili uç hep ortaya bakar. */
@@ -328,7 +332,7 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
     const Y = new BlokYigin(), a = 0.5, k = 0.12, AG = 0x38bdf8;
     for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) {
       Y.kutu(a * 2 + k, k, k, 0, s1 * a, s2 * a, AG);
-      Y.kutu(k, a * 2 + k, k, s1 * a, 0, s2 * a, 0xffffff);
+      Y.kutu(k, a * 2 - k, k, s1 * a, 0, s2 * a, 0xffffff);   // köşeler arasında: uçları mavi kirişlerin ucuyla titremesin
       Y.kutu(k, k, a * 2 + k, s1 * a, s2 * a, 0, AG);
     }
     return birak(Y.kutu(0.3, 0.3, 0.3, 0, 0, 0, 0xffffff).bitir());

@@ -244,7 +244,7 @@ export function partiCevreDizilimi(uzunluk: number, roadHalf: number, temaAd: Pa
 /** Dilim boyu (parkur birimi): her dilim ayrı çizilir, görüş dışındaysa ayıklanır. */
 const DILIM = 150;
 /** Tabanı bundan yüksekte duran kutunun ALT yüzü kameradan görünebilir (kamera 12.5-15 yüksekte). */
-const ALT_GORUNUR = 10;
+export const ALT_GORUNUR = 10;
 /** Dokunun bir döşemesi kaç birim eder (32 beneklik karo; bir benek 0.4 birim). */
 const DOKU_BOY = 12.8;
 

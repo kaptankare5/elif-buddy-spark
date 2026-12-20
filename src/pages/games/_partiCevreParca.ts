@@ -36,7 +36,9 @@ export const AGAC: Record<AgacAd, Kalip> = {
   /** Üç katlı: gövde üstünde küçülen üç tabla, tepesi açık renk. */
   ucKatli: (k, p, r, tac) => {
     const c = sec(tac, r(1)), c2 = sec(tac, r(2));
-    k(0, 0, 0, 1, 5, 1, p.govde);
+    // ⚠️ Gövde EN ÜST tablaya kadar çıkar: ilk katta bitiyordu, üstteki tablalar aradaki boşlukla havada asılı
+    // duruyordu (kullanıcı, 20 Aralık 2026: "Ağacın yaprakları uçuyor sanki"; bekçi `partiCevreKalip.test.ts`).
+    k(0, 0, 0, 1, 9, 1, p.govde);
     k(0, 4, 0, 6.2, 1.7, 6.2, c, 1);
     k(0.4, 6.1, 0.3, 4.6, 1.7, 4.6, c, 1);
     k(-0.2, 8.2, 0, 2.9, 1.6, 2.9, c2, 1);
@@ -72,7 +74,7 @@ export const AGAC: Record<AgacAd, Kalip> = {
     k(-1.5, 4, 0, 5, 3, 5, c, 1);
     k(2, 4.5, 0.5, 4.6, 3, 4.6, c2, 1);
     k(0.2, 7.2, 0.2, 4, 1.7, 3.6, c, 1);
-    k(-3.2, 5, -1.6, 2.2, 2, 2.2, c3, 1);
+    k(-3.2, 5, -1.6, 2.2, 2.4, 2.2, c3, 1);                         // tepesi ana tacınkinden yüksek: aynı düzlemde iki renk titrerdi
   },
   /** Katlı çam: uzun gövde, aralıklı küçülen tablalar. */
   katliCam: (k, p, r, tac) => {
@@ -148,7 +150,7 @@ export const UZAK_AGAC: Record<UzakAgacAd, Kalip> = {
   },
   cam: (k, p, r, tac) => {
     const c = sec(tac, r(1));
-    k(0, 0, 0, 1, 2, 1, p.govde);
+    k(0, 0, 0, 1, 6, 1, p.govde);                                   // en üst kata kadar (katlar arası boşlukta havada kalmasın)
     k(0, 1.5, 0, 5, 1.6, 5, c, 1);
     k(0, 3.6, 0, 3.4, 1.6, 3.4, p.kar ? BEYAZ : c, 1);
     k(0, 5.7, 0, 1.8, 1.8, 1.8, c, 1);

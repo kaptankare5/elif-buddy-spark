@@ -82,6 +82,8 @@ export const KARAKTER_BAS_UST = 2.53 * OLCEK;
 /** Baş üstü (aksesuarsız) ve omuz/kalça eklem yükseklikleri (taslak birimi). */
 const BAS_ALT = 1.59, BAS_UST = 2.53, BAS_Y = (BAS_ALT + BAS_UST) / 2, BAS_YARI = 0.52, BAS_DER = 0.47;
 const OMUZ_Y = 1.5, KALCA_Y = 0.76;
+/** Elin ortası, kolun kendi ekseninde (omuzdan aşağı); kolu bir hedefe uzatan (ör. kartta direksiyon) bunu kullanır. */
+export const KOL_EL_Y = -0.57 * OLCEK;
 
 /** 3×5 piksellik rakamlar (sırt numarası); satırlar üstten alta. */
 const RAKAM: Record<number, string[]> = {
@@ -144,7 +146,10 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
     Y.kutu(w * O, h * O, d * O, x * O, y * O - KARAKTER_GOVDE_Y, z * O, renk, rx, ry, rz);
 
   // ---- gövde ----
-  K(0.86, 0.84, 0.52, 0, 1.16, 0, t.ust);
+  // ⚠️ Gövde belin ÜSTÜNDE başlar: bel eskiden gövdenin içine aynı yüzlerle gömülüydü; iki renk aynı düzlemde
+  // yarışıp titriyordu (kullanıcı, 20 Aralık 2026, dolap: "Renkler böyle sinyal bozulmuş gibi"; bekçi `partiKarakterTitreme.test.ts`).
+  // Elif Ba'da beli bir tık genişletmek yanları kurtarmıştı ama ALT yüzler yine aynı düzlemdeydi (takla atınca görünür).
+  K(0.86, 0.74, 0.52, 0, 1.21, 0, t.ust);
   // bel: alt giysinin üst kenarı. Gövdeden bir tık geniş: aynı ölçüde yüzleri çakışıp titriyordu (z-fighting).
   K(0.87, 0.1, 0.53, 0, 0.79, 0, t.alt);
   if (t.kemer !== undefined) K(0.92, 0.14, 0.58, 0, 0.9, 0, t.kemer);
@@ -215,12 +220,12 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
     for (const x of [-0.27, 0, 0.27]) {
       const boy = x === 0 ? 0.36 : 0.2;                            // ortadaki uzun: tarak dişi gibi durmasın
       K(0.14, 0.03, 0.5, x, BAS_UST + 0.01, 0.2, t.cizgi);
-      K(0.14, boy, 0.03, x, BAS_UST - boy / 2, BAS_DER + 0.01, t.cizgi);
+      K(0.14, boy, 0.03, x, BAS_UST - boy / 2, BAS_DER + 0.016, t.cizgi); // başın arkasının DIŞINDA: üstü başın üstüyle titremesin
     }
   }
   if (t.kulak) {
     for (const s of [-1, 1]) {
-      K(0.32, 0.3, 0.24, s * 0.34, BAS_UST + 0.13, 0.02, t.kulak.renk);
+      K(0.3, 0.28, 0.24, s * 0.34, BAS_UST + 0.12, 0.02, t.kulak.renk); // üstü kasketin, yanı şapka kenarının düzleminde değil
       K(0.18, 0.16, 0.2, s * 0.34, BAS_UST + 0.34, 0.02, t.kulak.uc ?? t.kulak.renk);
       K(0.16, 0.2, 0.04, s * 0.34, BAS_UST + 0.14, -0.11, t.kulak.ic);
     }
@@ -228,15 +233,17 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
 
   // ---- başörtüsü: tepe, ense, yanlar, yüz çerçevesi, çene altı; omza ve sırta iner ----
   if (t.basortu !== undefined) {
-    const B = t.basortu, B2 = ton(B, 0.86), onO = on - 0.03;
+    // Yüz çerçevesi (koyu ton: yan, alın, çene altı) yanlardan 0.015 İÇERİDE biter: tepe ve boyunla aynı yan düzlemde
+    // iki ton titriyordu (bekçi `partiKarakterTitreme.test.ts`, 21 Aralık 2026).
+    const B = t.basortu, B2 = ton(B, 0.86), onO = on - 0.03, cy = BAS_YARI + 0.035;
     K(1.14, 0.14, 1.06, 0, BAS_UST + 0.05, 0.01, B);              // tepe
     K(1.14, 1.08, 0.12, 0, 2.06, BAS_DER + 0.06, B);              // ense (kameranın gördüğü yüz)
     for (const s of [-1, 1]) {
       K(0.1, 1.08, 1.02, s * (BAS_YARI + 0.05), 2.06, 0.02, B);   // yanlar
-      K(0.12, 0.9, 0.08, s * (BAS_YARI - 0.01), 2.02, onO, B2);   // yüzün yan çerçevesi
+      K(0.1, 0.9, 0.08, s * (cy - 0.05), 2.02, onO, B2);           // yüzün yan çerçevesi
     }
-    K(1.14, 0.16, 0.08, 0, 2.46, onO, B2);                       // alın (saç çizgisini örter)
-    K(1.14, 0.14, 0.08, 0, 1.62, onO, B2);                       // çene altı
+    K(cy * 2, 0.16, 0.08, 0, 2.46, onO, B2);                     // alın (saç çizgisini örter)
+    K(cy * 2, 0.14, 0.08, 0, 1.62, onO, B2);                     // çene altı
     K(1.14, 0.12, 1.06, 0, 1.55, 0.02, B);                       // boyun
     K(1.02, 0.14, 0.66, 0, 1.52, 0, B);                          // omuzlar
     K(0.98, 0.52, 0.08, 0, 1.3, 0.31, B);                        // sırta inen örtü
@@ -268,15 +275,17 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
     for (const s of [-1, 1]) K(0.34, 0.3, 0.2, s * 0.24, BAS_UST + 0.2 + yk, 0.26 + (kab ? 0.1 : 0), b.renk);
     K(0.16, 0.2, 0.24, 0, BAS_UST + 0.18 + yk, 0.26 + (kab ? 0.1 : 0), ton(b.renk, 0.78));
   } else if (b?.tur === "kulaklik") {
-    K(1.2 * gk, 0.1, 0.22, 0, BAS_UST + 0.1 + yk, 0.05, ton(b.renk, 0.6));
+    K(1.2 * gk, 0.1, 0.22, 0, BAS_UST + 0.11 + yk, 0.05, ton(b.renk, 0.6)); // üstü saç parıltısıyla aynı düzlemde değil
     for (const s of [-1, 1]) K(0.18, 0.46, 0.46, s * 0.6 * gk, 2.12, 0.05, b.renk);
   }
 
   // ---- boyun ----
   if (t.boyun?.tur === "fular") {
     K(0.94, 0.14, 0.6, 0, 1.58, 0, t.boyun.renk);
-    K(0.56, 0.18, 0.06, 0, 1.44, 0.29, t.boyun.renk);
-    K(0.3, 0.14, 0.06, 0, 1.28, 0.29, t.boyun.renk);
+    if (t.sirt?.tur !== "canta") {                                // çanta sırtı kapatır; ucun üstü çantanınkiyle titrerdi
+      K(0.56, 0.18, 0.06, 0, 1.44, 0.29, t.boyun.renk);
+      K(0.3, 0.14, 0.06, 0, 1.28, 0.29, t.boyun.renk);
+    }
   } else if (t.boyun?.tur === "papyon") {
     for (const s of [-1, 1]) K(0.2, 0.18, 0.08, s * 0.15, 1.5, -0.3, t.boyun.renk);
     K(0.1, 0.1, 0.1, 0, 1.5, -0.31, ton(t.boyun.renk, 0.75));
@@ -288,17 +297,17 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
     K(0.64, 0.66, 0.3, 0, 1.2, 0.41, s.renk);
     K(0.42, 0.26, 0.08, 0, 1.06, 0.58, s.cep ?? ton(s.renk, 1.3));
     K(0.24, 0.08, 0.1, 0, 1.56, 0.4, ton(s.renk, 0.7));
-    for (const x of [-0.26, 0.26]) K(0.12, 0.6, 0.04, x, 1.24, -0.28, ton(s.renk, 0.8));
+    for (const x of [-0.26, 0.26]) K(0.12, 0.6, 0.04, x, 1.24, -0.285, ton(s.renk, 0.8)); // önü fuların önüyle aynı düzlemde değil
   } else if (s?.tur === "numara") {
     const satirlar = RAKAM[((s.sayi % 10) + 10) % 10], renk = s.renk ?? 0xffffff, px = 0.13;
     satirlar.forEach((satir, r) => {
       for (let c = 0; c < 3; c++) {
-        if (satir[c] === "1") K(px, px, 0.04, (c - 1) * px, 1.2 + (2 - r) * px, 0.27, renk);
+        if (satir[c] === "1") K(px, px, 0.04, (c - 1) * px, 1.2 + (2 - r) * px, 0.28, renk); // kemerin arka yüzünden dışarıda
       }
     });
   } else if (s?.tur === "pelerin") {
     K(0.9, 1.0, 0.07, 0, 1.08, 0.38, s.renk, 0.16);
-    K(0.94, 0.14, 0.6, 0, 1.58, 0, s.renk);
+    if (t.boyun?.tur !== "fular") K(0.94, 0.14, 0.6, 0, 1.58, 0, s.renk); // fularla aynı kutu: ikisi birden titrerdi
   }
 
   // ---- kuyruk ----
@@ -317,7 +326,7 @@ function kolGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
   const O = OLCEK;
   return new BlokYigin()
     .kutu(0.26 * O, 0.52 * O, 0.3 * O, 0, -0.2 * O, 0, t.kol ?? t.ust)
-    .kutu(0.24 * O, 0.22 * O, 0.28 * O, 0, -0.57 * O, 0, t.ten)
+    .kutu(0.24 * O, 0.22 * O, 0.28 * O, 0, KOL_EL_Y, 0, t.ten)
     .bitir();
 }
 
