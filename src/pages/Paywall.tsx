@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
 import { RouteHead } from "@/components/RouteHead";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -26,7 +26,21 @@ const FEATURES = [
 
 type PlanKey = "monthly" | "yearly";
 
+// ⚠️ iOS'ta abonelik ekranı YOK (Aralık 2026): Elif Ba'da ücretli içerik yok,
+// App Store'un ilk sürümü uygulama içi satın almasız. Satın alınacak bir şey
+// yokken satın alma ekranı göstermek App Review'da ret sebebi (2.3 / 3.1.2).
+// iOS aboneliği gelirse bu kontrol kaldırılır (bkz. `purchases.ts`).
+function iosMu(): boolean {
+  const w = window as unknown as { Capacitor?: { getPlatform?: () => string } };
+  return w.Capacitor?.getPlatform?.() === "ios";
+}
+
 const Paywall = () => {
+  if (iosMu()) return <Navigate to="/" replace />;
+  return <PaywallIcerik />;
+};
+
+const PaywallIcerik = () => {
   const { isPremium, isAdmin, loading, refresh } = useSubscription();
   const { session } = useAuth();
   const navigate = useNavigate();

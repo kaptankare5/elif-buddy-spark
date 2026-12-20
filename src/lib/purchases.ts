@@ -11,9 +11,29 @@ type Pkg = any;
 let _mod: any | null = null;
 let _initPromise: Promise<any | null> | null = null;
 
+// ⚠️ iOS'ta RevenueCat KAPALI (Aralık 2026): Elif Ba'da ücretli içerik yok
+// (`premium.ts` her konuyu ücretsiz sayıyor, `UCRETSIZ_BOLUM` boş). App Store'un
+// ilk sürümü uygulama içi satın almasız, ücretsiz çıkar. İleride iOS aboneliği
+// gelirse RevenueCat'in `appl_` anahtarı buraya yazılır; boşken iOS'ta hiçbir
+// RevenueCat çağrısı yapılmaz.
+const REVENUECAT_IOS_KEY = "";
+
+function platform(): string {
+  const w = window as unknown as { Capacitor?: { getPlatform?: () => string } };
+  return w.Capacitor?.getPlatform?.() ?? "web";
+}
+
+/** Bu platformda kullanılacak RevenueCat anahtarı; yoksa null. */
+function apiKey(): string | null {
+  const p = platform();
+  if (p === "android") return REVENUECAT_ANDROID_KEY;
+  if (p === "ios") return REVENUECAT_IOS_KEY || null;
+  return null;
+}
+
 function isNative(): boolean {
   const w = window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } };
-  return !!w.Capacitor?.isNativePlatform?.();
+  return !!w.Capacitor?.isNativePlatform?.() && apiKey() !== null;
 }
 
 async function loadModule(): Promise<any | null> {
@@ -37,7 +57,7 @@ export async function initPurchases(): Promise<void> {
     const mod = await loadModule();
     if (!mod?.Purchases) return null;
     try {
-      await mod.Purchases.configure({ apiKey: REVENUECAT_ANDROID_KEY });
+      await mod.Purchases.configure({ apiKey: apiKey()! });
     } catch (e) {
       console.warn("[RC] configure failed", e);
     }

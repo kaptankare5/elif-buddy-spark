@@ -88,6 +88,13 @@ yazılmış eki arar.
 - Depo shallow klon; gh CLI yok (gerekirse REST API + `git credential fill`). `.claude/` commit'lenmez.
   Commit mesajları Türkçe özet + madde.
 
+## iOS (App Store) — Aralık 2026
+- `ios/` Capacitor 8 + SPM, Bundle ID `com.elifmim.app` (`capacitor.config.ts`), yalnız iPhone.
+  Akış: `npm run build` → `npx cap sync ios`. Mac yok: `codemagic.yaml` bulutta derleyip TestFlight'a yükler.
+- iOS'ta RevenueCat ve abonelik ekranı KAPALI (ücretli içerik yok): `purchases.ts` iOS anahtarı boş,
+  `Paywall.tsx` iOS'ta ana sayfaya döner. iOS aboneliği gelirse ikisi birlikte açılır.
+- `package-lock.json`'daki Lovable npm aynası adresleri `registry.npmjs.org` yapıldı (ayna dışarıdan erişilemiyordu).
+
 ## Gelecek özellikler
 `docs/gelecek-ozellikler.md` — yapılmamış ama kararı verilmiş işler.
 En önemlisi **sesli okuma denetimi** ("harfi gör, SÖYLE"): uygulamadaki

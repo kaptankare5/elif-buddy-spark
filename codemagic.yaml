@@ -1,0 +1,55 @@
+# Codemagic — Mac'siz iOS derlemesi (Aralık 2026).
+#
+# Ne yapar: GitHub'daki kodu bulutta bir Mac'te derler, imzalar ve TestFlight'a
+# yükler. Mağazaya GÖNDERMEZ; incelemeye gönderme App Store Connect'te elle.
+#
+# Bir kez yapılacak kurulum (Codemagic arayüzünde):
+#   1. Teams → Integrations → App Store Connect: bir App Store Connect API
+#      anahtarı (App Manager yetkili) ekle ve adını aşağıdaki
+#      `app_store_connect` alanıyla AYNI yaz.
+#   2. Apple Developer'da `com.elifmim.app` Bundle ID'si ve App Store Connect'te
+#      bu kimlikle bir uygulama kaydı olmalı.
+#   3. Bu depoyu Codemagic'e bağla, `ios-testflight` iş akışını başlat.
+#
+# ⚠️ Ücretsiz plan: ayda 500 dakika macOS M2. Bir derleme kabaca 10-20 dk sürer.
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: ElifMim App Store Connect
+    environment:
+      node: 20
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.elifmim.app
+    scripts:
+      - name: Paketleri kur
+        # ⚠️ `npm ci` değil: lock package.json ile tam senkron olmayabilir
+        # (bkz. .github/workflows/kontrol.yml).
+        script: npm install --no-audit --no-fund
+      - name: Testler
+        script: npx vitest run
+      - name: Web derlemesi
+        script: npm run build
+      - name: iOS projesine kopyala
+        script: npx cap sync ios
+      - name: İmzalama profillerini uygula
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: Derleme numarasını artır
+        # TestFlight aynı derleme numarasını ikinci kez kabul etmez;
+        # $BUILD_NUMBER Codemagic'in her derlemede artan sayacı.
+        script: cd ios/App && agvtool new-version -all $BUILD_NUMBER
+      - name: IPA oluştur
+        script: |
+          xcode-project build-ipa \
+            --project ios/App/App.xcodeproj \
+            --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
