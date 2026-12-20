@@ -143,7 +143,9 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
   // ------------------------------------------------------------ tambur (yana kayan silindir)
   const tamburGeo = bir(() => birak(new BlokYigin()
     // On kenarlı gövde: yan yüzler sırayla ana / bant (dönünce görünür).
-    .geo(new THREE.CylinderGeometry(TAMBUR_R, TAMBUR_R, 1.9, 10, 1, true), M.makeTranslation(0, 1.1, 0),
+    // Gövde kapağın ALTINDA biter (0.15..2.04): yan yüzü kapağın kenarıyla aynı düzlemde üst üste binince titriyordu
+    // (silindiri de tarayan bekçi buldu, 21 Aralık 2026).
+    .geo(new THREE.CylinderGeometry(TAMBUR_R, TAMBUR_R, 1.89, 10, 1, true), M.makeTranslation(0, 1.095, 0),
       (u) => (Math.floor(u / 2) % 2 ? bant : ana))
     .geo(new THREE.CylinderGeometry(TAMBUR_R, TAMBUR_R, 0.02, 10), M.makeTranslation(0, 2.05, 0), ton(ana, 0.8))
     .geo(new THREE.CylinderGeometry(TAMBUR_R * 1.04, TAMBUR_R * 1.04, 0.18, 10), M.makeTranslation(0, 0.24, 0), koyu)
