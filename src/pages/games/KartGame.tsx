@@ -78,7 +78,7 @@ import {
   oyuncuHalkasiDokusu,
   katmanTuvali, pikselle,
 } from "./_kartDoku";
-import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu } from "./_kartModel";
+import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu, BOT_COLORS, PLAYER_COLOR } from "./_kartModel";
 import { oyuncuKabugu } from "./_kartSurucu";
 import { oyuncuKarakteri, oyunSecimi } from "@/lib/dolap";
 import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
@@ -216,8 +216,6 @@ const HUB_SPOKES = 3;
 // kaynaktan: `_kartPist.ts` → `soruZamaniMi`.
 
 // Rakiplerin adı, kız mı, başörtüsü rengi: `_kartBotlar.ts` (oyuncuyla aynı adlı bot olmaz, kız botlar başörtülü).
-const BOT_COLORS = [0xf59e0b, 0xef4444, 0x8b5cf6, 0x06b6d4, 0xec4899, 0x3b82f6, 0xf97316, 0x14b8a6, 0xa855f7];
-const PLAYER_COLOR = 0x22c55e;
 
 // ---- özel güçler ----
 // Aynı anda TEK güç taşınır ve hangisinin geleceği RASTGELEDİR (Partisi'yle

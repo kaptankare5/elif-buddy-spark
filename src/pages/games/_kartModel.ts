@@ -102,6 +102,10 @@ class KutuYapici {
   }
 }
 
+/** Kartların gövde renkleri: oyuncu ve botlar (oyun ve bekçi buradan okur). */
+export const PLAYER_COLOR = 0x22c55e;
+export const BOT_COLORS = [0xf59e0b, 0xef4444, 0x8b5cf6, 0x06b6d4, 0xec4899, 0x3b82f6, 0xf97316, 0x14b8a6, 0xa855f7] as const;
+
 /** Erkek botların saç renkleri (bot numarasına göre). Başörtülü botta hiçbiri görünmez (bekçi `kartBot.test.ts`). */
 export const SAC = [0x7a4a2e, 0xf2c14e, 0x3b2f4f, 0xc0562f, 0x5a3825, 0xe8a87c, 0x2b2b38, 0x9a5b2e] as const;
 
@@ -158,7 +162,9 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; o
     Y.kutu(0, 2.45, -0.25, 1.2, 1.2, 1.2, ortu ?? sac, { on: true });   // kafa (ön yüz = yüz)
     if (ortu) basortusu(Y, ortu);
     Y.kutu(0, 2.86, -0.3, 1.32, 0.56, 1.24, govde);                 // kask (tepe)
-    Y.kutu(0, 2.62, -0.92, 1.32, 0.5, 0.2, govde);                  // kask (ense)
+    // Ense tepeden 2 cm DAR: aynı genişlikte yan yüzleri tepeninkiyle aynı düzlemdeydi; renk aynı olsa da atlasın pahı
+    // her yüze kendi boyunda gerildiği için çizgili titriyordu (bekçi `kartBot.test.ts`, dokulu tarama).
+    Y.kutu(0, 2.62, -0.92, 1.3, 0.5, 0.2, govde);                   // kask (ense)
     Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon
     for (const sx of [-1, 1]) Y.kutu(sx * 0.66, 2.42, -0.25, 0.14, 0.42, 0.42, new THREE.Color(0xfff7ed));  // kulaklık
   } else {

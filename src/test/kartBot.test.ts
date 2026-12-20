@@ -4,7 +4,7 @@
 // `kartKabugu` ve `botKadrosu` burada aynen çağrılır.
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
-import { kartKabugu, SAC } from "@/pages/games/_kartModel";
+import { kartKabugu, SAC, BOT_COLORS } from "@/pages/games/_kartModel";
 import { BOTLAR, botKadrosu } from "@/pages/games/_kartBotlar";
 import { geoSekli, titreyenler } from "@/test/_titreme";
 import { oyunSecimi } from "@/lib/dolap";
@@ -88,6 +88,32 @@ describe("🧕 kız adlı botlar başörtülü", () => {
       }
     });
     expect(hatalar.slice(0, 12)).toEqual([]);
+  });
+
+  // Kartın malzemesi DOKULUDUR (pah atlası her yüzün kenarına kendi boyunda çerçeve gerer): aynı renkli iki yüz de aynı
+  // düzlemde üst üste binerse çizgili titrer. Kaskın tepesi ile ensesi aynı genişlikteydi, yan yüzleri ±0.66'da aynı
+  // düzlemde titriyordu (Elif Ba'da ölçüldü, 21 Aralık 2026). Botlar oyundaki gibi: sırayla kart rengi + örtü.
+  it("her bot (oyundaki rengi ve örtüsüyle) titremez; dokulu tarama: aynı renk de sayılır (kask, başörtüsü)", () => {
+    const hatalar: string[] = [];
+    BOTLAR.forEach((b, i) => {
+      for (const t of titreyenler(geoSekli(kartKabugu(BOT_COLORS[i], i + 1, { ortu: b.ortu }).geo, { doku: true }))) hatalar.push(`${b.ad}: ${t}`);
+    });
+    expect(hatalar.slice(0, 12)).toEqual([]);
+    // Bekçi boş değil: üstleri aynı düzlemde, AYNI renkli iki dokulu kutu dokusuz taramada sayılmaz, dokuluda sayılır;
+    // uv'si sabit (tek doku noktası, oyuncunun sürücüsü gibi) olanlar dokuluda da sayılmaz.
+    const ikiKutu = (sabitUv: boolean) => {
+      const g = [new THREE.BoxGeometry(1, 1, 1), new THREE.BoxGeometry(0.2, 0.6, 0.4).translate(0, 0.2, 0)].map((x) => x.toNonIndexed());
+      const out = new THREE.BufferGeometry();
+      for (const ad of ["position", "normal", "uv"] as const) {
+        const l = [...g[0].getAttribute(ad).array, ...g[1].getAttribute(ad).array];
+        out.setAttribute(ad, new THREE.Float32BufferAttribute(sabitUv && ad === "uv" ? l.map(() => 0.25) : l, ad === "uv" ? 2 : 3));
+      }
+      out.setAttribute("color", new THREE.Float32BufferAttribute(new Array(72 * 3).fill(0.5), 3));
+      return out;
+    };
+    expect(titreyenler(geoSekli(ikiKutu(false)))).toEqual([]);
+    expect(titreyenler(geoSekli(ikiKutu(false), { doku: true })).length).toBeGreaterThan(0);
+    expect(titreyenler(geoSekli(ikiKutu(true), { doku: true }))).toEqual([]);
   });
 
   it("örtü çizim çağrısı eklemez: bot yine tek geometri, yalnız birkaç kutu fazla", () => {
