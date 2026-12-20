@@ -152,7 +152,8 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
     .bitir()));
   const tamburRayGeo = bir(() => {
     const Y = new BlokYigin().kutu(R * 2 - 0.2, 0.08, 1.1, 0, 0.05, 0, koyu);
-    for (let i = 0; i < 9; i++) Y.kutu(0.5, 0.09, 1.1, -R + 1 + i * (R * 2 - 2) / 8, 0.055, 0, bant);
+    // Şeritler tabandan 0.02 taşar: derinlikleri aynıyken ön/arka yüzleri tabanınkiyle aynı düzlemde titriyordu.
+    for (let i = 0; i < 9; i++) Y.kutu(0.5, 0.09, 1.14, -R + 1 + i * (R * 2 - 2) / 8, 0.055, 0, bant);
     return birak(Y.bitir());
   });
   /** Ray sabit (yol ortası, y=0); gövde y=0'da, `position.x` ile kayar. */
@@ -268,7 +269,9 @@ export function partiEngelKur(o: { renk: PartiEngelRenk; birak: Birak; roadHalf:
     for (let i = 0; i < n; i++) {
       // Kutu, on kenarlı yüzün KENAR ortasına oturur (köşesine değil).
       const a = ((i + 0.5) / n) * Math.PI * 2, uz = r * Math.cos(Math.PI / n) + 0.2;
-      Y.kutu(kenar, 0.5, 0.5, Math.sin(a) * uz, 0.3, Math.cos(a) * uz, i % 2 ? TRAM.kenar2 : TRAM.kenar, 0, a);
+      // Komşu kutular köşede iç içe girer: üstleri aynı yükseklikteyken orada iki renk titriyordu; beyazlar 0.02 yüksek.
+      const h = i % 2 ? 0.52 : 0.5;
+      Y.kutu(kenar, h, 0.5, Math.sin(a) * uz, 0.05 + h / 2, Math.cos(a) * uz, i % 2 ? TRAM.kenar2 : TRAM.kenar, 0, a);
     }
     Y.geo(new THREE.CylinderGeometry(r + 0.3, r + 0.3, 0.06, n), M.makeTranslation(0, 0.03, 0), TRAM.ayak);
     return birak(Y.bitir());
