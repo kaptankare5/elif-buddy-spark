@@ -117,3 +117,68 @@ export const KADEME_RENK: Record<1 | 2 | 3, readonly number[]> = {
   // MKW'de "Ultra" kıvılcım GÖKKUŞAĞI — mor ağırlıklı, araya pembe/camgöbeği.
   3: [0xa83dff, 0xff3fd2, 0x6c2bff, 0x2fd8ff],
 };
+
+/** Parçacığın çıktığı yerel noktalar (+Z ön, +X SOL); `_kartModel.ts`'teki arka teker ve egzoz borularının ucu. */
+export const ARKA_TEKER: ReadonlyArray<readonly [number, number, number]> = [[1.3, 0.15, -1.45], [-1.3, 0.15, -1.45]];
+export const EGZOZ: ReadonlyArray<readonly [number, number, number]> = [[0.35, 0.95, -2.2], [-0.35, 0.95, -2.2]];
+
+/** Parçacık yayan yarışçı: kimliği ve dünyaya yerleşmiş grubu. */
+export interface ParcacikYayan { id: number; group: THREE.Object3D }
+
+/**
+ * Sürüş parçacıkları: drift kıvılcımı ve lastik dumanı arka tekerlerden, itiş alevi iki egzozdan.
+ * ⚠️ İKİ KAYNAK SIRAYLA KULLANILIR ve sıra YARIŞÇI BAŞINA, çağrılar arasında sürer. Kare başına çoğu zaman tek tane
+ * yayılıyor; sıra her çağrıda sıfırdan başlayınca (`n % 2`) alev hep aynı borudan, duman hep aynı tekerden çıkıyordu
+ * (kullanıcı, 20 Aralık 2026: *"O sadece bir tane egzozdan çıkıyor, diğer egzozdan çıkmıyor"*). Bekçi `kartParcacik.test.ts`.
+ */
+export function surusParcaciklari(o: { parlak: Pick<ParcacikHavuzu, "yay">; duman: Pick<ParcacikHavuzu, "yay"> }) {
+  const sira = new Map<number, number>();
+  /** Yarışçının o yayıcıdaki sıradaki noktası (0 kıvılcım, 1 duman, 2 alev: her yayıcının sırası AYRI, aynı karede ikisi yayınca da ikisi de iki kaynağı kullanır). */
+  const sonraki = (r: ParcacikYayan, tur: 0 | 1 | 2, l: ReadonlyArray<readonly [number, number, number]>) => {
+    const k = r.id * 3 + tur, n = sira.get(k) ?? 0;
+    sira.set(k, n + 1);
+    return l[n % l.length];
+  };
+  const yerel = new THREE.Vector3(), p = new THREE.Vector3(), geri = new THREE.Vector3();
+  const noktada = (r: ParcacikYayan, [x, y, z]: readonly [number, number, number]) =>
+    p.copy(yerel.set(x, y, z)).applyMatrix4(r.group.matrixWorld);
+  /** Geri yön (dünyada): parçacıklar arabanın arkasına savrulsun. */
+  const geriYon = (r: ParcacikYayan) => geri.set(0, 0, -1).applyQuaternion(r.group.quaternion);
+  const rastgele = (a: number) => (Math.random() - 0.5) * 2 * a;
+  const renkSec = (dizi: readonly number[]) => dizi[Math.floor(Math.random() * dizi.length)];
+  return {
+    kivilcim(r: ParcacikYayan, kademe: 1 | 2 | 3, adet: number, hiz = 1) {
+      const gy = geriYon(r);
+      for (let n = 0; n < adet; n++) {
+        const w = noktada(r, sonraki(r, 0, ARKA_TEKER));
+        o.parlak.yay({
+          x: w.x, y: w.y, z: w.z,
+          vx: gy.x * 3 * hiz + rastgele(3.2), vy: 2.5 + Math.random() * 3.5 * hiz, vz: gy.z * 3 * hiz + rastgele(3.2),
+          omur: 0.24 + Math.random() * 0.16, bas: 0.66, son: 0.1, g: 26, renk: renkSec(KADEME_RENK[kademe]),
+        });
+      }
+    },
+    alev(r: ParcacikYayan, renkler: readonly number[], adet: number) {
+      const gy = geriYon(r);
+      for (let n = 0; n < adet; n++) {
+        const w = noktada(r, sonraki(r, 2, EGZOZ));
+        o.parlak.yay({
+          x: w.x, y: w.y, z: w.z,
+          vx: gy.x * 9 + rastgele(1.2), vy: 0.6 + Math.random(), vz: gy.z * 9 + rastgele(1.2),
+          omur: 0.11 + Math.random() * 0.07, bas: 1.15, son: 0.25, surtunme: 4, renk: renkSec(renkler),
+        });
+      }
+    },
+    duman(r: ParcacikYayan, adet: number, renk = 0xf1ede6, boy = 1.5) {
+      const gy = geriYon(r);
+      for (let n = 0; n < adet; n++) {
+        const w = noktada(r, sonraki(r, 1, ARKA_TEKER));
+        o.duman.yay({
+          x: w.x, y: w.y + 0.2, z: w.z,
+          vx: gy.x * 2 + rastgele(1), vy: 1 + Math.random() * 1.2, vz: gy.z * 2 + rastgele(1),
+          omur: 0.35 + Math.random() * 0.2, bas: 0.45, son: boy, surtunme: 2.5, renk,
+        });
+      }
+    },
+  };
+}

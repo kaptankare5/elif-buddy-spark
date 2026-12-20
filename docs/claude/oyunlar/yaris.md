@@ -80,6 +80,10 @@
     çocuğa dönük görünüp sürücü geri bakıyor sanılıyordu), kulaklık + ponpon
     (kamera hep arkada, sevimlilik arkadan okunmalı), tulum aracın AÇIK tonu
     (aynı renk olunca gövde kaportaya karışıyor).
+  - ⚠️ **Ateş ve duman iki kaynaktan SIRAYLA çıkar** (iki egzoz, iki arka teker): sıra YARIŞÇI ve EFEKT TÜRÜ başına
+    tutulur (`surusParcaciklari`, `_kartEfekt.ts`). Önce sıra her çağrıda baştan başlıyordu (`n % 2`, alev hep aynı
+    borudan), sonra bütün yarışçı ve efektler tek ortak sayacı paylaştı (aynı karede iki efekt yayan yarışçıda her
+    efekt tek yana kilitleniyordu). Bekçi `kartParcacik.test.ts`.
   - Yolun iki yanında beyaz KENAR ÇİZGİSİ (asfalt/kerb sınırı) — hız yaparken
     pistin sınırı yoksa okunmuyor. ⚠️ `buildRibbon` kenarları küçükten büyüğe
     sıralar: ters verilirse (sol taraf −11 → −12.6) üçgen sarımı döner, normal
