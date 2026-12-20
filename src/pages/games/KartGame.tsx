@@ -80,7 +80,9 @@ import {
 } from "./_kartDoku";
 import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu } from "./_kartModel";
 import { oyuncuKabugu } from "./_kartSurucu";
-import { oyuncuKarakteri } from "@/lib/dolap";
+import { oyuncuKarakteri, oyunSecimi } from "@/lib/dolap";
+import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
+import { botKadrosu } from "./_kartBotlar";
 import { bukumEkle } from "./_kartBukum";
 import { dioramaKur } from "./_kartDiorama";
 import { dokuSirasi, isitmaCizimi } from "./_sahneHazirlik";
@@ -213,7 +215,7 @@ const HUB_SPOKES = 3;
 // Soru sesinin zamanı (PROMPT_LEAD · PROMPT_GAP · efekt bekleme) tek
 // kaynaktan: `_kartPist.ts` → `soruZamaniMi`.
 
-const BOT_NAMES = ["Zeynep", "Yusuf", "Ayşe", "Ömer", "Elif", "Can", "Defne", "Kerem", "Mira"];
+// Rakiplerin adı, kız mı, başörtüsü rengi: `_kartBotlar.ts` (oyuncuyla aynı adlı bot olmaz, kız botlar başörtülü).
 const BOT_COLORS = [0xf59e0b, 0xef4444, 0x8b5cf6, 0x06b6d4, 0xec4899, 0x3b82f6, 0xf97316, 0x14b8a6, 0xa855f7];
 const PLAYER_COLOR = 0x22c55e;
 
@@ -1160,7 +1162,7 @@ const KartGame = () => {
       new THREE.Matrix4().makeRotationZ(Math.PI / 2).multiply(new THREE.Matrix4().makeScale(ws, 1, ws)));
     const auraGeo = keep(new THREE.SphereGeometry(2.6, 12, 8));
 
-    const makeRacer = (id: number, name: string, color: number, isPlayer: boolean, homeU: number): Racer => {
+    const makeRacer = (id: number, name: string, color: number, isPlayer: boolean, homeU: number, ortu?: number): Racer => {
       const group = new THREE.Group();
       const body = new THREE.Group();
       // ⚠️ KABUK AYRI DÜĞÜM: gövde eğimi (drift) YALNIZ buna uygulanır.
@@ -1177,8 +1179,8 @@ const KartGame = () => {
       // yerel **+Z** eksenini hedefe çevirir (kameralarda −Z). Model −Z'ye
       // bakacak şekilde kurulduğunda araç bütün yarışı geri geri gidiyordu.
       // Oyuncunun sürücüsü dolaptaki ÇOCUKTUR: Mim ya da başörtülü Elif, Parti'yle aynı işlevden (`oyuncuKarakteri`,
-      // `_kartSurucu.ts`); botlarınki kasklı figür.
-      const kabuk = isPlayer ? oyuncuKabugu(color, id, oyuncuKarakteri()) : kartKabugu(color, id);
+      // `_kartSurucu.ts`); botlarınki kasklı figür, kız botta kaskın altında başörtüsü (`ortu`).
+      const kabuk = isPlayer ? oyuncuKabugu(color, id, oyuncuKarakteri()) : kartKabugu(color, id, { ortu });
       keep(kabuk.geo);
       shell.add(new THREE.Mesh(kabuk.geo, bodyMat));
       // Direksiyon simidi yalnız OYUNCUDA ayrı düğüm (kamera onu görür, döner).
@@ -1256,9 +1258,10 @@ const KartGame = () => {
     const IZGARA: Array<[number, number]> = [
       [5, -0.32], [5, 0.32], [5, -0.68], [5, 0.68], [11, 0], [11, -0.5], [11, 0.5], [17, -0.25], [17, 0.25],
     ];
+    const botlar = botKadrosu(OYUNCU_GORUNUMLERI[oyunSecimi()].ad, RACERS - 1);
     for (let i = 0; i < RACERS - 1; i++) {
       const [ds, uk] = IZGARA[i];
-      const r = makeRacer(i + 1, BOT_NAMES[i], BOT_COLORS[i], false, uk * ROAD_HALF);
+      const r = makeRacer(i + 1, botlar[i].ad, BOT_COLORS[i], false, uk * ROAD_HALF, botlar[i].ortu);
       r.s = wrapS(ds);
       racers.push(r);
     }

@@ -91,14 +91,30 @@ class KutuYapici {
   }
 }
 
-const SAC = [0x7a4a2e, 0xf2c14e, 0x3b2f4f, 0xc0562f, 0x5a3825, 0xe8a87c, 0x2b2b38, 0x9a5b2e];
+/** Erkek botların saç renkleri (bot numarasına göre). Başörtülü botta hiçbiri görünmez (bekçi `kartBot.test.ts`). */
+export const SAC = [0x7a4a2e, 0xf2c14e, 0x3b2f4f, 0xc0562f, 0x5a3825, 0xe8a87c, 0x2b2b38, 0x9a5b2e] as const;
+
+/**
+ * 🧕 Kız botun başörtüsü (kask altından): baş kutusu örtü renginde (saç hiç çizilmez), yüzün iki yanında ve alnında
+ * yüz düzleminin 0.1 önüne çıkan çerçeve (yüzü açık bırakır: gözler, yanaklar, ağız), boynu ve çene altını saran,
+ * omza inen yaka. Kask, kulaklık ve ponpon üstte kalır. Ölçüler başın (±0.6, y 1.85–3.05, z −0.85–0.35) ve kaskın
+ * (±0.66, alt 2.58, ön 0.32) dışında ya da içinde kalacak, hiçbir yüzle aynı düzleme düşmeyecek biçimde seçildi
+ * (titreme bekçisi `kartBot.test.ts`). ⚠️ AYNI RENKTE de olsa iki örtü yüzü aynı düzleme düşmez: atlasın pah çerçevesi
+ * her yüze kendi boyunda gerilir, üst üste binen iki aynı renk yüz çizgili titrer (ilk denemede yan parça ile boyun
+ * parçasının dış yüzü ±0.64'te böyle titredi; bant, yan ve boyun parçasının önü bu yüzden 0.46 / 0.45 / 0.47).
+ */
+function basortusu(Y: KutuYapici, ortu: THREE.Color) {
+  Y.kutu(0, 2.915, 0.38, 1.3, 0.39, 0.16, ortu);                // alın bandı (kaskın önünde, gözlerin üstünde)
+  for (const sx of [-1, 1]) Y.kutu(sx * 0.61, 2.44, -0.205, 0.06, 1.32, 1.31, ortu);   // yüzün yanları, kulak, ense yanı
+  Y.kutu(0, 1.805, -0.215, 1.3, 0.29, 1.37, ortu);              // boyun ve çene altı, omza iner
+}
 
 /**
  * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon hariç).
  * Ön = +Z (bkz. KartGame: `Object3D.lookAt` yerel +Z'yi hedefe çevirir).
- * Sürücünün oturduğu yükseklik ve direksiyonun yeri döner.
+ * Sürücünün oturduğu yükseklik ve direksiyonun yeri döner. `ortu`: kız botun başörtüsü rengi (yoksa saçlı erkek bot).
  */
-export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean } = {}): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
+export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; ortu?: number } = {}): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
   const Y = new KutuYapici();
   const govde = new THREE.Color(renkHex);
   const acik = govde.clone().lerp(new THREE.Color(1, 1, 1), 0.42);
@@ -126,7 +142,9 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean } 
       Y.kutu(sx * 0.55, 1.58, 0.05, 0.28, 0.28, 0.75, acik);       // kol
       Y.kutu(sx * 0.42, 1.48, 0.5, 0.3, 0.3, 0.3, ten);            // el
     }
-    Y.kutu(0, 2.45, -0.25, 1.2, 1.2, 1.2, sac, { on: true });      // kafa (ön yüz = yüz)
+    const ortu = o.ortu === undefined ? null : new THREE.Color(o.ortu);
+    Y.kutu(0, 2.45, -0.25, 1.2, 1.2, 1.2, ortu ?? sac, { on: true });   // kafa (ön yüz = yüz)
+    if (ortu) basortusu(Y, ortu);
     Y.kutu(0, 2.86, -0.3, 1.32, 0.56, 1.24, govde);                 // kask (tepe)
     Y.kutu(0, 2.62, -0.92, 1.32, 0.5, 0.2, govde);                  // kask (ense)
     Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon

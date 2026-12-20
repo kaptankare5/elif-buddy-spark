@@ -421,12 +421,20 @@ export function oyuncuGorunusu(c: Karakter): PartiKarakterTanim {
  * 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
  */
 export function oyuncuKarakteri(): PartiKarakterTanim {
+  return oyuncuGorunusu(oyunSecimi());
+}
+
+/**
+ * Oyunda çizilen karakter (Mim ya da Elif): `oyuncuKarakteri` ile AYNI seçim; Yarış rakip adlarını buna göre ayıklar
+ * (oyuncu Elif'se pistte "Elif" adlı bot olmaz). 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
+ */
+export function oyunSecimi(): Karakter {
   let g = oyuncuGorunumu();
   if (import.meta.env.DEV) {
     const k = new URLSearchParams(window.location.search).get("karakter");
     if (k === "mim" || k === "kiz") g = k;
   }
-  return oyuncuGorunusu(g);
+  return g;
 }
 
 /** Dolap ekranındaki kısa sekme adları. */
