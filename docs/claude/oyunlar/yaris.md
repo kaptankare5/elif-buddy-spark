@@ -74,12 +74,12 @@
     ω = v/yarıçap (arka teker büyük → yavaş döner) ve **dt ile** çarpılır;
     eski sabit `* 0.016` 120 Hz telefonda tekerleği iki kat hızlı
     döndürüyordu. Bekçi: `gameFeelKapsam.test.ts` → "tekerlek (Yarışı)".
-  - Sürücü ANIMAL CROSSING oranlarında ve YUVARLAK parçalardan (küre/kapsül/
-    torus): büyük kafa, çizilmiş sevimli yüz, AÇIK kask (kapalı vizör camı
-    YOK — küre "kuşağı" kaskın çevresini sardığı için arkadan bakınca cam
-    çocuğa dönük görünüp sürücü geri bakıyor sanılıyordu), kulaklık + ponpon
-    (kamera hep arkada, sevimlilik arkadan okunmalı), tulum aracın AÇIK tonu
-    (aynı renk olunca gövde kaportaya karışıyor). Bu kasklı figür artık YALNIZ BOTLARDA (aşağıdaki madde).
+  - Botların sürücüsü KUTULARDAN kurulu oyuncak figür (`_kartModel.ts` → `kartKabugu`; Minecraft kutu gövdesi, tek
+    32×16 atlas, köşe rengi: kart + sürücü TEK geometri, yarışçı başına tek çizim): iri kafa (figür boyunun ~yarısı),
+    ön yüzüne dokuyla çizilmiş sevimli yüz, AÇIK kask (kapalı vizör camı YOK — eski küre modelde kaskın çevresini saran
+    cam arkadan bakınca çocuğa dönük görünüp sürücü geri bakıyor sanılıyordu), kulaklık + ponpon (kamera hep arkada,
+    sevimlilik arkadan okunmalı), tulum aracın AÇIK tonu (aynı renk olunca gövde kaportaya karışıyor). Bu kasklı figür
+    artık YALNIZ BOTLARDA (aşağıdaki madde).
   - ⚠️ **Oyuncunun kartını oyuncunun KENDİ karakteri sürer** (Endless Mum'da kullanıcı, 20 Aralık 2026: *"arabayı
     kullanan bizim karakter olsun ya. Rastgele karakterler değil de."*; 21 Aralık'ta "aynı düzeltmeleri aynen Elif
     Ba'ya da yap"): Mim ya da başörtülü Elif, dolaptaki kıyafetiyle. Görünüş Parti'yle AYNI işlevden gelir

@@ -64,7 +64,18 @@ class KutuYapici {
    * Merkez (x,y,z) ve boyut (w,h,d) ile kutu. `on`: +Z yüzü YÜZ dokusuna
    * gider (sürücünün kafası). Model +Z'ye bakar (lookAt kuralı).
    */
-  kutu(x: number, y: number, z: number, w: number, h: number, d: number, renk: THREE.Color, o: { on?: boolean; altYok?: boolean } = {}) {
+  kutu(x: number, y: number, z: number, w: number, h: number, d: number, renk: THREE.Color, o: { on?: boolean; altYok?: boolean; matris?: THREE.Matrix4 } = {}) {
+    const bas = this.pos.length;
+    this.kutuEksende(x, y, z, w, h, d, renk, o);
+    if (!o.matris) return;
+    // Döndürülmüş kutu (direksiyon mili): köşeler matrisle, normaller döndürmesiyle taşınır.
+    const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(o.matris);
+    for (let i = bas; i < this.pos.length; i += 3) {
+      v.fromArray(this.pos, i).applyMatrix4(o.matris).toArray(this.pos, i);
+      v.fromArray(this.nor, i).applyMatrix3(nm).normalize().toArray(this.nor, i);
+    }
+  }
+  private kutuEksende(x: number, y: number, z: number, w: number, h: number, d: number, renk: THREE.Color, o: { on?: boolean; altYok?: boolean }) {
     const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, z0 = z - d / 2, z1 = z + d / 2;
     const P0 = 0, P1 = 0.5, F0 = 0.5, F1 = 1;
     const beyaz = new THREE.Color(1, 1, 1);
@@ -110,9 +121,10 @@ function basortusu(Y: KutuYapici, ortu: THREE.Color) {
 }
 
 /**
- * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon hariç).
+ * Kart + sürücünün KABUK geometrisi (tekerlek ve direksiyon simidi hariç).
  * Ön = +Z (bkz. KartGame: `Object3D.lookAt` yerel +Z'yi hedefe çevirir).
  * Sürücünün oturduğu yükseklik ve direksiyonun yeri döner. `ortu`: kız botun başörtüsü rengi (yoksa saçlı erkek bot).
+ * Sürücüsüz kabuk (oyuncunun kartı) direksiyon MİLİNİ taşır: mil dönmez, simit ayrı düğümde döner.
  */
 export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; ortu?: number } = {}): { geo: THREE.BufferGeometry; direksiyon: THREE.Vector3 } {
   const Y = new KutuYapici();
@@ -149,6 +161,12 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; o
     Y.kutu(0, 2.62, -0.92, 1.32, 0.5, 0.2, govde);                  // kask (ense)
     Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon
     for (const sx of [-1, 1]) Y.kutu(sx * 0.66, 2.42, -0.25, 0.14, 0.42, 0.42, new THREE.Color(0xfff7ed));  // kulaklık
+  } else {
+    // Direksiyon mili: simidin ortasından öne ve hafif aşağı inip burnun içinde biter (koyu, kare kesitli).
+    const m = new THREE.Matrix4().makeTranslation(0, DIREKSIYON.y, DIREKSIYON.z)
+      .multiply(new THREE.Matrix4().makeRotationX(DIREKSIYON.milEgim))
+      .multiply(new THREE.Matrix4().makeTranslation(0, 0, DIREKSIYON.mil / 2));
+    Y.kutu(0, 0, 0, 0.08, 0.08, DIREKSIYON.mil, koyu, { matris: m });
   }
   return { geo: Y.geometri(), direksiyon: new THREE.Vector3(0, DIREKSIYON.y, DIREKSIYON.z) };
 }
@@ -157,15 +175,18 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; o
  * Direksiyon (yalnız oyuncunun kartında çizilir): sürücünün göğsünün hemen önünde, yüzü ONA dönük; simidin üstü öne,
  * altı karna doğru yatık, mili öne ve aşağı inip kartın burnuna girer. Kullanıcı, 21 Aralık 2026: *"Bu bisiklet değil
  * ki. Direksiyon senin önünde olur, sana doğru eğimli olur."* (eskisi kartın ortasında dik duruyordu, kollar düz
- * uzanıyordu). `egim`: dik duruştan sürücüye doğru yatış (radyan); `r`: simidin yarıçapı; `mil`: milin boyu.
+ * uzanıyordu). `egim`: dik duruştan sürücüye doğru yatış (radyan); `r`: simidin yarıçapı.
  * 🧕 Elif Ba: `z` Endless Mum'dakinden (0.2) 0.05 önde: başörtüsünün boyun kısmı çenenin önüne iner ve simidin üst
  * kenarı Elif'in örtüsüne giriyordu (bekçi `kartSurucu.test.ts`, 0.23'ten önü temiz; eller simidin kenarında kalır).
+ * MİL simitle birlikte DÖNMEZ, kartın kabuğundadır (`kartKabugu`): `milEgim` yataydan aşağı açı, `mil` boyu. Simidin
+ * ekseni boyunca inen eski mil (25.8°) oturan çocuğun iki ayakkabısının iç üst köşesine 0.03 giriyordu (ayakkabılar
+ * arası 0.024, mil 0.1 kalın: arasından geçemez); 19° ile köşenin 0.03 üstünden geçip yine burna girer.
  */
-export const DIREKSIYON = { y: 1.62, z: 0.25, egim: 0.45, r: 0.3, mil: 1.45 } as const;
+export const DIREKSIYON = { y: 1.62, z: 0.25, egim: 0.45, r: 0.3, milEgim: 0.33, mil: 2.0 } as const;
 
 /**
  * Direksiyon düğümü: kartın yerelinde yerine konmuş ve yatırılmış (oyun ve bekçi bunu çağırır). Direksiyonu
- * çevirmek için `rotation.z` döndürülür (simit kendi ekseninde döner; mil ince olduğu için dönüşü görünmez).
+ * çevirmek için `rotation.z` döndürülür (simit kendi ekseninde döner; mil kabukta, dönmez).
  */
 export function direksiyonDugumu(mat: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(direksiyonGeo(), mat);
@@ -200,19 +221,7 @@ export function tekerGeometrileri(): { lastik: THREE.BufferGeometry; jant: THREE
   };
 }
 
-/** Direksiyon simidi (ince sekizgen disk, ekseni yerel Z) + mili (yerel +Z boyunca); tek geometri, tek çizim. */
+/** Direksiyon simidi: ince sekizgen disk, ekseni yerel Z (mili kabukta, `kartKabugu`). */
 export function direksiyonGeo(): THREE.BufferGeometry {
-  const parcalar = [
-    new THREE.CylinderGeometry(DIREKSIYON.r, DIREKSIYON.r, 0.08, 8, 1).rotateX(Math.PI / 2),
-    new THREE.CylinderGeometry(0.05, 0.05, DIREKSIYON.mil, 6, 1).rotateX(Math.PI / 2).translate(0, 0, DIREKSIYON.mil / 2),
-  ].map((g) => { const d = g.toNonIndexed(); g.dispose(); return d; });
-  const geo = new THREE.BufferGeometry();
-  for (const ad of ["position", "normal"] as const) {
-    const l = new Float32Array(parcalar.reduce((t, g) => t + g.getAttribute(ad).array.length, 0));
-    let i = 0;
-    for (const g of parcalar) { l.set(g.getAttribute(ad).array as Float32Array, i); i += g.getAttribute(ad).array.length; }
-    geo.setAttribute(ad, new THREE.BufferAttribute(l, 3));
-  }
-  for (const g of parcalar) g.dispose();
-  return geo;
+  return new THREE.CylinderGeometry(DIREKSIYON.r, DIREKSIYON.r, 0.08, 8, 1).rotateX(Math.PI / 2);
 }

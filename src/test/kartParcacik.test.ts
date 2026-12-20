@@ -1,4 +1,4 @@
-// 🔥 Kelime Yarışı: iki egzoz borusu da alev, iki arka teker de duman ve kıvılcım çıkarır. Kullanıcı, 20 Aralık 2026:
+// 🔥 Elifbâ Yarışı: iki egzoz borusu da alev, iki arka teker de duman ve kıvılcım çıkarır. Kullanıcı, 20 Aralık 2026:
 // *"O sadece bir tane egzozdan çıkıyor, diğer egzozdan çıkmıyor."* Kare başına çoğu zaman TEK tane yayılıyor ve sıra
 // her çağrıda sıfırdan başlıyordu; oyunun kullandığı yayıcı (`surusParcaciklari`) burada aynen çağrılır.
 import { describe, it, expect } from "vitest";

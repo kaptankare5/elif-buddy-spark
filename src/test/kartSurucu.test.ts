@@ -42,7 +42,68 @@ function hizaliKutular(g: THREE.BufferGeometry): THREE.Box3[] {
   return out;
 }
 
+/** Kutunun yüzleri (bir köşe + dış normal), dizinsiz geometride `b`'den başlayan 36 köşeden. */
+function yuzleri(g: THREE.BufferGeometry, b: number): Array<[THREE.Vector3, THREE.Vector3]> {
+  const P = g.getAttribute("position"), N = g.getAttribute("normal"), out: Array<[THREE.Vector3, THREE.Vector3]> = [];
+  for (let f = 0; f < 6; f++) {
+    const i = b + f * 6;
+    out.push([new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i)), new THREE.Vector3(N.getX(i), N.getY(i), N.getZ(i))]);
+  }
+  return out;
+}
+
+/**
+ * Sürücüsüz kabuktaki direksiyon mili: kabuğun eksene hizalı OLMAYAN tek kutusu. `noktalar`: milin yüzeyinden ızgara
+ * (dört uzun yüzü boyunca); `bas`/`uc`: iki ucun ortası.
+ */
+function milKutusu(): { noktalar: THREE.Vector3[]; bas: THREE.Vector3; uc: THREE.Vector3 } {
+  const g = kartKabugu(0x22c55e, 0, { surucu: false }).geo.toNonIndexed(), P = g.getAttribute("position");
+  const miller: number[] = [];
+  for (let b = 0; b + 36 <= P.count; b += 36) {
+    if (yuzleri(g, b).some(([, n]) => Math.max(Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)) < 0.999)) miller.push(b);
+  }
+  expect(miller.length, "kabukta tek döndürülmüş kutu (mil) olmalı").toBe(1);
+  const kose: THREE.Vector3[] = [];
+  for (let i = miller[0]; i < miller[0] + 36; i++) {
+    const v = new THREE.Vector3(P.getX(i), P.getY(i), P.getZ(i));
+    if (!kose.some((k) => k.distanceTo(v) < 1e-5)) kose.push(v);
+  }
+  expect(kose.length).toBe(8);
+  // İki uç: ilk köşeye yakın dört köşe (kesit 0.08, boy 2) bir uç, kalanı öbür uç.
+  const bir = kose.filter((k) => k.distanceTo(kose[0]) < 0.3), obur = kose.filter((k) => k.distanceTo(kose[0]) >= 0.3);
+  expect(bir.length).toBe(4);
+  const orta = (l: THREE.Vector3[]) => l.reduce((t, k) => t.add(k), new THREE.Vector3()).multiplyScalar(1 / l.length);
+  let [bas, uc, arka] = [orta(bir), orta(obur), bir];
+  if (uc.y > bas.y) [bas, uc, arka] = [uc, bas, obur];
+  // Kesitin dört köşesi çevre sırasıyla (uca göre): komşu köşeler arası kenar uzunluğunda.
+  const yan0 = arka.map((k) => k.clone().sub(bas));
+  const yan = [yan0[0]];
+  while (yan.length < 4) yan.push(yan0.filter((v) => !yan.includes(v)).sort((p, q) => p.distanceTo(yan[yan.length - 1]) - q.distanceTo(yan[yan.length - 1]))[0]);
+  const noktalar: THREE.Vector3[] = [];
+  for (let s = 0; s <= 200; s++) for (let a = 0; a < 4; a++) for (let t = 0; t <= 4; t++) {
+    const p = yan[a].clone().lerp(yan[(a + 1) % 4], t / 4);
+    noktalar.push(bas.clone().lerp(uc, s / 200).add(p));
+  }
+  return { noktalar, bas, uc };
+}
+
 describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
+  it("direksiyon mili sürücünün hiçbir kutusuna girmez (ayakkabılar, etek, eller dahil)", () => {
+    // Denetçi, 21 Aralık 2026: simidin ekseni boyunca inen eski mil iki ayakkabının iç üst köşesine ~0.03 giriyordu.
+    const { noktalar } = milKutusu();
+    for (const [ad, t] of TANIMLAR) {
+      const { geo } = surucuGeometrisi(t);
+      const P = geo.getAttribute("position");
+      for (let b = 0; b + 36 <= P.count; b += 36) {
+        const y = yuzleri(geo, b);
+        const derin = Math.max(0, ...noktalar.map((p) => -Math.max(...y.map(([a, n]) => p.clone().sub(a).dot(n)))));
+        expect(derin, `${ad}: mil ${b / 36}. kutuya ${derin.toFixed(3)} giriyor`).toBeLessThan(0.002);
+      }
+      geo.dispose();
+    }
+  });
+
+
   it("direksiyon göğsün hemen önünde, yüzü sürücüye dönük; eller simidin iki yanında; simit gövdeye girmez", () => {
     // Kullanıcı, 21 Aralık 2026: "Bu bisiklet değil ki. Direksiyon senin önünde olur, sana doğru eğimli olur."
     const d = direksiyonDugumu(new THREE.MeshBasicMaterial());
@@ -56,10 +117,12 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
     expect(yuz.z, "simidin yüzü sürücüye bakmıyor").toBeLessThan(-0.5);
     expect(yuz.y, "simit sürücüye doğru yatık değil").toBeGreaterThan(0.25);
     expect(yuz.y, "simit yatay tepsi gibi").toBeLessThan(0.85);
-    // Mil öne ve aşağı iner, kartın burnuna girer.
-    const milUcu = merkez.clone().addScaledVector(eksen, DIREKSIYON.mil);
-    expect(eksen.z).toBeGreaterThan(0);
-    expect(milUcu.y, "mil kartın tabanına ulaşmıyor").toBeLessThan(1.0);
+    // Mil (kabukta, dönmez) simidin ortasından öne ve aşağı iner, kartın burnuna girer.
+    const mil = milKutusu();
+    expect(mil.bas.distanceTo(merkez), "mil simidin ortasından çıkmıyor").toBeLessThan(0.01);
+    expect(mil.uc.z).toBeGreaterThan(merkez.z);
+    expect(mil.uc.y, "mil kartın burnuna ulaşmıyor").toBeLessThan(1.0);
+    expect(mil.uc.z, "mil kartın burnundan çıkıyor").toBeLessThan(2.3);
 
     for (const [ad, t] of TANIMLAR) {
       const { geo, eller } = surucuGeometrisi(t);
