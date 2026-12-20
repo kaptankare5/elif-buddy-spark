@@ -2,6 +2,7 @@ import { forwardRef } from "react";
 import { ArrowLeft, RotateCcw, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { StudentSwitcher } from "@/components/StudentSwitcher";
+import { TamEkranDugmesi } from "@/components/TamEkranDugmesi";
 
 interface PageHeaderProps {
   title?: string;
@@ -9,10 +10,12 @@ interface PageHeaderProps {
   onBack?: () => void;
   onReset?: () => void;
   centered?: boolean;
+  /** Tam ekran düğmesi (yalnız tam ekran olmadan sığmayan oyunlarda; bkz. `TamEkranDugmesi`). */
+  tamEkran?: boolean;
 }
 
 export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
-  ({ title, backTo = "/", onBack, onReset, centered }, ref) => {
+  ({ title, backTo = "/", onBack, onReset, centered, tamEkran }, ref) => {
     const navigate = useNavigate();
     // Geri butonu etiketi hedefe göre — oyunlarda "Ana Sayfa" yazıp /oyunlar'a
     // gitmesi kafa karıştırıyordu. Home'a gidiyorsa "Ana Sayfa", değilse "Geri".
@@ -32,7 +35,8 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary-foreground/25">
             <ArrowLeft className="h-4 w-4" />
           </span>
-          <span className="text-xs font-extrabold tracking-wide">{backLabel}</span>
+          {/* Tam ekran düğmesi sağa üçüncü düğme ekliyor; dar telefonda (360 px) başlık sığsın diye yazı gizlenir, ok kalır. */}
+          <span className={(tamEkran ? "hidden min-[400px]:inline " : "") + "text-xs font-extrabold tracking-wide"}>{backLabel}</span>
         </button>
 
         {title ? (
@@ -51,6 +55,9 @@ export const PageHeader = forwardRef<HTMLElement, PageHeaderProps>(
         <div className="flex shrink-0 items-center gap-2 justify-self-end">
           {/* Hoca modu: öğrenci profili değiştirici (öğrenci yoksa görünmez) */}
           <StudentSwitcher />
+          {tamEkran && (
+            <TamEkranDugmesi className="flex h-11 w-11 items-center justify-center rounded-full bg-card text-foreground shadow-card border-2 border-primary/30 active:scale-90 transition-bouncy hover:bg-primary-soft" />
+          )}
           {onReset && (
             <button
               onClick={onReset}

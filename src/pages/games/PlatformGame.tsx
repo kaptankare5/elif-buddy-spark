@@ -25,6 +25,7 @@
 import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playFeedback, playItem, playSfx } from "@/lib/audio";
 import { sfx } from "@/lib/juice";
 import { gamePool, pickWrongs, shuffle } from "./_shared";
@@ -1458,6 +1459,9 @@ let UID = 1;
 // ================= oyun sayfası =================
 
 const PlatformGame = () => {
+  // ⛶ Tam ekran: dikey sayfa (başlık, sayaçlar, soru, oyun alanı, altta kontroller) tarayıcı çubuklarıyla
+  // sığmıyor; düğme başlıkta (`PageHeader tamEkran`). Çıkınca kapanır, uygulamada çubuklar kendiliğinden gizlenir.
+  useTamEkranYasami();
   const [mode] = useGameMode();
   const isSuper = mode === "super";
   const isSuperRef = useRef(isSuper);
@@ -3242,7 +3246,7 @@ const PlatformGame = () => {
           Oyun alanının oranı DEĞİŞMEDİ: görünür dünya genişliği ondan
           türüyor (`view.w`), daraltmak çocuğun ileriyi görmesini kısaltırdı. */}
       <main ref={sayfaRef} className="container mx-auto flex min-h-[100dvh] max-w-xl flex-col px-4 pb-4">
-        <PageHeader title={`🕌 ${currentGameTitle("platform", "Elif Ba Macerası")}`} backTo="/oyunlar" centered onReset={toPicker} />
+        <PageHeader title={`🕌 ${currentGameTitle("platform", "Elif Ba Macerası")}`} backTo="/oyunlar" centered onReset={toPicker} tamEkran />
         {/* 🎚️ Ayar paneli düğmesi — yalnız yönetici / test araçları; oyun alanının ve kontrollerin DIŞINDA.
             Yeri kontrollerden hesaplanır (`maceraAyarYeri`); yüzde kısa telefonda "Sola yürü"ye biniyordu. */}
         <AyarDugmesi oyun="platform" konum="left-2 top-[78%]" yer={() => {

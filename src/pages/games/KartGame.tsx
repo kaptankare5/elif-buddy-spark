@@ -45,6 +45,8 @@ import { pickNextGameItem, recordGameAnswer, getGameItemLevel } from "@/lib/game
 import { useRemedyOnGameOver } from "@/lib/remedial";
 import { playItem, playFeedback, playSfx, preloadItems, kartSedanMotorKaydi, gurultuDongusu, efektlerSustu, konusmaSuruyor } from "@/lib/audio";
 import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+import { TamEkranDugmesi } from "@/components/TamEkranDugmesi";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { gardenTease } from "@/lib/sessionEnd";
 import { isTestUnlockActive } from "@/lib/testUnlock";
 import { zorlukAyari } from "@/lib/zorluk";
@@ -355,6 +357,9 @@ interface Racer {
 const KartGame = () => {
   const navigate = useNavigate();
   useLockBodyScroll();
+  // ⛶ Uygulamada çubuklar kendiliğinden gizlenir, oyundan çıkınca tam ekran kapanır (tarayıcıda yarış
+  // başında zaten isteniyor; çocuk çıkarsa HUD'daki düğmeyle geri döner).
+  useTamEkranYasami();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -488,7 +493,8 @@ const KartGame = () => {
     turBasiRef.current = performance.now();
     enIyiTurRef.current = null;
     setPhase("race");
-    wrapRef.current?.requestFullscreen?.().catch(() => { /* izin yoksa sorun değil */ });
+    // Düğmeyle zaten tam ekrandaysa ÜSTÜNE ikinci kat açılmasın (çıkış iki dokunuş isterdi).
+    if (!document.fullscreenElement) wrapRef.current?.requestFullscreen?.().catch(() => { /* izin yoksa sorun değil */ });
   }, []);
 
   // ================= sahne + oyun döngüsü =================
@@ -2624,7 +2630,7 @@ const KartGame = () => {
           <AyarDugmesi oyun="kart" />
 
           {/* üst HUD: çıkış · İLERLEME ŞERİDİ · BÜYÜK SIRA */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-2">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 p-2" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }}>
             {/* Yarıştan çıkış: önceden yalnız bitiş ekranında vardı, çocuk
                 yarışın ortasında oyunlara dönemiyordu. */}
             <button
@@ -2634,6 +2640,11 @@ const KartGame = () => {
             >
               <X className="h-6 w-6" />
             </button>
+            {/* ⛶ Tam ekran: yatay telefonda tarayıcı çubukları pistin üçte birini yiyor. */}
+            <TamEkranDugmesi
+              ikonSinifi="h-6 w-6"
+              className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/85 text-muted-foreground shadow-card backdrop-blur active:scale-90"
+            />
             {/* İLERLEME ŞERİDİ (araştırma: 3-5 yaş harita okuyamaz; yol
                 biçiminde bir şerit, bölge RESİMLERİ, kapılar ✓/✗ ve yarışçı
                 noktaları — sayı/yazı gerekmez). Tur boyunca dolar. */}

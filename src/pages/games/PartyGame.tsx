@@ -47,6 +47,8 @@ import { useRemedyOnGameOver } from "@/lib/remedial";
 import { playItem, playFeedback, playSfx, preloadItems, tone, gurultuDongusu } from "@/lib/audio";
 import { sfx } from "@/lib/juice";
 import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+import { TamEkranDugmesi } from "@/components/TamEkranDugmesi";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { gardenTease } from "@/lib/sessionEnd";
 import { letterTexture, nameTexture, wordTexture } from "./_letterTexture";
 import { dokuSirasi, isitmaCizimi, parcaParcaDerle, yerTutucuDoku } from "./_sahneHazirlik";
@@ -302,6 +304,9 @@ function oyuncuKarakteri(): PartiKarakterTanim {
 const PartyGame = () => {
   const navigate = useNavigate();
   useLockBodyScroll();
+  // ⛶ Uygulamada çubuklar kendiliğinden gizlenir, oyundan çıkınca tam ekran kapanır (tarayıcıda yarış
+  // başında zaten isteniyor; çocuk çıkarsa HUD'daki düğmeyle geri döner).
+  useTamEkranYasami();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -426,7 +431,8 @@ const PartyGame = () => {
     setActivePower(null);
     powerRef.current = null;
     setPhase("race");
-    wrapRef.current?.requestFullscreen?.().catch(() => { /* izin yoksa sorun değil */ });
+    // Düğmeyle zaten tam ekrandaysa ÜSTÜNE ikinci kat açılmasın (çıkış iki dokunuş isterdi).
+    if (!document.fullscreenElement) wrapRef.current?.requestFullscreen?.().catch(() => { /* izin yoksa sorun değil */ });
   }, []);
 
   // ================= sahne + oyun döngüsü =================
@@ -1815,7 +1821,7 @@ const PartyGame = () => {
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none" />
 
           {/* üst HUD */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2">
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingLeft: "max(0.5rem, env(safe-area-inset-left))", paddingRight: "max(0.5rem, env(safe-area-inset-right))" }}>
             {/* Çıkış + duraklat: parkurun ortasında çocuk hem ara verebilsin
                 hem oyunlara dönebilsin. */}
             <button
@@ -1825,6 +1831,11 @@ const PartyGame = () => {
             >
               <X className="h-6 w-6" />
             </button>
+            {/* ⛶ Tam ekran: yatay telefonda tarayıcı çubukları pistin üçte birini yiyor. */}
+            <TamEkranDugmesi
+              ikonSinifi="h-6 w-6"
+              className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/85 text-muted-foreground shadow-card backdrop-blur active:scale-90"
+            />
             {/* Sayım sürerken (ve sayımdan önceki sahne hazırlığında) duraklatacak
                 bir şey yok — düğme gizli. */}
             {geriSayim === null && (hazirlik ? null : (

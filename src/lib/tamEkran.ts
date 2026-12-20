@@ -17,6 +17,43 @@ const yerel = registerPlugin<TamEkranEklentisi>("TamEkran");
 
 export const yerelMi = () => Capacitor.isNativePlatform();
 
+/**
+ * iOS uygulaması (Capacitor, ileride App Store). WebView zaten tam ekran: tarayıcı çubuğu yok.
+ * `TamEkran` eklentisi YALNIZ Android'de kayıtlı; iOS'ta çağrı boşa düşer → düğme gösterilmez.
+ */
+export const yerelIosMu = () => yerelMi() && Capacitor.getPlatform() === "ios";
+
+/** iPhone / iPod (iPad DEĞİL: iPadOS Safari öğe tam ekranını destekliyor). */
+export function iphoneMu(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPhone|iPod/.test(navigator.userAgent);
+}
+
+/**
+ * Site ana ekrana eklenip oradan açıldı mı (iOS "Ana Ekrana Ekle", Android "Uygulamayı yükle")?
+ * O zaman adres çubuğu zaten yok; tam ekran düğmesine gerek kalmaz.
+ */
+export function anaEkrandanMi(): boolean {
+  if (typeof window === "undefined") return false;
+  if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return true;
+  try {
+    return ["standalone", "fullscreen"].some((m) => window.matchMedia?.(`(display-mode: ${m})`)?.matches === true);
+  } catch {
+    return false;
+  }
+}
+
+/** Uygulamada (Capacitor/Android) çubuklar gizli mi — tarayıcıdaki gibi olay yok, durumu burada tutuyoruz. */
+let _yerelAcik = false;
+/** Durum değişince (her iki yolda) yayılan olay; düğmeler simgesini buna göre çevirir. */
+export const TAM_EKRAN_OLAYI = "tamekran-degisti";
+const haberVer = () => { try { window.dispatchEvent(new Event(TAM_EKRAN_OLAYI)); } catch { /* SSR */ } };
+
+/** Şu an tam ekranda mıyız (uygulamada: çubuklar gizli mi; tarayıcıda: Fullscreen API açık mı). */
+export function tamEkranda(): boolean {
+  return yerelMi() ? _yerelAcik : tarayiciTamEkranda();
+}
+
 type TamEkranOgesi = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 type TamEkranBelgesi = Document & {
   webkitFullscreenElement?: Element | null;
@@ -37,7 +74,7 @@ export function tarayiciDestekler(el: HTMLElement | null): boolean {
 /** Tam ekranı aç. Döner: açıldı mı. Hata fırlatmaz (desteklenmeyen yerde sessizce false). */
 export async function tamEkranAc(el: HTMLElement | null): Promise<boolean> {
   if (yerelMi()) {
-    try { await yerel.ac(); return true; } catch { return false; }
+    try { await yerel.ac(); _yerelAcik = true; haberVer(); return true; } catch { return false; }
   }
   const e = el as TamEkranOgesi | null;
   if (!e) return false;
@@ -54,6 +91,7 @@ export async function tamEkranAc(el: HTMLElement | null): Promise<boolean> {
 export async function tamEkranKapat(): Promise<void> {
   if (yerelMi()) {
     try { await yerel.kapat(); } catch { /* eklenti yoksa yapacak bir şey yok */ }
+    if (_yerelAcik) { _yerelAcik = false; haberVer(); }
     return;
   }
   if (!tarayiciTamEkranda()) return;
@@ -62,4 +100,13 @@ export async function tamEkranKapat(): Promise<void> {
     if (d.exitFullscreen) await d.exitFullscreen();
     else await d.webkitExitFullscreen?.();
   } catch { /* zaten çıkılmış */ }
+}
+
+/** Bu cihazda düğmenin bir işe yarayıp yaramadığı. */
+export function tamEkranGosterilir(): boolean {
+  if (yerelIosMu()) return false;           // iOS uygulaması: zaten tam ekran, Android eklentisi yok
+  if (yerelMi()) return true;               // Android uygulaması: çubukları gizler
+  if (anaEkrandanMi()) return false;        // ana ekrandan açılmış: adres çubuğu zaten yok
+  if (iphoneMu()) return true;              // iPhone Safari: "Ana Ekrana Ekle" ipucunu açar
+  return tarayiciDestekler(typeof document === "undefined" ? null : document.documentElement);
 }
