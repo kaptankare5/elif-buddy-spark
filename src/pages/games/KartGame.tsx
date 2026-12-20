@@ -78,7 +78,9 @@ import {
   oyuncuHalkasiDokusu,
   katmanTuvali, pikselle,
 } from "./_kartDoku";
-import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonGeo } from "./_kartModel";
+import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu } from "./_kartModel";
+import { oyuncuKabugu } from "./_kartSurucu";
+import { oyuncuKarakteri } from "@/lib/dolap";
 import { bukumEkle } from "./_kartBukum";
 import { dioramaKur } from "./_kartDiorama";
 import { dokuSirasi, isitmaCizimi } from "./_sahneHazirlik";
@@ -1174,16 +1176,18 @@ const KartGame = () => {
       // ⚠️ MODELİN ÖNÜ +Z'DİR. `Object3D.lookAt` kamera OLMAYAN nesnelerde
       // yerel **+Z** eksenini hedefe çevirir (kameralarda −Z). Model −Z'ye
       // bakacak şekilde kurulduğunda araç bütün yarışı geri geri gidiyordu.
-      const kabuk = kartKabugu(color, id);
+      // Oyuncunun sürücüsü dolaptaki ÇOCUKTUR: Mim ya da başörtülü Elif, Parti'yle aynı işlevden (`oyuncuKarakteri`,
+      // `_kartSurucu.ts`); botlarınki kasklı figür.
+      const kabuk = isPlayer ? oyuncuKabugu(color, id, oyuncuKarakteri()) : kartKabugu(color, id);
       keep(kabuk.geo);
       shell.add(new THREE.Mesh(kabuk.geo, bodyMat));
       // Direksiyon simidi yalnız OYUNCUDA ayrı düğüm (kamera onu görür, döner).
       let wheelRing: THREE.Object3D | null = null;
       if (isPlayer) {
-        wheelRing = new THREE.Mesh(keep(direksiyonGeo()), keep(bukumEkle(new THREE.MeshStandardMaterial({ color: 0x4b4660, roughness: 0.5 }))));
-        wheelRing.position.copy(kabuk.direksiyon);
-        wheelRing.rotation.x = -0.5;
-        shell.add(wheelRing);
+        const simit = direksiyonDugumu(keep(bukumEkle(new THREE.MeshStandardMaterial({ color: 0x4b4660, roughness: 0.5 }))));
+        keep(simit.geometry);
+        wheelRing = simit;
+        shell.add(simit);
       }
       // ⚠️ İKİ KATLI TEKERLEK: göbek (hub) YALNIZ direksiyonu (Y), çocuğu olan
       // tekerlek YALNIZ yuvarlanmayı (X) döndürür. Tek düğümde toplanınca

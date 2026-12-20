@@ -79,7 +79,15 @@
     YOK — küre "kuşağı" kaskın çevresini sardığı için arkadan bakınca cam
     çocuğa dönük görünüp sürücü geri bakıyor sanılıyordu), kulaklık + ponpon
     (kamera hep arkada, sevimlilik arkadan okunmalı), tulum aracın AÇIK tonu
-    (aynı renk olunca gövde kaportaya karışıyor).
+    (aynı renk olunca gövde kaportaya karışıyor). Bu kasklı figür artık YALNIZ BOTLARDA (aşağıdaki madde).
+  - ⚠️ **Oyuncunun kartını oyuncunun KENDİ karakteri sürer** (Endless Mum'da kullanıcı, 20 Aralık 2026: *"arabayı
+    kullanan bizim karakter olsun ya. Rastgele karakterler değil de."*; 21 Aralık'ta "aynı düzeltmeleri aynen Elif
+    Ba'ya da yap"): Mim ya da başörtülü Elif, dolaptaki kıyafetiyle. Görünüş Parti'yle AYNI işlevden gelir
+    (`oyuncuKarakteri()`, `lib/dolap.ts`); Parti'nin kurucusu oturtulup kartın geometrisine katılır (`oyuncuKabugu`,
+    `_kartSurucu.ts`), ayrı çizim çağrısı yok. Etekli Elif oturunca etek kucağı örter (ayakta duran etek koltuğu
+    deliyordu). Direksiyon göğsün hemen önünde, yüzü sürücüye dönük (*"Bu bisiklet değil ki. Direksiyon senin önünde
+    olur, sana doğru eğimli olur."*, 21 Aralık 2026); eller simitte; başörtüsüne girmesin diye Endless Mum'dakinden
+    0.05 önde. Bekçi `kartSurucu.test.ts`.
   - ⚠️ **Ateş ve duman iki kaynaktan SIRAYLA çıkar** (iki egzoz, iki arka teker): sıra YARIŞÇI ve EFEKT TÜRÜ başına
     tutulur (`surusParcaciklari`, `_kartEfekt.ts`). Önce sıra her çağrıda baştan başlıyordu (`n % 2`, alev hep aynı
     borudan), sonra bütün yarışçı ve efektler tek ortak sayacı paylaştı (aynı karede iki efekt yayan yarışçıda her

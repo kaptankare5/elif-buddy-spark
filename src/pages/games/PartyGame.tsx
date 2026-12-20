@@ -71,8 +71,7 @@ import {
   karakterGolgesi, partiKarakterKur, partiKarakterOrtak, KARAKTER_BAS_UST, KARAKTER_GOVDE_Y, type PartiKarakterTanim,
 } from "./_partiKarakter";
 import { PARTI_BOTLAR, partiBotlariAyir } from "./_partiKadro";
-import { oyuncuGorunumu } from "@/lib/karakter";
-import { oyuncuGorunusu } from "@/lib/dolap";
+import { oyuncuKarakteri } from "@/lib/dolap";
 import { karakterResimleri } from "./_dolapOnizleme";
 import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { YarisBitis } from "./_yarisBitis";
@@ -287,19 +286,8 @@ interface Racer {
   aura: THREE.Mesh | null;              // güç aktifken açılan ışık küresi
 }
 
-/**
- * Oyuncunun görünüşü: Mim ya da başörtülü Elif (`lib/karakter.ts`), kıyafeti DOLAPTAN (`src/lib/dolap.ts`; hiç dolaba
- * girmemiş çocukta dolaptan önceki görünüşün aynısı). Başlangıç ekranındaki resim de bunu çizer.
- * 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
- */
-function oyuncuKarakteri(): PartiKarakterTanim {
-  let g = oyuncuGorunumu();
-  if (import.meta.env.DEV) {
-    const k = new URLSearchParams(window.location.search).get("karakter");
-    if (k === "mim" || k === "kiz") g = k;
-  }
-  return oyuncuGorunusu(g);
-}
+// Oyuncunun görünüşü (Mim ya da başörtülü Elif + dolap) `oyuncuKarakteri()`'nden (`lib/dolap.ts`); Yarış'ta kartı süren
+// çocuk da aynı işlevden çıkar.
 
 const PartyGame = () => {
   const navigate = useNavigate();

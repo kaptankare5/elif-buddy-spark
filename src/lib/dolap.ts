@@ -22,7 +22,7 @@
 import type { PartiKarakterTanim, SacBicim } from "@/pages/games/_partiKarakter";
 import { getActiveStudentScope } from "@/data/srs";
 import { ogrenilenKartSayisi } from "@/lib/ogrenilenKart";
-import { KIZ_RENK, MIM_RENK, type OyuncuGorunum } from "@/lib/karakter";
+import { KIZ_RENK, MIM_RENK, oyuncuGorunumu, type OyuncuGorunum } from "@/lib/karakter";
 
 /** Dolabın sahibi: uygulamanın tek karakter seçimi (`lib/karakter.ts`): "mim" ya da "kiz" (Elif). */
 export type Karakter = OyuncuGorunum;
@@ -412,6 +412,21 @@ export function giyilenSecim(c: Karakter, k: DolapKaydi = dolapKaydiOku(), ogren
 /** Oyunun okuduğu: bu çocuğun Parti'de koşan görünüşü (kilitli parça varsayılana döner). */
 export function oyuncuGorunusu(c: Karakter): PartiKarakterTanim {
   return gorunusTanimi(giyilenSecim(c), c);
+}
+
+/**
+ * Oyuncunun görünüşü: Mim ya da başörtülü Elif (`lib/karakter.ts`), kıyafeti DOLAPTAN (hiç dolaba girmemiş çocukta
+ * dolaptan önceki görünüşün aynısı). Parti'de koşan, Parti'nin başlangıç ekranındaki resim ve Yarış'ta kartı süren çocuk
+ * BU işlevden çıkar (21 Aralık 2026'da `PartyGame.tsx`'ten taşındı: iki oyunun çocuğu aynı olsun, kopya mantık olmasın).
+ * 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
+ */
+export function oyuncuKarakteri(): PartiKarakterTanim {
+  let g = oyuncuGorunumu();
+  if (import.meta.env.DEV) {
+    const k = new URLSearchParams(window.location.search).get("karakter");
+    if (k === "mim" || k === "kiz") g = k;
+  }
+  return oyuncuGorunusu(g);
 }
 
 /** Dolap ekranındaki kısa sekme adları. */
