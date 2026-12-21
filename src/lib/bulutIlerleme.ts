@@ -50,7 +50,8 @@ export interface BulutIstemci {
     delete(): Sorgu<unknown>;
   };
   functions?: { invoke(ad: string, o?: Record<string, unknown>): PromiseLike<{ data?: unknown; error: unknown }> };
-  auth?: { signOut(o?: { scope?: "local" | "global" | "others" }): PromiseLike<unknown> };
+  /** `_removeSession`: auth-js'in iç işlevi; internet yokken çıkış için (`lib/cikis.ts`). */
+  auth?: { signOut(o?: { scope?: "local" | "global" | "others" }): PromiseLike<unknown>; _removeSession?: () => Promise<void> };
   /** Yalnız Survival dünyalarını silmek için (`hesapSilme.ts` → `survivalDunyalariniSil`). */
   storage?: {
     from(kova: string): {

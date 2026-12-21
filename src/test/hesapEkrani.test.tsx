@@ -50,7 +50,7 @@ import { setActiveStudentScope } from "@/data/srs";
 import { __bulutSifirla, bulutKullanici } from "@/lib/bulutIlerleme";
 import Settings from "@/pages/Settings";
 import { HesapSahibiSorusu } from "@/components/HesapSahibiSorusu";
-import { sahibiYaz } from "@/lib/bulutIlerleme";
+import { sahibiYaz, yerelOzet } from "@/lib/bulutIlerleme";
 
 beforeEach(() => {
   localStorage.clear();
@@ -144,6 +144,24 @@ describe("🔍 hesap ekranı", () => {
     fireEvent.click(screen.getByText(/Bu hesaptan çık/));
     expect(screen.getByText("Veli misin?")).toBeInTheDocument();
     expect(kayit.cikislar, "kapıdan geçmeden çıkış yok").toEqual([]);
+    bulutKullanici(null);
+  }, 15_000);
+
+  // ---- Üçüncü denetim ----
+  it("soru açıkken cihazda oynandıysa 'Ayrı tut' artık sunulmaz, uyarı nedenini doğru söyler", async () => {
+    const kart = (total: number) => ({ level: 3, correct: total, total, seen: total, lastSeen: 5, totalMs: 0 });
+    localStorage.setItem("elifba-srs-quiz-guest-v1", JSON.stringify({ "elif-be": { elif: kart(3) } }));
+    // Önceki hesabın verisi bulutta TAM (özet yerelle aynı).
+    sahibiYaz({ uid: "bbbbbbbb-0000-0000-0000-000000000002", ozet: yerelOzet() });
+    await ayarlar(true);
+    expect(screen.getByText("Ayrı tut")).toBeInTheDocument();
+    // Soru "Şimdilik sonra" ile kapalıyken çocuk oynadı: yerel artık önceki hesabın bulutundan ileride.
+    fireEvent.click(screen.getByText("Şimdilik sonra"));
+    localStorage.setItem("elifba-srs-quiz-guest-v1", JSON.stringify({ "elif-be": { elif: kart(4) } }));
+    fireEvent.click(screen.getByText("Şimdi seç"));
+    await act(async () => { await bitir(); });
+    expect(screen.queryByText("Ayrı tut"), "ayrı tutulursa yeni oynanan silinirdi").toBeNull();
+    expect(screen.getByText(/bu soru açıkken oynananlar/)).toBeInTheDocument();
     bulutKullanici(null);
   }, 15_000);
 });

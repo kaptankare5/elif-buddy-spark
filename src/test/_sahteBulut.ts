@@ -34,6 +34,10 @@ export class SahteBulut {
   silinenHesaplar: string[] = [];
   /** `auth.signOut` çağrılarının kapsamı (varsayılan "global"). */
   cikislar: string[] = [];
+  /** Doluysa `signOut` hata döndürür (auth-js internet yokken böyle yapar, yerel oturumu SİLMEZ). */
+  cikisHatasi: { name: string; message: string } | null = null;
+  /** auth-js'in iç `_removeSession`i kaç kez çağrıldı (yerel oturum silindi). */
+  yerelOturumSilindi = 0;
   /** Edge Function'ın döndürdüğü durum kodunu zorla (ör. 500). */
   fonksiyonDurumu: number | null = null;
   /** Storage `dunya-kayitlari` kovasındaki nesneler (tam yol: `<uid>/...`). */
@@ -181,7 +185,10 @@ export class SahteBulut {
           },
         }),
       },
-      auth: { signOut: async (o?: { scope?: string }) => { db.cikislar.push(o?.scope ?? "global"); return { error: null }; } },
+      auth: {
+        signOut: async (o?: { scope?: string }) => { db.cikislar.push(o?.scope ?? "global"); return { error: db.cikisHatasi }; },
+        _removeSession: async () => { db.yerelOturumSilindi++; },
+      },
     };
   }
 }

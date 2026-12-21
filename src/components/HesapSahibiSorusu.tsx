@@ -9,8 +9,15 @@ import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
-import { ayriTut, bekleyenKarar, hesabaBagla, kararDinle } from "@/lib/yerelSahip";
+import { ayriTut, bekleyenKarar, hesabaBagla, kararDinle, kararTazele } from "@/lib/yerelSahip";
 import { sahipSorusuDinle, sahipSorusuErtelendi, sahipSorusunuErtele } from "@/lib/sahipSorusu";
+
+/**
+ * "Ayrı tut" yapılamıyor: cihazdaki ilerlemenin bir kısmı hiçbir hesapta yok (önceki hesabın son ilerlemesi
+ * ya da soru açıkken / "Şimdilik sonra" sonrası oynananlar). Endless Mum'daki metinle aynı.
+ */
+const BEKLEYEN_VAR_METNI =
+  "Bu cihazdaki ilerlemenin bir kısmı henüz hiçbir hesaba yedeklenmedi (önceki hesabın son ilerlemesi ya da bu soru açıkken oynananlar). Ayrı tutmak onu silerdi: bu hesaba ekleyin ya da önceki hesapla girip internete bağlanın.";
 
 export function HesapSahibiSorusu() {
   const [karar, setKarar] = useState(bekleyenKarar);
@@ -20,6 +27,8 @@ export function HesapSahibiSorusu() {
   const { pathname } = useLocation();
   useEffect(() => kararDinle(() => setKarar(bekleyenKarar())), []);
   useEffect(() => sahipSorusuDinle(() => tazele((n) => n + 1)), []);
+  // Soru açıkken cihazda oynandıysa "Ayrı tut" artık yapılamaz: düğme ve açıklama buna göre değişsin.
+  useEffect(() => { kararTazele(); });
 
   if (!karar || sahipSorusuErtelendi() || /^\/oyunlar\/[^/]+/.test(pathname)) return null;
 
@@ -33,7 +42,7 @@ export function HesapSahibiSorusu() {
       toast.success("Bu cihazdaki ilerleme bu hesaba eklendi.");
     } else if (s === "ayri") {
       if (ayriTut(karar.uid)) toast.success("Ayrı tutuldu: bu hesabın ilerlemesi hesaptan geliyor.");
-      else toast.error("Önceki hesabın son ilerlemesi henüz hesaba gönderilmedi; hiçbir şey silinmedi.");
+      else toast.error(BEKLEYEN_VAR_METNI + " Hiçbir şey silinmedi.");
     }
   };
 
@@ -47,14 +56,13 @@ export function HesapSahibiSorusu() {
         <ul className="my-3 list-disc space-y-1 pl-5 text-[12px] leading-snug text-muted-foreground">
           <li><b>Bu hesaba ekle:</b> cihazdaki ilerleme bu hesapla birleşir (aynı çocuksa).</li>
           <li>
-            <b>Ayrı tut:</b> önceki hesabın ilerlemesi kendi hesabında kalır, bu cihazda bu hesabın ilerlemesi açılır
-            (başka çocuksa).
+            <b>Ayrı tut:</b> bu cihazdaki ilerleme silinir, burada bu hesabınki açılır (başka çocuksa). Önceki hesap
+            hâlâ varsa ilerlemesi orada kalır.
           </li>
         </ul>
         {!karar.tam && (
-          <p className="mb-3 rounded-xl bg-muted p-2 text-[12px] font-semibold leading-snug text-foreground">
-            Önceki hesabın son ilerlemesi henüz hesaba gönderilmedi. Ayrı tutmak için önce o hesapla girip internete
-            bağlanın; şimdi ayrı tutulursa o ilerleme kaybolurdu.
+          <p className="mb-3 rounded-xl bg-muted p-2 text-[12px] font-semibold leading-snug text-foreground" data-test="bekleyen-var">
+            {BEKLEYEN_VAR_METNI}
           </p>
         )}
         <div className="flex flex-col gap-2">

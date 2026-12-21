@@ -6,7 +6,7 @@ import * as B from "@/lib/bulutIlerleme";
 import * as K from "@/lib/bulutKayit";
 import { setActiveStudentScope } from "@/data/srs";
 import { oturumDegisti, girisKarari, kararTemizle } from "@/lib/yerelSahip";
-import { uygulamaVerisiniSil } from "@/lib/hesapSilme";
+import { hesabiTamamenSil, uygulamaVerisiniSil } from "@/lib/hesapSilme";
 import { cikisOncesiGonder } from "@/lib/hesap";
 import { getOyunKaydi, oyunBitti } from "@/lib/oyunSonucu";
 import { getYildiz, setYildiz } from "@/lib/bolumYildiz";
@@ -340,5 +340,18 @@ describe("8 · silme sırasında süren işler — korumaların bekçileri", () 
     await B.esitle();
     const satir = bulut.durum.find((r) => r.tur === "yerlesim");
     expect(Object.keys(satir!.veri as object), "kendi satırı ezilmedi").toEqual(["harf-2"]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+describe("üçüncü denetim · hesap silinince oturum internet olmasa da kapanır", () => {
+  it("hesap silindi ama çıkış isteği sunucuya ulaşmadı: oturum yine bu cihazda kapanır (yerelOturumuKapat)", async () => {
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    bulut.fonksiyonVar.add("hesap-sil");
+    bulut.cikisHatasi = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    expect((await hesabiTamamenSil()).ok).toBe(true);
+    expect(bulut.cikislar).toEqual(["local"]);
+    expect(bulut.yerelOturumSilindi, "yerel oturum silindi").toBe(1);
   });
 });

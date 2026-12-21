@@ -78,6 +78,17 @@ const dinleyiciler = new Set<() => void>();
 export function bekleyenKarar(): BekleyenKarar | null { return _bekleyen; }
 /** Yeni karar (yeni giriş): "Şimdilik sonra" ertelemesi sıfırlanır, soru yeniden çıkar. */
 export function kararBekle(uid: string, tam: boolean) { _bekleyen = { uid, tam }; sahipSorusunuAc(); dinleyiciler.forEach((f) => f()); }
+/**
+ * Soru açıkken (ya da "Şimdilik sonra" sonrası) cihazda oynandıysa "Ayrı tut" artık yereli silemez:
+ * `tam`ı şimdiki yerele göre tazele (üçüncü denetim; Endless Mum `sahipCatismasiniTazele` ile aynı).
+ * Değiştiyse haber verir.
+ */
+export function kararTazele() {
+  if (!_bekleyen) return;
+  const k = girisKarari(_bekleyen.uid);
+  const tam = k.tur === "sor" ? k.tam : true;
+  if (tam !== _bekleyen.tam) { _bekleyen = { ..._bekleyen, tam }; dinleyiciler.forEach((f) => f()); }
+}
 export function kararTemizle() { if (_bekleyen) { _bekleyen = null; dinleyiciler.forEach((f) => f()); } }
 export function kararDinle(f: () => void): () => void { dinleyiciler.add(f); return () => { dinleyiciler.delete(f); }; }
 

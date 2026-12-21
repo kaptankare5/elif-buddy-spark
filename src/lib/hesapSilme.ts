@@ -14,6 +14,7 @@
 // Endless Mum verisi" Survival dünyalarını da (Storage `dunya-kayitlari/<uid>/`) siler.
 import { bulutDurumu, bulutIstemcisi, bulutKullanici, bulutSilinirken, sahibiYaz } from "@/lib/bulutIlerleme";
 import { bekleyenKarar, eslenenYereliTemizle } from "@/lib/yerelSahip";
+import { yerelOturumuKapat, type CikisAuth } from "@/lib/cikis";
 
 export type SilinecekUygulama = "elifba" | "endlessmum";
 /**
@@ -101,8 +102,8 @@ export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
       eslenenYereliTemizle();
       sahibiYaz(null);
       bulutKullanici(null);
-      // Hesap sunucuda yok: oturumu yalnız bu cihazda kapat (sunucuya çıkış isteği boşuna).
-      try { await sb.auth?.signOut({ scope: "local" }); } catch { /* */ }
+      // Hesap sunucuda yok: oturumu yalnız bu cihazda kapat; internet gitse de kapanır (`lib/cikis.ts`).
+      if (sb.auth) await yerelOturumuKapat(sb.auth as unknown as CikisAuth);
       return { ok: true };
     } catch (e) { return basarisiz(e); }
   });
