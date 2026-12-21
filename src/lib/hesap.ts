@@ -3,6 +3,7 @@
 // Kullanıcı kararları (plan-2026-12-21-kayit-ve-hesap.md): hesap ZORUNLU DEĞİL, uygulama hesapsız açılır;
 // yeni e-posta kaydı yok. Hesap Endless Mum ile ORTAK (aynı Supabase projesi `oyunlar-ortak`), veri AYRI.
 // Google düğmesi her yerde veli kapısının (`ParentGate`) ARKASINDADIR; bu modül kapıyı kurmaz.
+import { Capacitor } from "@capacitor/core";
 import { bulutDurumu, esitle } from "@/lib/bulutIlerleme";
 
 /** Elif Ba'nın yayın adresi. Supabase → Authentication → URL Configuration izin listesinde olmalı. */
@@ -56,6 +57,11 @@ export function girisDonusYolu(simdi = Date.now()): string | null {
 export async function googleIleGiris(istemci?: OAuthIstemci, donusYolu?: string): Promise<string | null> {
   try {
     girisDonusunuNotEt(donusYolu ?? `${window.location.pathname}${window.location.search}`);
+    // Android uygulaması: sistem tarayıcısında açılır, dönüşü `nativeAuth.ts` kurar (web yolu değişmez).
+    if (!istemci && Capacitor.isNativePlatform()) {
+      await (await import("@/lib/nativeAuth")).startNativeGoogleSignIn();
+      return null;
+    }
     const sb = istemci ?? ((await import("@/integrations/supabase/client")).supabase as unknown as OAuthIstemci);
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: girisDonusAdresi() } });
     return error ? error.message : null;

@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
 import { bulutDinle, bulutDurumu, esitle, silmeSuruyor, tempoHataTuru } from "@/lib/bulutIlerleme";
 import { cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
+import { NATIVE_AUTH_EVENT } from "@/lib/nativeAuth";
 import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
 import { sahipSorusunuAc } from "@/lib/sahipSorusu";
 import { useStudents } from "@/lib/students";
@@ -81,6 +82,17 @@ export function AccountCard() {
   const [, tazele] = useState(0);
   useEffect(() => bulutDinle(() => tazele((n) => n + 1)), []);
   const siliniyor = silmeSuruyor();
+
+  // Uygulamada Google girişi tarayıcı sekmesinde biter; sonuç gelince (ya da hata olursa) düğme yeniden açılsın.
+  useEffect(() => {
+    const g = (e: Event) => {
+      const d = (e as CustomEvent<{ ok: boolean; message?: string }>).detail;
+      setMesgul(false);
+      if (d && !d.ok) toast.error(d.message || "Google girişi tamamlanamadı.");
+    };
+    window.addEventListener(NATIVE_AUTH_EVENT, g);
+    return () => window.removeEventListener(NATIVE_AUTH_EVENT, g);
+  }, []);
 
   const yedekle = async () => {
     setKapi(false);

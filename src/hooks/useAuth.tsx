@@ -3,6 +3,7 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setActiveSrsUser } from "@/data/srs";
 import { oturumDegisti } from "@/lib/yerelSahip";
+import { installNativeAuthListener } from "@/lib/nativeAuth";
 import { yerelOturumuKapat, type CikisAuth } from "@/lib/cikis";
 
 // 🔑 Elif Ba hesabı (21 Aralık 2026): isteğe bağlı, yalnız Google, Endless Mum ile ORTAK hesap.
@@ -27,6 +28,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let disposed = false;
+    // Android uygulaması: Google dönüşü (`com.elifmim.app://auth/callback`) burada oturuma çevrilir; web'de boş.
+    let disposeNativeAuth: (() => void) | undefined;
+    void installNativeAuthListener().then((dispose) => {
+      if (disposed) dispose();
+      else disposeNativeAuth = dispose;
+    });
     const apply = (s: Session | null) => {
       const newUid = s?.user?.id ?? null;
       if (newUid !== prevUidRef.current) {
@@ -43,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => { if (!disposed) setLoading(false); });
     return () => {
       disposed = true;
+      disposeNativeAuth?.();
       sub.subscription.unsubscribe();
     };
   }, []);
