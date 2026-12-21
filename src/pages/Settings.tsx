@@ -134,6 +134,10 @@ const Settings = () => {
             </div>
           </Link>
 
+          {/* Ölçüm Modu ve Aktarım Deneyi araştırma araçlarıdır: mağaza paketinde görünmez, yalnız geliştirmede ve
+              `--mode internal` paketinde (Endless Mum'daki gibi; rotalar yine açılır, yalnız düğme yok). */}
+          {testToolsEnabled() && (
+            <>
           {/* Ölçüm Modu — çocuk hangi harf hallerini önceden biliyor? */}
           <Link
             to="/olcum"
@@ -163,6 +167,8 @@ const Settings = () => {
               </div>
             </div>
           </Link>
+            </>
+          )}
 
           {/* 🧒 KARAKTER — Mim ya da başörtülü Elif (lib/karakter.ts). İlk girişte ana sayfada sorulur,
               burada değişir. Harf Çiftliği ve ElifBa Koşusu bu seçimi kullanır; seviyeye dokunmaz. */}
