@@ -4,6 +4,7 @@ import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { EmojiView } from "@/components/EmojiView";
 import { tasStili } from "./_tas";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { cn } from "@/lib/utils";
 import { useSarsinti } from "@/lib/gameFeel";
 import { gamePool, getGameLang, pickCluster } from "./_shared";
@@ -83,6 +84,8 @@ function alanOlc(b: readonly BoxItem[]): Alan {
 }
 
 const TripleMatchGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   const [lang, setLang] = useState<Lang>(() => getGameLang());
   const [bolum, setBolum] = useState<number>(() => bolumOku());
@@ -272,7 +275,7 @@ const TripleMatchGame = () => {
     <div className="relative min-h-screen overflow-x-hidden">
       <UcluEsleZemin tema={tema} />
       <main className="relative z-10 container mx-auto max-w-xl px-4 pb-8">
-        <PageHeader title={`🔗 ${currentGameTitle("triple", "Üçlü Eşle")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🔗 ${currentGameTitle("triple", "Üçlü Eşle")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-3 grid grid-cols-4 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-topic-blue/40">

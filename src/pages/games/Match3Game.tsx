@@ -4,6 +4,7 @@ import { Volume2 } from "lucide-react";
 import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { EmojiView } from "@/components/EmojiView";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { Buddy, type BuddyPose } from "@/components/Buddy";
 import { playFeedback, playItem, preloadItems } from "@/lib/audio";
 import { cn } from "@/lib/utils";
@@ -114,6 +115,8 @@ function sekerZemin(paletSira: number): React.CSSProperties {
 }
 
 const Match3Game = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   const en = getGameLang() === "en";
 
@@ -765,7 +768,7 @@ const Match3Game = () => {
           80% { transform: scale(1) rotate(-4deg); opacity: 1 } 100% { transform: scale(1.05) rotate(-4deg); opacity: 0 } }
       `}</style>
       <main className="container mx-auto max-w-xl px-3 pb-12">
-        <PageHeader title={`🍬 ${currentGameTitle("match3", "Üçlü Eşleştir")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🍬 ${currentGameTitle("match3", "Üçlü Eşleştir")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         {yetersiz ? (
           <p className="mt-10 rounded-2xl bg-white/85 p-5 text-center font-bold text-muted-foreground shadow-card">

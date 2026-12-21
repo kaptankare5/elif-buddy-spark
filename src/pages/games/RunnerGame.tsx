@@ -5,6 +5,7 @@ import { ipucu } from "@/lib/klavye";
 import { rampa, zorlukAyari, carpmaHakki } from "@/lib/zorluk";
 import { getAge } from "@/lib/age";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playFeedback } from "@/lib/audio";
 import { gamePool, oyunYazisi } from "./_shared";
 import { useAskLayer } from "./_askUI";
@@ -180,6 +181,8 @@ let POP_UID = 1;
 interface Pop { id: number; x: number; y: number; text: string }
 
 const RunnerGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   // Kararlı geri çağrılar (useCallback bağımlılığı olarak `oturum` nesnesi her render'da yenidir).
   const { jeton: oturumJeton, gecerli: oturumGecerli } = oturum;
@@ -1207,7 +1210,7 @@ const RunnerGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-indigo-950 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-6">
-        <PageHeader title={`🚀 ${currentGameTitle("runner", "Uzay Savaşı")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🚀 ${currentGameTitle("runner", "Uzay Savaşı")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-2 grid grid-cols-4 gap-2 text-center">
           <div className="rounded-xl bg-card p-1.5 shadow-soft border-2 border-success/30">

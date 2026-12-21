@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { useSecenekTuslari, usePcMi } from "@/lib/klavye";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { useSarsinti } from "@/lib/gameFeel";
@@ -57,6 +58,8 @@ function buildBox(
 }
 
 const SorterGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   const [mode] = useGameMode();
   const isSuper = mode === "super";
@@ -235,7 +238,7 @@ const SorterGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-success/15 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`📦 ${currentGameTitle("sorter", "Kutu Boşalt")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`📦 ${currentGameTitle("sorter", "Kutu Boşalt")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-primary/30">

@@ -14,6 +14,7 @@ import { AKSIYON_TEMPOSU, UyarlanirDpr, mobilKalite } from "./_perf";
 import * as THREE from "three";
 import { KART_TUVAL_AGIRLIK, KART_TUVAL_FONT, kartFontuHazir, kartFontunuYukle, ozelYuzCiz, ozelYuzCoz } from "@/lib/kartYuzu";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback, gurultuDongusu, type SurekliSes } from "@/lib/audio";
 import { gamePool, getGameLang, pickWrongs, shuffle } from "./_shared";
 import { useAskLayer } from "./_askUI";
@@ -1234,6 +1235,8 @@ function Director({ sim, entsRef, worldRef, gateActive, onSpawnGate, onSpawnRow,
 // ================= oyun sayfası =================
 
 const SubwayGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const [mode] = useGameMode();
   const isSuper = mode === "super";
 
@@ -1753,7 +1756,7 @@ const SubwayGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-sky-100 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`🏃 ${currentGameTitle("subway", "ElifBa Koşusu")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🏃 ${currentGameTitle("subway", "ElifBa Koşusu")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
         {/* 🎚️ Ayar paneli düğmesi — yalnız yönetici / test araçları; oyun alanının DIŞINDA (alanın parmak
             olayları kaydırma ve kenar dokunuşu sayılır, düğmeye basmak şerit değiştirmesin). */}
         <AyarDugmesi oyun="subway" konum="left-2 top-[92%]" />

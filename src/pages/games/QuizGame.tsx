@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useOyunOturumu } from "@/lib/oyunOturumu";
 import { useSecenekTuslari, usePcMi } from "@/lib/klavye";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playFeedback, tone } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { Volume2, Eye, Sprout } from "lucide-react";
@@ -46,6 +47,8 @@ const SIK_RENK = [
 ];
 
 const QuizGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   const ask = useAskLayer();
   // Arka arkaya doğru — juice sesi her seferinde tizleşir (Mario para kuralı).
@@ -136,7 +139,7 @@ const QuizGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-secondary/40 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`⚡ ${currentGameTitle("quiz", "Hızlı Quiz")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`⚡ ${currentGameTitle("quiz", "Hızlı Quiz")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-card p-3 text-center shadow-card border-2 border-warning/30">

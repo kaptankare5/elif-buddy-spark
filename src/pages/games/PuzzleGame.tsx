@@ -1,6 +1,7 @@
 import { currentGameTitle } from "./gameCopy";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback } from "@/lib/audio";
 import { gamePool, oyunYazisi, shuffle } from "./_shared";
 import { useAge } from "@/lib/age";
@@ -73,6 +74,8 @@ function gridForAge(age: number | null, z: Zorluk = getZorluk()): number {
 }
 
 const PuzzleGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const [age] = useAge();
   const N = gridForAge(age);
 
@@ -163,7 +166,7 @@ const PuzzleGame = () => {
     <div className="relative isolate flex min-h-[100dvh] flex-col">
       <MasaSahnesi />
       <main className="container mx-auto flex max-w-xl flex-1 flex-col px-4 pb-6">
-        <PageHeader title={`🧩 ${currentGameTitle("puzzle", "Yapboz")}`} backTo="/oyunlar" centered onReset={startNew} />
+        <PageHeader title={`🧩 ${currentGameTitle("puzzle", "Yapboz")}`} backTo="/oyunlar" centered onReset={startNew} tamEkran />
 
         <div className="flex flex-1 flex-col justify-center pb-[6vh]">
         <div className="mb-3 flex items-center justify-between text-sm font-bold">

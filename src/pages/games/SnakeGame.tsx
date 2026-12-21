@@ -6,6 +6,7 @@ import { rampa } from "@/lib/zorluk";
 import { sfx, titre } from "@/lib/juice";
 import { EmojiView } from "@/components/EmojiView";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback } from "@/lib/audio";
 import { gamePool, shuffle, pickWrongs, oyunYazisi } from "./_shared";
 import { useAskLayer } from "./_askUI";
@@ -169,6 +170,8 @@ function kuyrukOlcek(i: number, n: number): number {
 }
 
 const SnakeGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   // `oturum` her çizimde yeni nesne; `zamanla` kararlı (tık döngüsü yeniden kurulmasın).
   const { zamanla } = oturum;
@@ -513,7 +516,7 @@ const SnakeGame = () => {
       </div>
 
       <main className="container mx-auto max-w-xl px-3 flex-1 flex flex-col min-h-0 relative z-10">
-        <PageHeader title={`🐍 ${currentGameTitle("snake", "Yılan")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🐍 ${currentGameTitle("snake", "Yılan")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-2 grid grid-cols-3 gap-2 text-center shrink-0">
           <div className="rounded-2xl bg-white/90 backdrop-blur p-2 shadow-card border-2 border-success/40">

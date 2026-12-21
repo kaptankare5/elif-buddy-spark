@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Link } from "react-router-dom";
 import { EmojiView } from "@/components/EmojiView";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { InGameQuiz } from "@/components/InGameQuiz";
 import { soruIzni, soruSoruldu } from "@/lib/soruTemposu";
 import { playItem, playFeedback } from "@/lib/audio";
@@ -88,6 +89,8 @@ function izgaraStili(kartSayisi: number, superMi: boolean): CSSProperties {
 }
 
 const MemoryGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const [mode] = useGameMode();
   const isSuper = mode === "super";
   /** Gecikmeli işler oturuma bağlı: "Tekrar" ve yeni tahta eski zamanlayıcıları ve bekleyen sesi iptal eder. */
@@ -299,7 +302,7 @@ const MemoryGame = () => {
       <style>{HAFIZA_CSS}</style>
       <HafizaSahne />
       <main className="container relative z-10 mx-auto flex max-w-xl flex-1 flex-col px-4 pb-10">
-        <PageHeader title={`🧠 ${currentGameTitle("memory", "Hafıza Harfleri")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🧠 ${currentGameTitle("memory", "Hafıza Harfleri")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         {sesliEslestirme && (
           <p className="mb-3 rounded-2xl border-2 border-info/40 bg-info/10 px-3 py-2 text-center text-xs font-bold text-foreground">

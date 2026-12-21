@@ -6,6 +6,7 @@ import { rampa, zorlukAyari, carpmaHakki } from "@/lib/zorluk";
 import { getAge } from "@/lib/age";
 import { sfx, titre } from "@/lib/juice";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback } from "@/lib/audio";
 import { gamePool, shuffle, pickWrongs, oyunYazisi } from "./_shared";
 import { useAskLayer } from "./_askUI";
@@ -72,6 +73,8 @@ interface Letter {
 let UID = 1;
 
 const FlappyGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   // ⚠️ Burada harfin kendisi ÇARPIŞMA ALANI. Yazılı modda kutu genişlemek
   // zorunda (bir ada 14% yetmiyor); o yüzden çarpışma testi yatayda
@@ -402,7 +405,7 @@ const FlappyGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-info/15 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`🐤 ${currentGameTitle("flappy", "Uçan Kuş")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🐤 ${currentGameTitle("flappy", "Uçan Kuş")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         <div className="mb-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl bg-card p-2 shadow-soft border-2 border-success/30">

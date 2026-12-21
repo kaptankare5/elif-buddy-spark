@@ -7,6 +7,7 @@ import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
 import { sfx, titre } from "@/lib/juice";
 import { PageHeader } from "@/components/PageHeader";
+import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playFeedback } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { useSarsinti } from "@/lib/gameFeel";
@@ -36,6 +37,8 @@ const COLORS = ["bg-topic-pink", "bg-topic-blue", "bg-topic-orange", "bg-topic-p
 const DUGUM = ["border-b-topic-pink", "border-b-topic-blue", "border-b-topic-orange", "border-b-topic-purple", "border-b-success", "border-b-warning"];
 
 const BalloonGame = () => {
+  // Tam ekran düğmesi başlıkta (kullanıcı, 21 Aralık 2026: her oyunda isteyen tam ekran oynasın). Çıkınca kapanır.
+  useTamEkranYasami();
   const oturum = useOyunOturumu();
   const ask = useAskLayer();
   const [mode] = useGameMode();
@@ -233,7 +236,7 @@ const BalloonGame = () => {
   return (
     <div className="min-h-screen bg-gradient-to-b from-info/20 to-background">
       <main className="container mx-auto max-w-xl px-4 pb-16">
-        <PageHeader title={`🎈 ${currentGameTitle("balloon", "Balon Patlatma")}`} backTo="/oyunlar" centered onReset={reset} />
+        <PageHeader title={`🎈 ${currentGameTitle("balloon", "Balon Patlatma")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         {dalgaBitti && !oyunBittiMi && (
           <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background/70 backdrop-blur-sm p-4">
