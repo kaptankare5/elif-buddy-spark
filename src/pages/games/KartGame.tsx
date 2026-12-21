@@ -78,11 +78,10 @@ import {
   oyuncuHalkasiDokusu,
   katmanTuvali, pikselle,
 } from "./_kartDoku";
-import { karakterAtlasi, kartKabugu, plastik, tekerGeometrileri, direksiyonDugumu, direksiyonCevir, BOT_COLORS, PLAYER_COLOR } from "./_kartModel";
-import { oyuncuKabugu } from "./_kartSurucu";
-import { oyuncuKarakteri, oyunSecimi } from "@/lib/dolap";
-import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
-import { botKadrosu } from "./_kartBotlar";
+import { karakterAtlasi, plastik, tekerGeometrileri, direksiyonCevir } from "./_kartModel";
+import { yarisciModeli } from "./_kartSurucu";
+import { oyuncuKarakteri } from "@/lib/dolap";
+import { yarisKadrosu, type KadroBot } from "./_kartBotlar";
 import { bukumEkle } from "./_kartBukum";
 import { dioramaKur } from "./_kartDiorama";
 import { dokuSirasi, isitmaCizimi } from "./_sahneHazirlik";
@@ -399,6 +398,8 @@ const KartGame = () => {
     tur: 0,
     /** Botların bu turdaki yeri (0..1; öndeki 1'e, geride kalan 0'a yaslanır). */
     botlar: [] as number[],
+    /** Botların kart renkleri (şeritteki noktalar; kadrodan, yedek botun kendi rengi). */
+    botRenk: [] as number[],
     /** Kapı sonuçları (bu tur): null = henüz geçilmedi. */
     kapilar: [] as (boolean | null)[],
     para: 0,
@@ -490,7 +491,7 @@ const KartGame = () => {
     powerRef.current = null;
     setPower(null);
     setActivePower(null);
-    setHud({ place: 1, lap: 1, pct: 0, kmh: 0, correct: 0, wrong: 0, tur: 0, botlar: [], kapilar: [], para: 0 });
+    setHud({ place: 1, lap: 1, pct: 0, kmh: 0, correct: 0, wrong: 0, tur: 0, botlar: [], botRenk: [], kapilar: [], para: 0 });
     paraRef.current = 0;
     turBasiRef.current = performance.now();
     enIyiTurRef.current = null;
@@ -1160,7 +1161,7 @@ const KartGame = () => {
       new THREE.Matrix4().makeRotationZ(Math.PI / 2).multiply(new THREE.Matrix4().makeScale(ws, 1, ws)));
     const auraGeo = keep(new THREE.SphereGeometry(2.6, 12, 8));
 
-    const makeRacer = (id: number, name: string, color: number, isPlayer: boolean, homeU: number, ortu?: number): Racer => {
+    const makeRacer = (id: number, name: string, isPlayer: boolean, homeU: number, bot?: KadroBot): Racer => {
       const group = new THREE.Group();
       const body = new THREE.Group();
       // ⚠️ KABUK AYRI DÜĞÜM: gövde eğimi (drift) YALNIZ buna uygulanır.
@@ -1176,20 +1177,17 @@ const KartGame = () => {
       // ⚠️ MODELİN ÖNÜ +Z'DİR. `Object3D.lookAt` kamera OLMAYAN nesnelerde
       // yerel **+Z** eksenini hedefe çevirir (kameralarda −Z). Model −Z'ye
       // bakacak şekilde kurulduğunda araç bütün yarışı geri geri gidiyordu.
-      // Oyuncunun sürücüsü dolaptaki ÇOCUKTUR: Mim ya da başörtülü Elif, Parti'yle aynı işlevden (`oyuncuKarakteri`,
-      // `_kartSurucu.ts`); botlarınki kasklı figür, kız botta kaskın altında başörtüsü (`ortu`).
-      const tanim = isPlayer ? oyuncuKarakteri() : null;
-      const kabuk = tanim ? oyuncuKabugu(color, id, tanim) : kartKabugu(color, id, { ortu });
-      keep(kabuk.geo);
-      shell.add(new THREE.Mesh(kabuk.geo, bodyMat));
-      // Direksiyon yalnız OYUNCUDA ayrı düğüm (kamera onu görür, döner); çocuğun elleri direksiyonla döner (köşe rengi).
-      // Kartın malzemesini paylaşır: güç ışığı elleri de yakar, ten yüzle aynı tonda (ayrı çizim çağrısı yine bir).
-      let wheelRing: THREE.Object3D | null = null;
-      if (tanim) {
-        const simit = direksiyonDugumu(bodyMat, tanim.ten);
-        keep(simit.geometry);
-        wheelRing = simit;
-        shell.add(simit);
+      // Oyuncunun sürücüsü dolaptaki ÇOCUKTUR: Mim ya da başörtülü Elif, Parti'yle aynı işlevden (`oyuncuKarakteri`);
+      // botlarınki kasklı figür, kız botta kaskın altında başörtüsü. Model `yarisciModeli`nden (`_kartSurucu.ts`, bekçi
+      // `kartBot.test.ts`): direksiyon yalnız OYUNCUDA ayrı düğüm, çocuğun elleri onunla döner; kartın malzemesini
+      // paylaşır (güç ışığı elleri de yakar, ayrı çizim çağrısı yine bir).
+      const model = yarisciModeli(id, isPlayer || !bot ? { oyuncu: oyuncuKarakteri() } : { bot }, bodyMat);
+      keep(model.kabuk);
+      shell.add(new THREE.Mesh(model.kabuk, bodyMat));
+      const wheelRing: THREE.Object3D | null = model.direksiyon;
+      if (model.direksiyon) {
+        keep(model.direksiyon.geometry);
+        shell.add(model.direksiyon);
       }
       // ⚠️ İKİ KATLI TEKERLEK: göbek (hub) YALNIZ direksiyonu (Y), çocuğu olan
       // tekerlek YALNIZ yuvarlanmayı (X) döndürür. Tek düğümde toplanınca
@@ -1250,7 +1248,7 @@ const KartGame = () => {
       };
     };
 
-    const racers: Racer[] = [makeRacer(0, kartMetni("sen"), PLAYER_COLOR, true, 0)];
+    const racers: Racer[] = [makeRacer(0, kartMetni("sen"), true, 0)];
     // Başlangıç ızgarası: oyuncu ORTADA, botlar ÖNÜNDE üç sıra (MKW'de de
     // çocuk grubun içinden başlar; doğru cevabın turbosuyla öne geçer).
     // ⚠️ Botları oyuncunun ARKASINA dizmek kamerayı doldurup oyuncuyu
@@ -1258,10 +1256,12 @@ const KartGame = () => {
     const IZGARA: Array<[number, number]> = [
       [5, -0.32], [5, 0.32], [5, -0.68], [5, 0.68], [11, 0], [11, -0.5], [11, 0.5], [17, -0.25], [17, 0.25],
     ];
-    const botlar = botKadrosu(OYUNCU_GORUNUMLERI[oyunSecimi()].ad, RACERS - 1);
+    // Rakipler: oyuncunun adını taşıyan bot olmaz, kız botlar başörtülü, her botun kendi kart rengi (`_kartBotlar.ts`).
+    const botlar = yarisKadrosu(RACERS - 1);
+    const botRenkleri = botlar.map((b) => b.renk);
     for (let i = 0; i < RACERS - 1; i++) {
       const [ds, uk] = IZGARA[i];
-      const r = makeRacer(i + 1, botlar[i].ad, BOT_COLORS[i], false, uk * ROAD_HALF, botlar[i].ortu);
+      const r = makeRacer(i + 1, botlar[i].ad, false, uk * ROAD_HALF, botlar[i]);
       r.s = wrapS(ds);
       racers.push(r);
     }
@@ -2448,6 +2448,7 @@ const KartGame = () => {
           wrong: statsRef.current.wrong,
           tur: turOrani(player),
           botlar: racers.filter((r) => !r.isPlayer).map(turOrani),
+          botRenk: botRenkleri,
           kapilar: gates.map((g) => g.dogru),
           para: paraRef.current,
         });
@@ -2632,7 +2633,7 @@ const KartGame = () => {
               })}
               {hud.botlar.map((f, i) => (
                 <span key={i} className="absolute top-[27px] h-1.5 w-1.5 -translate-x-1/2 rounded-full ring-1 ring-white"
-                  style={{ left: `calc(1rem + (100% - 2rem) * ${f})`, background: `#${BOT_COLORS[i].toString(16).padStart(6, "0")}` }} />
+                  style={{ left: `calc(1rem + (100% - 2rem) * ${f})`, background: `#${(hud.botRenk[i] ?? 0x888888).toString(16).padStart(6, "0")}` }} />
               ))}
               <span className="absolute top-[18px] flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-white bg-success text-[13px] shadow"
                 style={{ left: `calc(1rem + (100% - 2rem) * ${hud.tur})` }}>🏎️</span>

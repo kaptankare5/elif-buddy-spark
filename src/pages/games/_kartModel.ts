@@ -1,4 +1,4 @@
-// 🏎️ KELİME YARIŞI — BLOK KART + SÜRÜCÜ (oyuncak figür).
+// 🏎️ ELİFBÂ YARIŞI — BLOK KART + SÜRÜCÜ (oyuncak figür).
 //
 // Görsel dil: Minecraft'ın kutu gövdesi + Zelda EoW'un oyuncak figürü.
 //  · Her parça bir KUTU (eğri yok); tek bir 32×16 atlas: solda "oyuncak
@@ -117,10 +117,13 @@ export const SAC = [0x7a4a2e, 0xf2c14e, 0x3b2f4f, 0xc0562f, 0x5a3825, 0xe8a87c, 
  * (±0.66, alt 2.58, ön 0.32) dışında ya da içinde kalacak, hiçbir yüzle aynı düzleme düşmeyecek biçimde seçildi
  * (titreme bekçisi `kartBot.test.ts`). ⚠️ AYNI RENKTE de olsa iki örtü yüzü aynı düzleme düşmez: atlasın pah çerçevesi
  * her yüze kendi boyunda gerilir, üst üste binen iki aynı renk yüz çizgili titrer (ilk denemede yan parça ile boyun
- * parçasının dış yüzü ±0.64'te böyle titredi; bant, yan ve boyun parçasının önü bu yüzden 0.46 / 0.45 / 0.47).
+ * parçasının dış yüzü ±0.64'te böyle titredi; bant, yan ve boyun parçasının önü bu yüzden 0.40 / 0.45 / 0.47).
+ * ⚠️ ÖRTÜ KASKIN ALTINDA: alın bandı eskiden kaskın önünden 14 cm taşıyor, kaskın tepesine kadar çıkıyordu; önden örtü
+ * kaskın ÜSTÜNE giyilmiş okunuyordu (denetçi, 21 Aralık 2026). Bant artık ince ve alçak (y 2.68–3.00, ön 0.40), üstünü
+ * kız botta kaskın ön siperi (`kartKabugu`, ön 0.48) örter: önden bakınca kask → bant → yüz sırası.
  */
 function basortusu(Y: KutuYapici, ortu: THREE.Color) {
-  Y.kutu(0, 2.915, 0.38, 1.3, 0.39, 0.16, ortu);                // alın bandı (kaskın önünde, gözlerin üstünde)
+  Y.kutu(0, 2.84, 0.35, 1.27, 0.32, 0.1, ortu);                 // alın bandı (kaskın siperinin altında, gözlerin üstünde)
   for (const sx of [-1, 1]) Y.kutu(sx * 0.61, 2.44, -0.205, 0.06, 1.32, 1.31, ortu);   // yüzün yanları, kulak, ense yanı
   Y.kutu(0, 1.805, -0.215, 1.3, 0.29, 1.37, ortu);              // boyun ve çene altı, omza iner
 }
@@ -166,6 +169,8 @@ export function kartKabugu(renkHex: number, no: number, o: { surucu?: boolean; o
     // Ense tepeden 2 cm DAR: aynı genişlikte yan yüzleri tepeninkiyle aynı düzlemdeydi; renk aynı olsa da atlasın pahı
     // her yüze kendi boyunda gerildiği için çizgili titriyordu (bekçi `kartBot.test.ts`, dokulu tarama).
     Y.kutu(0, 2.62, -0.92, 1.3, 0.5, 0.2, govde);                   // kask (ense)
+    // Kız botta kaskın ön siperi alın bandının önüne iner: örtü kaskın ALTINDA okunur (`basortusu`).
+    if (ortu) Y.kutu(0, 3.04, 0.35, 1.31, 0.16, 0.26, govde);       // kask (ön siper)
     Y.kutu(0, 3.24, -0.3, 0.36, 0.3, 0.36, new THREE.Color(0xfff7ed));  // ponpon
     for (const sx of [-1, 1]) Y.kutu(sx * 0.66, 2.42, -0.25, 0.14, 0.42, 0.42, new THREE.Color(0xfff7ed));  // kulaklık
   } else {

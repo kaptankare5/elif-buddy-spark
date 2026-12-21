@@ -17,7 +17,8 @@
 import * as THREE from "three";
 import { partiKarakterKur, partiKarakterOrtak, KOL_EL_Y, type PartiKarakterTanim } from "./_partiKarakter";
 import { BlokYigin } from "./_partiBlok";
-import { kartKabugu, DIREKSIYON, ATLAS_DUZ_UV as ATLAS_UV } from "./_kartModel";
+import { kartKabugu, direksiyonDugumu, DIREKSIYON, PLAYER_COLOR, ATLAS_DUZ_UV as ATLAS_UV } from "./_kartModel";
+import type { KadroBot } from "./_kartBotlar";
 
 /** Kalçanın kartın yerelindeki yeri (koltuk); eski figürün gövdesiyle aynı yer. */
 export const KOLTUK = { y: 1.0, z: -0.3 } as const;
@@ -144,4 +145,17 @@ export function kabugaKat(kabuk: THREE.BufferGeometry, surucu: THREE.BufferGeome
   kabuk.dispose();
   surucu.dispose();
   return geo;
+}
+
+/**
+ * Bir yarışçının modeli: oyun (`KartGame.makeRacer`) ve bekçi (`kartBot.test.ts`) bunu çağırır, bağlantı tek yerde.
+ * Oyuncu: kendi kartı (yeşil) + dolaptaki çocuk + elleri (çocuğun teniyle) tutan direksiyon. Bot: kadrodaki kart rengi,
+ * kız botta başörtüsü (`ortu` kabuğa geçer). Direksiyon verilen malzemeyi (kartın malzemesi) kullanır.
+ */
+export function yarisciModeli(no: number, kim: { oyuncu: PartiKarakterTanim } | { bot: KadroBot }, mat: THREE.Material):
+  { kabuk: THREE.BufferGeometry; direksiyon: THREE.Mesh | null; renk: number } {
+  if ("oyuncu" in kim) {
+    return { kabuk: oyuncuKabugu(PLAYER_COLOR, no, kim.oyuncu).geo, direksiyon: direksiyonDugumu(mat, kim.oyuncu.ten), renk: PLAYER_COLOR };
+  }
+  return { kabuk: kartKabugu(kim.bot.renk, no, { ortu: kim.bot.ortu }).geo, direksiyon: null, renk: kim.bot.renk };
 }
