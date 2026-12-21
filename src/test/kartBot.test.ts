@@ -115,7 +115,8 @@ describe("🧕 kız adlı botlar başörtülü", () => {
         const kask = renkli(ks, b.renk).map((k) => k.kutu).filter((k) => k.min.y >= B.min.y);
         const kaskOn = Math.max(...kask.map((k) => k.max.z));
         const gozY = satir(8);
-        for (const o of renkli(ks, b.ortu!).map((k) => k.kutu)) {
+        // Baş kutusu sayılmaz: yanları örtü renginde ama önü yüzdür.
+        for (const o of renkli(ks, b.ortu!).filter((k) => !k.yuzlu).map((k) => k.kutu)) {
           expect(o.max.z < kaskOn, `${b.ad}: örtü kaskın önünden taşıyor (${o.max.z.toFixed(2)} ≥ ${kaskOn.toFixed(2)})`).toBe(true);
           if (o.max.y <= gozY || o.max.z <= B.max.z) continue;
           const ortulu = kask.some((k) => k.max.z > o.max.z && k.min.y <= o.max.y && o.max.y <= k.max.y);
