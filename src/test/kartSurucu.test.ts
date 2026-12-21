@@ -170,7 +170,11 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
     expect(duz.angleTo(ust(-MAX_LOCK)), "direksiyon tam dönüşte yeterince dönmüyor").toBeGreaterThan(0.25);
   });
 
-  it("eller iki yan tutamacın ortasında, sol-sağ ayna simetrik; kollar ortada buluşmaz; her açıda el tutamaçta, kolla arasında boşluk yok", () => {
+  // ⚠️ KOL SABİT, EL DİREKSİYONLA DÖNER: düz gidişte kol elin ortasına uzanır (yen ele 1.7 cm), tam dönüşte el yay
+  // çizip kolun ucundan en çok 4.7 cm ayrılır (ölçüldü, 21 Aralık 2026). Eli büyütmek boşluğu kapatıyordu (0.28'de
+  // 2.6 cm) ama el çantanın askısına giriyordu; kolu direksiyonla döndürmek ayrı iş. Sınır ölçümün hemen üstünde: boşluk
+  // büyürse bekçi kırılır.
+  it("eller iki yan tutamacın ortasında, sol-sağ ayna simetrik; kollar ortada buluşmaz; her açıda el tutamaçta, kolun ucundan en çok 4.8 cm ayrı", () => {
     for (const [ad, tn] of TANIMLAR) {
       const { geo, eller } = surucuGeometrisi(tn);
       // Kolların ulaştığı yer: biri sağda biri solda, ayna simetrik.
@@ -199,10 +203,10 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
           const c = V(y.merkez!);
           // El bir tutamacı kavrar: elin ortası direksiyonun bir parçasının içinde.
           expect(tutamaclar.some((k) => icinde(c, k)), `${ad} (dönüş ${steer}): el direksiyonu tutmuyor`).toBe(true);
-          // Aynı yandaki kolun yeni elden kopmaz.
+          // Aynı yandaki kolun yeni elden kopmaz (yukarıdaki not: kol sabit, el döner; sınır ölçüme göre).
           const i = Math.sign(c.x) === Math.sign(eller[0].x) ? 0 : 1;
           const bosluk = Math.min(...noktalar(yenler[i]).map((p) => kutuyaUzaklik(p, y)));
-          expect(bosluk, `${ad} (dönüş ${steer}): kol ile el arası boşluk`).toBeLessThan(0.05);
+          expect(bosluk, `${ad} (dönüş ${steer}): kol ile el arası boşluk`).toBeLessThan(0.048);
           if (steer === 0) expect(eller[i].distanceTo(c), `${ad}: kol elin yerine uzanmıyor`).toBeLessThan(0.05);
         }
       }
