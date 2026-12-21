@@ -1,0 +1,76 @@
+# Elif Ba — iOS derlemesi ve TestFlight'a yükleme (Codemagic ücretsiz plan: ayda sınırlı macOS dakikası; kalan dakika
+# panoda görünür). Endless Mum'un codemagic.yaml'ı ile aynı kalıp.
+# Kullanıcının panoda yapacakları adım adım: docs/apple-yayin.md
+#
+# ⚠️ Bu dosyada ANAHTAR YOK. Gizli değerler Codemagic'teki "environment group"lardan okunur; burada yalnız adları
+# yazılıdır:
+#   app_store_baglanti  → APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER,
+#                         APP_STORE_CONNECT_PRIVATE_KEY, CERTIFICATE_PRIVATE_KEY (Endless Mum'dakiyle AYNI değerler)
+#   elifba_ios          → APP_STORE_APPLE_ID (App Store Connect → Uygulama Bilgileri → "Apple ID", rakamlardan oluşan
+#                         uygulama numarası; gizli değil. Yoksa derleme numarası Codemagic sayacından alınır),
+#                         VITE_APPLE_GIRIS ("ios" yazılınca Apple ile giriş düğmesi açılır; Supabase'de Apple
+#                         sağlayıcısı açılmadan YAZILMAZ)
+#
+# Supabase adresi ve herkese açık anahtarı depodaki .env'den gelir. Uygulamada ödeme yok, ödeme anahtarı da yok.
+# Derleme yalnız elle başlatılır (tetikleyici yok): ücretsiz dakikalar boşa gitmesin.
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      groups:
+        - app_store_baglanti
+        - elifba_ios
+      vars:
+        BUNDLE_ID: com.elifmim.app
+        XCODE_PROJECT: ios/App/App.xcodeproj
+        XCODE_SCHEME: App
+      node: 22
+      xcode: latest
+    cache:
+      cache_paths:
+        - $HOME/.npm
+    scripts:
+      - name: Paketleri kur
+        script: npm ci --progress=false
+      - name: Web derlemesi ve iOS projesine kopyalama
+        # vite build + npx cap sync ios (package.json → cap:ios)
+        script: npm run cap:ios
+      - name: Anahtar zinciri
+        script: keychain initialize
+      - name: İmza dosyaları (App Store dağıtımı)
+        # App Store Connect API anahtarı ortam grubundan okunur; sertifika ve profil yoksa oluşturulur.
+        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Sertifikayı anahtar zincirine ekle
+        script: keychain add-certificates
+      - name: Xcode projesine imza ayarları
+        script: xcode-project use-profiles
+      - name: Derleme numarası
+        # TestFlight aynı numarayı ikinci kez kabul etmez. Numara = TestFlight'taki SON numara + 1 (başka bir yoldan,
+        # ör. Xcode'dan, yüklenmiş derleme de sayılır). Okunamazsa (ilk derleme, APP_STORE_APPLE_ID yok, ağ) Codemagic
+        # sayacı. İkisinden büyüğü alınır: sayaç sıfırlansa da numara geri gitmez.
+        script: |
+          set -e
+          SON=0
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            SON=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tail -n 1 || true)
+          fi
+          case "$SON" in ''|*[!0-9]*) SON=0 ;; esac
+          YENI=$((SON + 1))
+          SAYAC=${BUILD_NUMBER:-0}
+          if [ "$SAYAC" -gt "$YENI" ]; then YENI=$SAYAC; fi
+          echo "TestFlight son numara: $SON → yeni derleme numarası: $YENI"
+          cd ios/App
+          agvtool new-version -all "$YENI"
+      - name: IPA derle
+        script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true
