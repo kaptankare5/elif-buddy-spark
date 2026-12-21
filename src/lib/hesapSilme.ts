@@ -12,7 +12,7 @@
 // ⚠️ İstemci Endless Mum'daki `src/lib/hesapSilme.ts` ile AYNI sözleşmeyi konuşur: Edge Function
 // `{ onay: "HESABI_SIL" }` gövdesi ister (yoksa 400, hiçbir şey silinmez), cevabında `ok` arar; "yalnız
 // Endless Mum verisi" Survival dünyalarını da (Storage `dunya-kayitlari/<uid>/`) siler.
-import { bulutDurumu, bulutIstemcisi, bulutKullanici, bulutSilinirken, sahibiYaz } from "@/lib/bulutIlerleme";
+import { bulutDurumu, bulutIstemcisi, bulutKullanici, bulutSilinirken, sahibiYaz, yerelSahibi } from "@/lib/bulutIlerleme";
 import { bekleyenKarar, eslenenYereliTemizle } from "@/lib/yerelSahip";
 import { yerelOturumuKapat, type CikisAuth } from "@/lib/cikis";
 
@@ -24,8 +24,10 @@ export type SilinecekUygulama = "elifba" | "endlessmum";
  *  · `yarim`      — Endless Mum ilerlemesi silindi ama Survival dünyaları silinemedi (yeniden denenebilir).
  *  · hiçbiri      — sunucu başka hata verdi ya da ulaşılamadı: ne kadarının silindiği bilinmez, cihazdaki
  *                   veriye dokunulmadı.
+ * `yerelSilindi` (yalnız Elif Ba verisi ve hesabın tamamı silinince): bu cihazdaki ilerleme de silindi mi.
+ * Silme sürerken oturum kapanıp yerel veri başka hesabın olduysa false (ona dokunulmaz).
  */
-export interface SilmeSonucu { ok: boolean; hata?: string; kurulmamis?: boolean; karar?: boolean; yarim?: boolean }
+export interface SilmeSonucu { ok: boolean; hata?: string; kurulmamis?: boolean; karar?: boolean; yarim?: boolean; yerelSilindi?: boolean }
 
 /** Edge Function'ın beklediği onay (kazara çağrıya karşı); Endless Mum `functions/hesap-sil` ile AYNI. */
 export const HESAP_SIL_ONAY = "HESABI_SIL";
@@ -59,6 +61,12 @@ const basarisiz = (e: unknown): SilmeSonucu => {
 /** Oturum var ama cihazdaki verinin sahibi sorusu bekliyor mu? (O zaman eşitleme kapalı, `uid` yok.) */
 const girisYok = (): SilmeSonucu =>
   bekleyenKarar() ? { ok: false, hata: "hesap sorusu cevaplanmadı", karar: true } : { ok: false, hata: "giriş yok" };
+/**
+ * Sunucu sildikten sonra cihazdaki veri silinen hesabın mı? Oturum silme sürerken kapanmış olabilir
+ * (Endless Mum `47d04afe`): yerel veri silinen hesabınsa yine temizlenir (yoksa aynı hesapla yeniden
+ * girişte silinen veri hesaba geri giderdi). Başka hesabınsa dokunulmaz.
+ */
+const yerelSilinenHesabin = (uid: string): boolean => bulutDurumu().uid === uid || yerelSahibi()?.uid === uid;
 
 /** Yalnız bir uygulamanın hesaptaki verisini sil. Hesap durur. */
 export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<SilmeSonucu> {
@@ -72,7 +80,11 @@ export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<Silme
   const calistir = async (): Promise<SilmeSonucu> => {
     try {
       try { await sunucudanSil(); } catch (e) { return basarisiz(e); }
-      if (app === "elifba") { eslenenYereliTemizle(); return { ok: true }; }
+      if (app === "elifba") {
+        if (!yerelSilinenHesabin(uid)) return { ok: true, yerelSilindi: false };
+        eslenenYereliTemizle();
+        return { ok: true, yerelSilindi: true };
+      }
       // Survival dünyaları SQL'in ulaşamadığı depodadır: hesaptaki ilerleme silindikten SONRA silinir
       // (Endless Mum'daki sıra). Düşerse söylenir; yeniden denemek zararsız.
       const d = await survivalDunyalariniSil(uid);
@@ -86,10 +98,11 @@ export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<Silme
 
 /**
  * Hesabın tamamını sil (iki uygulamanın verisi + Survival dünyaları + hesap; sunucuda Edge Function).
- * Başarılıysa cihazdaki eşitlenen Elif Ba verisi de silinir ve oturum bu cihazda kapanır.
+ * Başarılıysa cihazdaki eşitlenen Elif Ba verisi de silinir (silinen hesabınsa) ve oturum bu cihazda kapanır.
  */
 export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
-  if (!bulutDurumu().uid) return girisYok();
+  const uid = bulutDurumu().uid;
+  if (!uid) return girisYok();
   // Doğrulama silmesi yok: hesap silindiyse geç varan yazma da (yabancı anahtar) tutunamaz.
   return bulutSilinirken(async () => {
     try {
@@ -99,12 +112,13 @@ export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
       if (error) return basarisiz(error);
       const d = data as { ok?: boolean; hata?: string } | null;
       if (!d?.ok) return { ok: false, hata: d?.hata ?? "sunucu onay vermedi" };
-      eslenenYereliTemizle();
-      sahibiYaz(null);
+      // Sahip kaydı da yalnız silinen hesabınsa unutulur: başka hesabınsa o hesabın kalır.
+      const kendi = yerelSilinenHesabin(uid);
+      if (kendi) { eslenenYereliTemizle(); sahibiYaz(null); }
       bulutKullanici(null);
       // Hesap sunucuda yok: oturumu yalnız bu cihazda kapat; internet gitse de kapanır (`lib/cikis.ts`).
       if (sb.auth) await yerelOturumuKapat(sb.auth as unknown as CikisAuth);
-      return { ok: true };
+      return { ok: true, yerelSilindi: kendi };
     } catch (e) { return basarisiz(e); }
   });
 }

@@ -233,6 +233,8 @@ function goruntuyeAl(satirlar: readonly Satir[]) {
  */
 let silmeSayisi = 0;
 const siliniyor = () => silmeSayisi > 0;
+/** Bir silme sürüyor mu? Sürerken çıkış kapalıdır (`AccountCard`; Endless Mum `47d04afe`). */
+export function silmeSuruyor(): boolean { return siliniyor(); }
 /**
  * Silme NESLİ: her silme başında ve sonunda artar. Çekme, ağ beklemesinden SONRA nesle yeniden bakar;
  * değiştiyse gelen veriyi yazmaz (silmeden önce okunmuş eski kartlar silinen yerele geri yazılmasın —
@@ -243,24 +245,27 @@ let nesil = 0;
 // ---- Yoldaki YAZMALAR ve silme (denetim 2, 1. madde; Endless Mum `ae8585ea` ile aynı çözüm) ----------
 // Ekran "silindi" dediyse silmeden önce yola çıkmış hiçbir yazma veriyi geri getiremez. Kural:
 //  1) Her yazma (kart RPC'si, durum satırı) `yazmaGonder`den geçer: silme sürerken ya da işin başladığı
-//     nesil eskidiyse HİÇ gönderilmez; gönderilen her istek `YAZMA_SURE_MS` sonra kesilir (abortSignal +
-//     yarış), yani her yazma SONLU sürede sonuçlanır.
-//  2) Silme, yoldaki yazmaların HEPSİ sonuçlanana kadar bekler (1. madde sınırlar): sunucuya varan yazma
-//     silmeden ÖNCE varmış olur, silme onu da siler. (Çekmeleri beklemek gerekmez: nesil korur.)
+//     nesil eskidiyse HİÇ gönderilmez. Gönderilen istek kendi doğal süresiyle sürer (yavaş ağda büyük kayıt
+//     da yedeklenebilsin); saat yalnız bir silme onu beklemeye başlayınca işler (Endless Mum `47d04afe`).
+//  2) Silme, yoldaki yazmaların HEPSİ sonuçlanana kadar bekler; beklemeye başladığı andan `YAZMA_SURE_MS`
+//     sonra hâlâ yolda olanları keser (abortSignal + "belirsiz" sonuç), yani silme SONLU sürede ilerler.
+//     Sunucuya varan yazma silmeden ÖNCE varmış olur, silme onu da siler. (Çekmeleri beklemek gerekmez:
+//     nesil korur.)
 //  3) Silme beklerken sonucu BELİRSİZ biten yazma olduysa (hata ya da kesilme: istek sunucuya varmış ve
 //     geç işlenmiş olabilir) silme `TEKRAR_SIL_MS` sonra BİR KEZ DAHA koşar. Süre, Supabase'in sorgu
 //     sınırından (statement_timeout, 8 sn) uzundur. Hesabın tamamı silinince gerekmez (hesap yok).
 //  4) "Kendi satırını oku" işareti silme bitmeden (sayaç sıfıra inmeden) kurulmaz.
 /** Yazma isteği: supabase-js'te `.abortSignal()` taşır (süre sınırı için); test sahtelerinde olmayabilir. */
 export type Kesilebilir<T> = PromiseLike<T> & { abortSignal?(s: AbortSignal): PromiseLike<T> };
-/** Yazma isteğinin süre sınırı: aşan istek kesilir, sonucu belirsiz sayılır. */
+/** Silmenin yoldaki yazmayı bekleme sınırı: aşan istek kesilir, sonucu belirsiz sayılır. */
 export const YAZMA_SURE_MS = 20_000;
 /** Belirsiz yazma olduysa doğrulama silmesinden önceki bekleme (statement_timeout 8 sn'den uzun). */
 export const TEKRAR_SIL_MS = 10_000;
 let yazmaSureMs = YAZMA_SURE_MS, tekrarSilMs = TEKRAR_SIL_MS;
-/** Testler için: yazma süre sınırını ve doğrulama silmesinin beklemesini kısalt. */
+/** Testler için: silmenin bekleme sınırını ve doğrulama silmesinin beklemesini kısalt. */
 export function __silmeBeklemesi(ms: number) { yazmaSureMs = ms; tekrarSilMs = ms; }
-const yoldakiYazmalar = new Set<Promise<unknown>>();
+/** Yoldaki yazmalar ve her birini kesen işlev (silme beklerken süre dolunca çağrılır). */
+const yoldakiYazmalar = new Map<Promise<unknown>, () => void>();
 /** Silme sürerken sonucu belirsiz biten yazma sayısı (artınca doğrulama silmesi yapılır). */
 let belirsizYazma = 0;
 /**
@@ -270,15 +275,15 @@ let belirsizYazma = 0;
 async function yazmaGonder<T extends { error: Hata }>(n0: number, yap: () => Kesilebilir<T>): Promise<T | null> {
   if (siliniyor() || nesil !== n0) return null;
   const kes = typeof AbortController !== "undefined" ? new AbortController() : null;
-  let zaman: ReturnType<typeof setTimeout> | undefined;
-  // Süre dolunca istek kesilir (abortSignal) ve cevap beklemeden "belirsiz" sonuçlanır: kesme
-  // desteklenmese ya da ağ katmanı cevap vermese de bekleyen silme sonlu sürede ilerler.
-  const sure = new Promise<T>((coz) => {
-    zaman = setTimeout(() => { kes?.abort(); coz({ error: { message: "yazma süre sınırını aştı" } } as T); }, yazmaSureMs);
+  // Silmenin bekleme sınırı dolunca istek kesilir (abortSignal) ve cevap beklemeden "belirsiz" sonuçlanır:
+  // kesme desteklenmese ya da ağ katmanı cevap vermese de bekleyen silme sonlu sürede ilerler.
+  let kesildi: () => void = () => {};
+  const kesme = new Promise<T>((coz) => {
+    kesildi = () => { kes?.abort(); coz({ error: { message: "silme beklerken yazma kesildi" } } as T); };
   });
   const b = yap();
-  const p = Promise.race([Promise.resolve(kes && typeof b.abortSignal === "function" ? b.abortSignal(kes.signal) : b), sure]);
-  yoldakiYazmalar.add(p);
+  const p = Promise.race([Promise.resolve(kes && typeof b.abortSignal === "function" ? b.abortSignal(kes.signal) : b), kesme]);
+  yoldakiYazmalar.set(p, kesildi);
   try {
     const r = await p;
     if (r.error && siliniyor()) belirsizYazma++;
@@ -286,7 +291,7 @@ async function yazmaGonder<T extends { error: Hata }>(n0: number, yap: () => Kes
   } catch (e) {
     if (siliniyor()) belirsizYazma++;
     throw e;
-  } finally { clearTimeout(zaman); yoldakiYazmalar.delete(p); }
+  } finally { yoldakiYazmalar.delete(p); }
 }
 /** Silme penceresinde kurulan "kendi satırını oku" işareti pencere kapanınca kurulur (4. madde). */
 let kendiOkuErtelendi = false;
@@ -821,9 +826,13 @@ export async function bulutSilinirken<T>(
   clearTimeout(srsZaman);
   clearTimeout(yerlesimZaman);
   const belirsizOnce = belirsizYazma;
+  yay(); // "Siliniyor…" görünsün, çıkış kapansın
   try {
-    // Her yazmanın kendi süre sınırı var: bu döngü sonlu.
-    while (yoldakiYazmalar.size) await Promise.allSettled([...yoldakiYazmalar]);
+    // Bekleme başladığı andan süre sınırı sonra hâlâ yoldaki yazmalar kesilir: bu döngü sonlu.
+    const sinir = setTimeout(() => { for (const k of [...yoldakiYazmalar.values()]) k(); }, yazmaSureMs);
+    try {
+      while (yoldakiYazmalar.size) await Promise.allSettled([...yoldakiYazmalar.keys()]);
+    } finally { clearTimeout(sinir); }
     const r = await is();
     if (o?.dogrula && belirsizYazma !== belirsizOnce && (o.basariliMi?.(r) ?? true)) {
       await new Promise((t) => setTimeout(t, tekrarSilMs));

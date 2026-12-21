@@ -47,7 +47,7 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { AuthProvider } from "@/hooks/useAuth";
 import { setActiveStudentScope } from "@/data/srs";
-import { __bulutSifirla, bulutKullanici } from "@/lib/bulutIlerleme";
+import { __bulutSifirla, bulutKullanici, bulutSilinirken } from "@/lib/bulutIlerleme";
 import Settings from "@/pages/Settings";
 import { HesapSahibiSorusu } from "@/components/HesapSahibiSorusu";
 import { sahibiYaz, yerelOzet } from "@/lib/bulutIlerleme";
@@ -162,6 +162,50 @@ describe("🔍 hesap ekranı", () => {
     await act(async () => { await bitir(); });
     expect(screen.queryByText("Ayrı tut"), "ayrı tutulursa yeni oynanan silinirdi").toBeNull();
     expect(screen.getByText(/bu soru açıkken oynananlar/)).toBeInTheDocument();
+    bulutKullanici(null);
+  }, 15_000);
+
+  // Endless Mum `47d04afe` ile aynı: silme sürerken çıkış kapalı (oturum kapanırsa silinen veri geri gidebilirdi).
+  it("silme sürerken çıkış kapalı ve 'Siliniyor…' yazar; silme bitince açılır", async () => {
+    await ayarlar();
+    let ac: () => void = () => {};
+    let sil!: Promise<number>;
+    act(() => { sil = bulutSilinirken(async () => { await new Promise<void>((r) => { ac = r; }); return 1; }); });
+    await act(async () => { await bitir(); });
+    expect(screen.getByText("Çıkış").closest("button")!.disabled).toBe(true);
+    expect(screen.getByText("Siliniyor… Bitince çıkış yapabilirsin.")).toBeInTheDocument();
+    await act(async () => { ac(); await sil; await bitir(); });
+    expect(screen.getByText("Çıkış").closest("button")!.disabled).toBe(false);
+    expect(screen.queryByText(/Siliniyor…/)).toBeNull();
+    bulutKullanici(null);
+  }, 15_000);
+
+  it("çıkış onayı açıkken silme başladıysa 'Evet, çıkış yap' bir şey yapmaz", async () => {
+    await ayarlar();
+    fireEvent.click(screen.getByText("Çıkış"));
+    const evet = await screen.findByText("Evet, çıkış yap");
+    let ac: () => void = () => {};
+    let sil!: Promise<number>;
+    act(() => { sil = bulutSilinirken(async () => { await new Promise<void>((r) => { ac = r; }); return 1; }); });
+    await act(async () => { fireEvent.click(evet); await bitir(); });
+    expect(kayit.cikislar, "silme sürerken çıkış yok").toEqual([]);
+    expect(screen.queryByText("Yine de çık"), "'gönderilemedi' sorusu da açılmaz (oradan da çıkılırdı)").toBeNull();
+    await act(async () => { ac(); await sil; await bitir(); });
+    bulutKullanici(null);
+  }, 15_000);
+
+  it("'gönderilemedi' sorusu silmeden önce açıldıysa 'Yine de çık' da silme sürerken bir şey yapmaz", async () => {
+    await ayarlar();
+    kayit.bulut.hata = "Failed to fetch";
+    fireEvent.click(screen.getByText("Çıkış"));
+    await act(async () => { fireEvent.click(await screen.findByText("Evet, çıkış yap")); await bitir(); });
+    const yine = await screen.findByText("Yine de çık");
+    let ac: () => void = () => {};
+    let sil!: Promise<number>;
+    act(() => { sil = bulutSilinirken(async () => { await new Promise<void>((r) => { ac = r; }); return 1; }); });
+    await act(async () => { fireEvent.click(yine); await bitir(); });
+    expect(kayit.cikislar, "silme sürerken çıkış yok").toEqual([]);
+    await act(async () => { ac(); await sil; await bitir(); });
     bulutKullanici(null);
   }, 15_000);
 });

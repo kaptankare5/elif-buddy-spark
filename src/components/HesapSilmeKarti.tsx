@@ -55,10 +55,12 @@ export function HesapSilmeKarti() {
     const r = s === "hesap" ? await hesabiTamamenSil() : await uygulamaVerisiniSil(s);
     setMesgul(false);
     if (!r.ok) { hataBildir(r); return; }
+    // Cihazdaki ilerleme silinmediyse (silme sürerken oturum kapandı, yerel başka hesabın) yalnız olanı söyle.
+    const yerelKaldi = r.yerelSilindi === false ? " Bu cihazdaki ilerleme silinmedi." : "";
     toast.success(
-      s === "elifba" ? "Elif Ba verisi hesaptan ve bu cihazdan silindi."
+      s === "elifba" ? (yerelKaldi ? `Elif Ba verisi hesaptan silindi.${yerelKaldi}` : "Elif Ba verisi hesaptan ve bu cihazdan silindi.")
         : s === "endlessmum" ? "Endless Mum verisi ve Survival dünyaları hesaptan silindi."
-          : "Hesap silindi.",
+          : `Hesap silindi.${yerelKaldi}`,
     );
   };
 

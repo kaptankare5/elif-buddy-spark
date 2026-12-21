@@ -6,7 +6,7 @@ import { LogOut, UserCircle2, CloudUpload } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
-import { bulutDinle, bulutDurumu, esitle, tempoHataTuru } from "@/lib/bulutIlerleme";
+import { bulutDinle, bulutDurumu, esitle, silmeSuruyor, tempoHataTuru } from "@/lib/bulutIlerleme";
 import { cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
 import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
 import { sahipSorusunuAc } from "@/lib/sahipSorusu";
@@ -77,6 +77,10 @@ export function AccountCard() {
   /** Çıkıştan önce son ilerleme neden gönderilemedi: öğrenci seçili mi, hesaba mı ulaşılamadı. */
   const [gonderilemedi, setGonderilemedi] = useState<null | "ogrenci" | "ag">(null);
   const [mesgul, setMesgul] = useState(false);
+  // Silme sürerken çıkış kapalı (Endless Mum `47d04afe`): oturum kapanırsa silme yarıda bilgisini yitirir.
+  const [, tazele] = useState(0);
+  useEffect(() => bulutDinle(() => tazele((n) => n + 1)), []);
+  const siliniyor = silmeSuruyor();
 
   const yedekle = async () => {
     setKapi(false);
@@ -101,10 +105,12 @@ export function AccountCard() {
   // İnternet yoksa da oturum bu cihazda kapanır (`lib/cikis.ts`); o da olmazsa söylenir.
   const cikisYap = async () => {
     setGonderilemedi(null);
+    if (silmeSuruyor()) return; // "gönderilemedi" sorusu silmeden önce açılmış olabilir
     if (!(await signOut())) toast.error("Çıkış yapılamadı. Uygulamayı kapatıp yeniden deneyin.");
   };
   const cik = async () => {
     setCikisSor(false);
+    if (silmeSuruyor()) return;
     // Hesap sorusu bekliyorsa bu hesaba gönderilecek bir şey yok (cihazdaki veri başka hesabın): doğrudan çık.
     if (bekleyenKarar()) { await cikisYap(); return; }
     if (active) { setGonderilemedi("ogrenci"); return; }
@@ -145,13 +151,18 @@ export function AccountCard() {
             </button>
             <button
               type="button"
-              disabled={mesgul}
+              disabled={mesgul || siliniyor}
               onClick={() => setCikisSor(true)}
               className="tus tus-beyaz flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold disabled:opacity-60"
             >
               <LogOut className="h-4 w-4" /> Çıkış
             </button>
           </div>
+          {siliniyor && (
+            <p className="mt-2 text-[11px] font-bold text-muted-foreground" role="status" data-test="cikis-siliniyor">
+              Siliniyor… Bitince çıkış yapabilirsin.
+            </p>
+          )}
         </>
       ) : (
         <>

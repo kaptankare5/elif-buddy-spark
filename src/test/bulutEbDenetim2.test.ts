@@ -83,7 +83,7 @@ describe("1 · yoldaki yazma silineni geri getiremez", () => {
     const k = kapi();
     bulut.upsertKapisi = k.p;
     const it = B.kayitlariBulutaIt(); await bitir();
-    B.__silmeBeklemesi(20);
+    B.__silmeBeklemesi(300); // kapı silme BEKLERKEN açılsın (kesme, bekleme başlayınca sayılır)
     let bitti = false;
     const sil = uygulamaVerisiniSil("elifba").then((x) => { bitti = true; return x; });
     await bekle(60);
@@ -103,7 +103,7 @@ describe("1 · yoldaki yazma silineni geri getiremez", () => {
     const k = kapi();
     bulut.rpcKapisi = k.p;
     const it = B.bulutaIt(); await bitir();
-    B.__silmeBeklemesi(20);
+    B.__silmeBeklemesi(300); // kapı silme BEKLERKEN açılsın (kesme, bekleme başlayınca sayılır)
     const sil = uygulamaVerisiniSil("elifba");
     await bekle(60);
     bulut.rpcKapisi = null; k.ac(); await it;
@@ -353,5 +353,103 @@ describe("üçüncü denetim · hesap silinince oturum internet olmasa da kapan�
     expect((await hesabiTamamenSil()).ok).toBe(true);
     expect(bulut.cikislar).toEqual(["local"]);
     expect(bulut.yerelOturumSilindi, "yerel oturum silindi").toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Üçüncü denetimin iki bulgusu (Endless Mum `47d04afe` ile aynı çözüm):
+//  F · silme sürerken oturum kapanırsa: yerel silinen hesabınsa yine temizlenir, başkasınınsa dokunulmaz.
+//  D · 20 sn'lik kesme yazmanın başından değil, silme beklemeye başlayınca işler.
+describe("üçüncü denetim · silme sürerken oturum kapanırsa; kesme yalnız silme beklerken", () => {
+  const CIFTLIK = K.CIFTLIK_ANAHTARI;
+  const buluttakiCiftlik = () => bulut.durum.filter((r) => r.app === "elifba" && r.tur === "kayit_ciftlik");
+
+  it("F: silme sürerken silmeSuruyor; oturum kapansa da silinen hesabın cihazdaki verisi temizlenir, yeniden girişte hesaba dönmez", async () => {
+    B.__silmeBeklemesi(300);
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(520, 41)));
+    const k = kapi();
+    bulut.upsertKapisi = k.p;
+    const it0 = B.kayitlariBulutaIt(); await bitir();
+    const sil = uygulamaVerisiniSil("elifba"); await bitir();
+    expect(B.silmeSuruyor(), "silme sürüyor (çıkış kapalı olmalı)").toBe(true);
+    await cikis(); // oturum yine de kapandı (ör. başka sekme)
+    bulut.upsertKapisi = null; k.ac(); await it0;
+    const r = await sil;
+    expect(r.ok).toBe(true);
+    expect(r.yerelSilindi).toBe(true);
+    expect(B.silmeSuruyor()).toBe(false);
+    expect(yerel()).toEqual({});
+    expect(localStorage.getItem(CIFTLIK)).toBeNull();
+    await giris(A); await bekle(50); await bitir();
+    expect(ebSatirlari().srs, "silinen kartlar hesaba dönmedi").toEqual([]);
+    expect(buluttakiCiftlik(), "silinen çiftlik hesaba dönmedi").toEqual([]);
+  });
+
+  it("F: 'yalnız Elif Ba' silinirken oturum kapandı ve yerel başka hesabın: yerele dokunulmaz", async () => {
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    const sil = uygulamaVerisiniSil("elifba");
+    B.sahibiYaz({ uid: Bk, ozet: null });
+    B.bulutKullanici(null);
+    const r = await sil;
+    expect(r.ok).toBe(true);
+    expect(r.yerelSilindi).toBe(false);
+    expect(yerel()["elif-be"]?.elif, "başka hesabın yereli yerinde").toBeTruthy();
+  });
+
+  it("F: hesap silinirken oturum kapandı: yerel silinen hesabınsa temizlenir, başkasınınsa dokunulmaz", async () => {
+    bulut.fonksiyonVar.add("hesap-sil");
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    let sil = hesabiTamamenSil();
+    B.bulutKullanici(null);
+    let r = await sil;
+    expect(r.ok).toBe(true);
+    expect(r.yerelSilindi, "kendi yereli").toBe(true);
+    expect(yerel()).toEqual({});
+    expect(B.yerelSahibi()).toBeNull();
+
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    bulut = new SahteBulut(); bulut.fonksiyonVar.add("hesap-sil");
+    await giris(A);
+    sil = hesabiTamamenSil();
+    B.sahibiYaz({ uid: Bk, ozet: null });
+    B.bulutKullanici(null);
+    r = await sil;
+    expect(r.ok).toBe(true);
+    expect(r.yerelSilindi, "başka hesabın yereli").toBe(false);
+    expect(yerel()["elif-be"]?.elif).toBeTruthy();
+    expect(B.yerelSahibi()?.uid, "başka hesabın sahip kaydı yerinde").toBe(Bk);
+  });
+
+  it("D: silme yokken yavaş yazma kesilmez; süre sınırından uzun sürse de yedeklenir", async () => {
+    B.__silmeBeklemesi(30);
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(520, 41)));
+    gecIslenenYazma(80); // yavaş ağ: sınırın iki katından uzun
+    const n = await B.kayitlariBulutaIt();
+    expect(n).toBeGreaterThan(0);
+    expect(JSON.stringify(buluttakiCiftlik()[0]?.veri)).toContain('"xp":520');
+  });
+
+  it("D: kesme silmenin beklemeye başladığı andan sayılır (yazma eskiden başlamış olsa da)", async () => {
+    B.__silmeBeklemesi(60);
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    gecIslenenYazma(60_000);
+    localStorage.setItem(CIFTLIK, JSON.stringify(ciftlik(520, 41)));
+    let yazmaBitti = false;
+    const it0 = B.kayitlariBulutaIt().finally(() => { yazmaBitti = true; });
+    await bekle(100);
+    expect(yazmaBitti, "yazma sınırdan uzun süredir yolda; silme yokken kesilmedi").toBe(false);
+    const t0 = Date.now();
+    expect((await uygulamaVerisiniSil("elifba")).ok).toBe(true);
+    expect(Date.now() - t0, "silme önce süre sınırı kadar bekledi").toBeGreaterThanOrEqual(55);
+    await it0;
+    expect(yazmaBitti).toBe(true);
   });
 });
