@@ -8,6 +8,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
 import { ParentGate } from "@/components/ParentGate";
+import { platform } from "@/lib/platformMagaza";
 import { hesabiTamamenSil, uygulamaVerisiniSil, type SilmeSonucu } from "@/lib/hesapSilme";
 
 type Secenek = "elifba" | "endlessmum" | "hesap";
@@ -30,7 +31,12 @@ const METIN: Record<Secenek, { dugme: string; baslik: string; aciklama: string; 
     dugme: "Hesabı tamamen sil",
     baslik: "Hesap tamamen silinsin mi?",
     aciklama: "Hesap, Elif Ba ve Endless Mum'daki bütün verisiyle birlikte silinir; bu cihazdaki Elif Ba ilerlemesi de silinir ve oturum kapanır.",
-    son: "Bu işlem geri alınamaz. Endless Mum aboneliği varsa Google Play'den ayrıca iptal edilmelidir.",
+    // Apple 2.3.10: iOS uygulamasında "Google Play" anılmaz. Abonelik iki mağazadan birinde olabilir.
+    get son() {
+      return platform() === "ios"
+        ? "Bu işlem geri alınamaz. Endless Mum aboneliği varsa alındığı mağazadan ayrıca iptal edilmelidir."
+        : "Bu işlem geri alınamaz. Endless Mum aboneliği varsa Google Play'den ayrıca iptal edilmelidir.";
+    },
   },
 };
 
