@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Açılış ekranı: yeşil zemin + ortada uygulama simgesi (Endless Mum kalıbı; PNG arka plan ekrana göre gerilirdi). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/ic_launcher_background" />
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/splash_ikon" />
+    </item>
+</layer-list>

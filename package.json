@@ -12,10 +12,15 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "cap:android": "vite build && npx cap sync android"
   },
   "dependencies": {
-    "@capacitor/core": "^8.4.1",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/browser": "^8.0.6",
+    "@capacitor/cli": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@fontsource/amiri-quran": "^5.2.10",
     "@fontsource/scheherazade-new": "^5.2.9",
     "@hookform/resolvers": "^3.10.0",
