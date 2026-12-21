@@ -1,10 +1,13 @@
 import { Link } from "react-router-dom";
 import { RouteHead } from "@/components/RouteHead";
+import { appleGirisAcik } from "@/lib/platformMagaza";
 
 // ⚠️ Her cümle kodda doğrulanmış bir davranışı anlatır (21 Aralık 2026). Hesaba eşitlenen veri değişirse
 // (`src/lib/bulutIlerleme.ts`, `src/lib/bulutKayit.ts`) bu metin de değişir. Endless Mum'dan kalma eski metin
 // ("anonim kimlik oluşturulur", "Endless Mum") gerçeğe uymuyordu; değiştirildi.
+// 🍎 Apple ile giriş açık değilken (`VITE_APPLE_GIRIS`) metin eskisiyle harfi harfine aynıdır (bekçi `appleIos.test.tsx`).
 export default function PrivacyPolicy() {
+  const apple = appleGirisAcik();
   return (
     <div className="min-h-screen bg-background px-4 py-8">
       <RouteHead
@@ -15,13 +18,13 @@ export default function PrivacyPolicy() {
       <main className="container mx-auto max-w-2xl">
         <Link to="/" className="text-primary text-sm font-semibold underline">← Ana sayfa</Link>
         <h1 className="mt-4 mb-2 text-3xl font-extrabold text-primary">Gizlilik Politikası</h1>
-        <p className="text-sm text-muted-foreground mb-6">ElifMim (Elif Ba) — Son güncelleme: 21 Aralık 2026</p>
+        <p className="text-sm text-muted-foreground mb-6">ElifMim (Elif Ba) — Son güncelleme: {apple ? "22 Aralık 2026" : "21 Aralık 2026"}</p>
 
         <section className="space-y-4 text-sm leading-relaxed text-foreground">
           <h2 className="text-xl font-bold mt-6">Kısaca</h2>
           <ul className="list-disc pl-6 space-y-1">
             <li>Uygulama hesapsız kullanılır; o zaman ilerleme yalnız bu cihazda durur.</li>
-            <li>Veli isterse Google hesabıyla giriş yaparak ilerlemeyi yedekler.</li>
+            <li>Veli isterse {apple ? "Google ya da Apple" : "Google"} hesabıyla giriş yaparak ilerlemeyi yedekler.</li>
             <li>Reklam yok, kullanım ölçümü yok, ödeme yok.</li>
             <li>Çocuğun adı, fotoğrafı ya da doğum tarihi istenmez.</li>
           </ul>
@@ -35,13 +38,20 @@ export default function PrivacyPolicy() {
 
           <h2 className="text-xl font-bold mt-6">İsteğe bağlı hesap ve yedek</h2>
           <p>
-            Hesap yalnız Google ile ve bir veli doğrulamasından sonra açılır. Hesap <b>Endless Mum ile ortaktır</b>: aynı
-            Google hesabıyla iki uygulamaya da girilebilir. İki uygulamanın verisi hesapta <b>ayrı</b> tutulur; ElifMim,
+            Hesap yalnız {apple ? "Google ya da Apple" : "Google"} ile ve bir veli doğrulamasından sonra açılır. Hesap <b>Endless Mum ile ortaktır</b>: aynı{" "}
+            {apple ? "Google ya da Apple" : "Google"} hesabıyla iki uygulamaya da girilebilir. İki uygulamanın verisi hesapta <b>ayrı</b> tutulur; ElifMim,
             Endless Mum'un verisini okumaz ve ona yazmaz.
           </p>
           <p>Hesap açıldığında saklananlar:</p>
           <ul className="list-disc pl-6 space-y-1">
             <li>Google'ın giriş sırasında paylaştığı bilgiler: e-posta adresi, ad ve profil resmi bağlantısı.</li>
+            {apple && (
+              <li>
+                Apple ile girişte Apple'ın paylaştığı bilgiler: e-posta adresi (veli gizlemeyi seçerse Apple'ın verdiği
+                yönlendirme adresi) ve ad. Hesap silinince Apple yetkisi de geri alınabilsin diye Apple'ın verdiği giriş
+                anahtarı hesap silinene kadar saklanır.
+              </li>
+            )}
             <li>Harf ve hece kartlarının öğrenme durumu: seviye, doğru/toplam cevap sayısı, cevap süreleri, son görülme zamanı.</li>
             <li>Atlanan ve girilen konular, soru sıklığı kaydı (günlük soru sayısı ve oynama süresi).</li>
             <li>Oyun kayıtları: Harf Çiftliği kaydı, oyun rekorları, bölüm yıldızları, açılan bölümler.</li>
@@ -60,7 +70,7 @@ export default function PrivacyPolicy() {
 
           <h2 className="text-xl font-bold mt-6">Üçüncü taraf hizmetler</h2>
           <p>
-            Google ile giriş Google tarafından yapılır. Yazı tipleri Google Fonts'tan yüklenir ve bazı konu sayfalarında
+            Google ile giriş Google tarafından yapılır.{apple && " Apple ile giriş Apple tarafından yapılır."} Yazı tipleri Google Fonts'tan yüklenir ve bazı konu sayfalarında
             YouTube videosu gömülüdür; bu hizmetler kendi gizlilik politikalarına tabidir.
           </p>
 

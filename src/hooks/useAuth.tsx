@@ -4,9 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { setActiveSrsUser } from "@/data/srs";
 import { oturumDegisti } from "@/lib/yerelSahip";
 import { installNativeAuthListener } from "@/lib/nativeAuth";
+import { oturumdanAppleJetonu } from "@/lib/appleJeton";
 import { yerelOturumuKapat, type CikisAuth } from "@/lib/cikis";
 
-// 🔑 Elif Ba hesabı (21 Aralık 2026): isteğe bağlı, yalnız Google, Endless Mum ile ORTAK hesap.
+// 🔑 Elif Ba hesabı (21 Aralık 2026): isteğe bağlı, Google (ayar açıksa Apple da), Endless Mum ile ORTAK hesap.
 // Giriş/çıkışta yalnız Elif Ba'nın bulut yedeği çalışır (`bulutIlerleme.ts`); Endless Mum'un
 // aboneliği, profili, kozmetiği, istatistiği OKUNMAZ. Cihazdaki verinin sahibi başka hesapsa
 // eşitleme başlamadan veliye sorulur (`yerelSahip.ts`, ekran `HesapSahibiSorusu`).
@@ -28,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let disposed = false;
-    // Android uygulaması: Google dönüşü (`com.elifmim.app://auth/callback`) burada oturuma çevrilir; web'de boş.
+    // Uygulama (Android, iOS): giriş dönüşü (`com.elifmim.app://auth/callback`) burada oturuma çevrilir; web'de boş.
     let disposeNativeAuth: (() => void) | undefined;
     void installNativeAuthListener().then((dispose) => {
       if (disposed) dispose();
@@ -44,7 +45,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setLoading(false);
     };
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { if (!disposed) apply(s); });
+    const { data: sub } = supabase.auth.onAuthStateChange((olay, s) => {
+      if (disposed) return;
+      oturumdanAppleJetonu(olay, s); // yalnız Apple girişinden dönünce bir şey yapar
+      apply(s);
+    });
     void supabase.auth.getSession()
       .then(({ data }) => { if (!disposed) apply(data.session); })
       .catch(() => { if (!disposed) setLoading(false); });

@@ -1,10 +1,12 @@
-// 🔑 HESAP — Elif Ba'da isteğe bağlı, YALNIZ Google ile (21 Aralık 2026).
+// 🔑 HESAP — Elif Ba'da isteğe bağlı, YALNIZ Google ile (21 Aralık 2026); `VITE_APPLE_GIRIS` açıksa Apple da.
 //
 // Kullanıcı kararları (plan-2026-12-21-kayit-ve-hesap.md): hesap ZORUNLU DEĞİL, uygulama hesapsız açılır;
 // yeni e-posta kaydı yok. Hesap Endless Mum ile ORTAK (aynı Supabase projesi `oyunlar-ortak`), veri AYRI.
-// Google düğmesi her yerde veli kapısının (`ParentGate`) ARKASINDADIR; bu modül kapıyı kurmaz.
+// Giriş düğmeleri (Google, Apple) her yerde veli kapısının (`ParentGate`) ARKASINDADIR; bu modül kapıyı kurmaz.
 import { Capacitor } from "@capacitor/core";
 import { bulutDurumu, esitle } from "@/lib/bulutIlerleme";
+import { appleGirisiBasladi, appleGirisiBirakildi } from "@/lib/appleJeton";
+import type { GirisSaglayici } from "@/lib/nativeAuth";
 
 /** Elif Ba'nın yayın adresi. Supabase → Authentication → URL Configuration izin listesinde olmalı. */
 export const SITE = "https://elifmim.com";
@@ -23,7 +25,7 @@ export function girisDonusAdresi(konum: { hostname: string; origin: string } = w
 
 type OAuthIstemci = {
   auth: {
-    signInWithOAuth(o: { provider: "google"; options: { redirectTo: string } }): PromiseLike<{ error: { message: string } | null }>;
+    signInWithOAuth(o: { provider: GirisSaglayici; options: { redirectTo: string } }): PromiseLike<{ error: { message: string } | null }>;
   };
 };
 
@@ -53,22 +55,29 @@ export function girisDonusYolu(simdi = Date.now()): string | null {
   } catch { return null; }
 }
 
-/** Google girişini başlat (sayfa Google'a yönlenir). Döner: hata iletisi ya da null. */
-export async function googleIleGiris(istemci?: OAuthIstemci, donusYolu?: string): Promise<string | null> {
+/**
+ * Girişi başlat (sayfa sağlayıcıya yönlenir). Döner: hata iletisi ya da null. Google ve Apple AYNI yoldan gider;
+ * Apple düğmesi yalnız `appleGirisAcik()` doğruyken görünür (`platformMagaza.ts`).
+ */
+async function saglayiciIleGiris(saglayici: GirisSaglayici, istemci?: OAuthIstemci, donusYolu?: string): Promise<string | null> {
   try {
+    // Hesap silinince Apple yetkisi geri alınsın: yalnız Apple dönüşündeki yenileme jetonu saklanır (`appleJeton.ts`).
+    if (saglayici === "apple") appleGirisiBasladi(); else appleGirisiBirakildi();
     girisDonusunuNotEt(donusYolu ?? `${window.location.pathname}${window.location.search}`);
-    // Android uygulaması: sistem tarayıcısında açılır, dönüşü `nativeAuth.ts` kurar (web yolu değişmez).
+    // Uygulama (Android, iOS): sistem tarayıcısında açılır, dönüşü `nativeAuth.ts` kurar (web yolu değişmez).
     if (!istemci && Capacitor.isNativePlatform()) {
-      await (await import("@/lib/nativeAuth")).startNativeGoogleSignIn();
+      await (await import("@/lib/nativeAuth")).startNativeOAuth(saglayici);
       return null;
     }
     const sb = istemci ?? ((await import("@/integrations/supabase/client")).supabase as unknown as OAuthIstemci);
-    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: girisDonusAdresi() } });
+    const { error } = await sb.auth.signInWithOAuth({ provider: saglayici, options: { redirectTo: girisDonusAdresi() } });
     return error ? error.message : null;
   } catch (e) {
     return e instanceof Error ? e.message : String(e);
   }
 }
+export const googleIleGiris = (istemci?: OAuthIstemci, donusYolu?: string) => saglayiciIleGiris("google", istemci, donusYolu);
+export const appleIleGiris = (istemci?: OAuthIstemci, donusYolu?: string) => saglayiciIleGiris("apple", istemci, donusYolu);
 
 /** Çıkıştan önce göndermenin en uzun süresi: ağ asılı kalırsa veli "Çık"ta bekleyip durmasın. */
 export const CIKIS_GONDER_MS = 8_000;

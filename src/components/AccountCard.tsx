@@ -1,4 +1,4 @@
-// 🔑 Ayarlar → Hesap ve yedek (21 Aralık 2026). Hesap isteğe bağlı, yalnız Google, Endless Mum ile ortak
+// 🔑 Ayarlar → Hesap ve yedek (21 Aralık 2026). Hesap isteğe bağlı, Google (ayar açıksa Apple da), Endless Mum ile ortak
 // (veriler ayrı). "Yedekle" burada HEP durur (yedek kartı en çok 3 kez çıkar, bu kart her zaman).
 // Durum satırı gerçeği söyler: hesapta mı, yalnız cihazda mı, bağlantı yok mu (`bulutIlerleme.ts`).
 import { useEffect, useState } from "react";
@@ -7,8 +7,10 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
 import { bulutDinle, bulutDurumu, esitle, silmeSuruyor, tempoHataTuru } from "@/lib/bulutIlerleme";
-import { cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
-import { NATIVE_AUTH_EVENT } from "@/lib/nativeAuth";
+import { appleIleGiris, cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
+import { NATIVE_AUTH_EVENT, SAGLAYICI_ADI, girisHataMetni, type GirisSaglayici, type GirisSonucu } from "@/lib/nativeAuth";
+import { appleGirisAcik } from "@/lib/platformMagaza";
+import { AppleGirisDugmesi } from "@/components/AppleGirisDugmesi";
 import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
 import { sahipSorusunuAc } from "@/lib/sahipSorusu";
 import { useStudents } from "@/lib/students";
@@ -73,7 +75,10 @@ const KARAR_METNI = "Önce bu cihazdaki ilerlemenin hangi hesaba ait olduğu sor
 export function AccountCard() {
   const { session, signOut } = useAuth();
   const { active } = useStudents();
-  const [kapi, setKapi] = useState(false);
+  /** Kapıdan sonra başlayacak giriş; kapı kapalıyken null. */
+  const [kapi, setKapi] = useState<GirisSaglayici | null>(null);
+  // Apple 4.8: Google girişi varsa Apple da sunulur. Ayar kapalıyken metin ve düğmeler eskisi gibi.
+  const apple = appleGirisAcik();
   const [cikisSor, setCikisSor] = useState(false);
   /** Çıkıştan önce son ilerleme neden gönderilemedi: öğrenci seçili mi, hesaba mı ulaşılamadı. */
   const [gonderilemedi, setGonderilemedi] = useState<null | "ogrenci" | "ag">(null);
@@ -83,22 +88,22 @@ export function AccountCard() {
   useEffect(() => bulutDinle(() => tazele((n) => n + 1)), []);
   const siliniyor = silmeSuruyor();
 
-  // Uygulamada Google girişi tarayıcı sekmesinde biter; sonuç gelince (ya da hata olursa) düğme yeniden açılsın.
+  // Uygulamada giriş (Google ya da Apple) tarayıcı sekmesinde biter; sonuç gelince (ya da hata olursa) düğme yeniden açılsın.
   useEffect(() => {
     const g = (e: Event) => {
-      const d = (e as CustomEvent<{ ok: boolean; message?: string }>).detail;
+      const d = (e as CustomEvent<GirisSonucu>).detail;
       setMesgul(false);
-      if (d && !d.ok) toast.error(d.message || "Google girişi tamamlanamadı.");
+      if (d && !d.ok) toast.error(girisHataMetni(d));
     };
     window.addEventListener(NATIVE_AUTH_EVENT, g);
     return () => window.removeEventListener(NATIVE_AUTH_EVENT, g);
   }, []);
 
-  const yedekle = async () => {
-    setKapi(false);
+  const yedekle = async (saglayici: GirisSaglayici) => {
+    setKapi(null);
     setMesgul(true);
-    const hata = await googleIleGiris();
-    if (hata) { toast.error(`Google ile giriş açılamadı: ${hata}`); setMesgul(false); }
+    const hata = await (saglayici === "apple" ? appleIleGiris() : googleIleGiris());
+    if (hata) { toast.error(`${SAGLAYICI_ADI[saglayici]} ile giriş açılamadı: ${hata}`); setMesgul(false); }
   };
   const simdiYedekle = async () => {
     // Yedekleme bu iki durumda BİLEREK durur; "ulaşılamadı" demek yanlış olur.
@@ -143,7 +148,9 @@ export function AccountCard() {
             <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              İlerleme yalnız bu cihazda. Google ile yedeklersen telefon değişse de kaybolmaz.
+              {apple
+                ? "İlerleme yalnız bu cihazda. Hesabınla yedeklersen telefon değişse de kaybolmaz."
+                : "İlerleme yalnız bu cihazda. Google ile yedeklersen telefon değişse de kaybolmaz."}
             </p>
           )}
         </div>
@@ -181,12 +188,13 @@ export function AccountCard() {
           <button
             type="button"
             disabled={mesgul}
-            onClick={() => setKapi(true)}
+            onClick={() => setKapi("google")}
             className="tus tus-zumrut mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-extrabold disabled:opacity-60"
             data-test="yedekle-google"
           >
             <CloudUpload className="h-4 w-4" /> Google ile yedekle
           </button>
+          {apple && <AppleGirisDugmesi className="mt-2" disabled={mesgul} onClick={() => setKapi("apple")} />}
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
             Hesap Endless Mum ile ortaktır; iki oyunun ilerlemesi hesapta ayrı durur, birbirine karışmaz.
             Hesap zorunlu değil.
@@ -195,11 +203,11 @@ export function AccountCard() {
       )}
 
       <ParentGate
-        open={kapi}
-        onPass={() => { void yedekle(); }}
-        onCancel={() => setKapi(false)}
+        open={kapi !== null}
+        onPass={() => { if (kapi) void yedekle(kapi); }}
+        onCancel={() => setKapi(null)}
         title="Veli misin?"
-        aciklama="Google ile giriş yapılacak; ilerleme hesabına yedeklenir."
+        aciklama={`${SAGLAYICI_ADI[kapi ?? "google"]} ile giriş yapılacak; ilerleme hesabına yedeklenir.`}
       />
 
       <AlertDialog open={cikisSor} onOpenChange={setCikisSor}>
