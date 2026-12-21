@@ -1,82 +1,158 @@
-// Google girişi Android uygulamasında (Capacitor): sistem tarayıcısında açılır, dönüş `com.elifmim.app://auth/callback`.
+// Google girişi uygulamada (Capacitor): sistem tarayıcısında açılır, dönüş `com.elifmim.app://auth/callback`.
 // Endless Mum `src/lib/nativeAuth.ts` ile aynı kalıp. Web'de HİÇBİR ŞEY yapmaz (`isNativeAuth()` false).
 // Supabase → Authentication → URL Configuration izin listesine bu dönüş adresi eklenmiş olmalı.
+//
+// ⚠️ GÜVENLİK: dönüş adresini telefondaki HERHANGİ bir uygulama ya da web sayfası açabilir. Bu yüzden:
+//  · PKCE (`client.ts`, yalnız uygulamada): bağlantıda oturum anahtarı değil tek kullanımlık kod gelir; kod ancak
+//    bu cihazda saklanan doğrulayıcıyla oturuma çevrilir. Bağlantıdaki `access_token` ASLA kabul edilmez.
+//  · Bekleyen giriş işareti (localStorage): yalnız bizim başlattığımız, süresi dolmamış giriş için dönüş işlenir ve
+//    işaret işlenirken silinir. Bellekte değil cihazda durur: Android tarayıcı açıkken uygulamayı kapatabilir.
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { Capacitor, type PluginListenerHandle } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
+import { GIRIS_TAMAMLANAMADI, girisHatasiTurkce, type GirisSonucu } from "@/lib/girisMesaji";
 
 export const NATIVE_AUTH_REDIRECT = "com.elifmim.app://auth/callback";
 export const NATIVE_AUTH_EVENT = "elifba-native-auth-result";
-let lastCallbackUrl: string | null = null;
+
+/** Bekleyen giriş işareti. */
+export const BEKLEYEN_GIRIS_ANAHTARI = "elifba-bekleyen-giris-v1";
+/** Başlatılan giriş bu süre içinde dönmezse geçersizdir. */
+export const BEKLEYEN_GIRIS_MS = 15 * 60_000;
+/** Tarayıcı kapandıktan sonra dönüş bağlantısı bu kadar beklenir (iki olayın sırası belli değil). */
+export const DONUS_PAYI_MS = 1_500;
+
+interface BekleyenGiris {
+  /** Başladığı an. */
+  t: number;
+  /** Giriş başlarken uygulamanın elindeki açılış bağlantısının özeti: o bağlantı bu girişin dönüşü olamaz. */
+  eski: string | null;
+}
+
+/** Bizim açtığımız giriş sekmesi açık mı (bu açılışta). Başka sekmelerin kapanması girişi ilgilendirmez. */
+let sekmeAcik = false;
+let kapanmaZamani: ReturnType<typeof setTimeout> | undefined;
 
 export function isNativeAuth(): boolean {
   return Capacitor.isNativePlatform();
 }
 
-function callbackParams(url: string) {
-  const parsed = new URL(url);
-  const query = parsed.searchParams;
-  const hash = new URLSearchParams(parsed.hash.replace(/^#/, ""));
-  return {
-    code: query.get("code"),
-    accessToken: hash.get("access_token") ?? query.get("access_token"),
-    refreshToken: hash.get("refresh_token") ?? query.get("refresh_token"),
-    error: query.get("error_description") ?? hash.get("error_description")
-      ?? query.get("error") ?? hash.get("error"),
-  };
+/** Bağlantının kısa özeti (FNV-1a): işaretin içine bağlantının kendisi yazılmasın. */
+function ozet(metin: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < metin.length; i++) h = Math.imul(h ^ metin.charCodeAt(i), 0x01000193) >>> 0;
+  return `${metin.length}-${h.toString(36)}`;
+}
+
+function bekleyenGiris(): BekleyenGiris | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(BEKLEYEN_GIRIS_ANAHTARI) || "null") as Partial<BekleyenGiris> | null;
+    return v && typeof v.t === "number" ? { t: v.t, eski: typeof v.eski === "string" ? v.eski : null } : null;
+  } catch { return null; }
+}
+function bekleyenGirisiSil() {
+  try { localStorage.removeItem(BEKLEYEN_GIRIS_ANAHTARI); } catch { /* depo kapalı */ }
+}
+
+function sekmeBitti() {
+  sekmeAcik = false;
+  clearTimeout(kapanmaZamani);
+}
+
+function yay(sonuc: GirisSonucu) {
+  window.dispatchEvent(new CustomEvent<GirisSonucu>(NATIVE_AUTH_EVENT, { detail: sonuc }));
 }
 
 async function finishNativeAuth(url: string) {
-  let callback: URL;
-  try { callback = new URL(url); } catch { return; }
-  if (callback.protocol !== "com.elifmim.app:"
-    || callback.hostname !== "auth"
-    || callback.pathname !== "/callback") return;
-  if (lastCallbackUrl === url) return;
-  lastCallbackUrl = url;
-  const params = callbackParams(url);
+  let donus: URL;
+  try { donus = new URL(url); } catch { return; }
+  if (donus.protocol !== "com.elifmim.app:" || donus.hostname !== "auth" || donus.pathname !== "/callback") return;
+
+  const bekleyen = bekleyenGiris();
+  // Giriş başlatılmadı (yabancı bağlantı) ya da işlendi (yenilenen sayfada eski açılış bağlantısı): sessizce geç.
+  if (!bekleyen || bekleyen.eski === ozet(url)) return;
+  const kod = donus.searchParams.get("code");
+  const parca = new URLSearchParams(donus.hash.replace(/^#/, ""));
+  const hata = donus.searchParams.get("error") ?? parca.get("error")
+    ?? donus.searchParams.get("error_description") ?? parca.get("error_description");
+  // Ne kod ne hata: PKCE dönüşü değil (ör. `#access_token=`). İşaret durur, gerçek dönüş hâlâ gelebilir.
+  if (!kod && !hata) return;
+
+  // Buradan sonrası bir kez: işaret İŞLENMEDEN silinir (aynı bağlantı iki yoldan gelebilir).
+  bekleyenGirisiSil();
+  sekmeBitti();
   try {
-    if (params.error) throw new Error(params.error);
-    if (params.code) {
-      const { error } = await supabase.auth.exchangeCodeForSession(params.code);
-      if (error) throw error;
-    } else if (params.accessToken && params.refreshToken) {
-      const { error } = await supabase.auth.setSession({
-        access_token: params.accessToken,
-        refresh_token: params.refreshToken,
-      });
-      if (error) throw error;
-    } else {
-      throw new Error("Google giriş dönüşünde oturum bilgisi bulunamadı.");
+    if (Math.abs(Date.now() - bekleyen.t) > BEKLEYEN_GIRIS_MS) {
+      yay({ ok: false, message: "Giriş çok uzun sürdü. Lütfen yeniden deneyin." });
+      return;
     }
-    window.dispatchEvent(new CustomEvent(NATIVE_AUTH_EVENT, { detail: { ok: true } }));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Google girişi tamamlanamadı.";
-    window.dispatchEvent(new CustomEvent(NATIVE_AUTH_EVENT, { detail: { ok: false, message } }));
+    if (hata || !kod) {
+      yay({ ok: false, message: girisHatasiTurkce(hata) });
+      return;
+    }
+    const { error } = await supabase.auth.exchangeCodeForSession(kod);
+    if (error) throw error;
+    yay({ ok: true });
+  } catch (e) {
+    // Yalnız hatanın türü: bağlantı ve kod günlüğe yazılmaz.
+    console.warn("[Auth] Google dönüşü oturuma çevrilemedi:", e instanceof Error ? e.name : "bilinmeyen hata");
+    yay({ ok: false, message: girisHatasiTurkce(e) });
   } finally {
     try { await Browser.close(); } catch { /* Android Custom Tab zaten kapanmış olabilir. */ }
   }
 }
 
+/**
+ * Giriş sekmesi kapandı ya da uygulama öne geldi. Dönüş bağlantısı bundan ÖNCE de SONRA da gelebilir; biraz beklenir,
+ * gelmezse ekrana "vazgeçildi" denir (düğme açılır). İşaret SİLİNMEZ: sekme küçültülmüş olabilir (Android 13 ve
+ * altında küçültme de "kapandı" sayılır) ve veli girişi oradan bitirirse dönüş yine kabul edilir.
+ */
+function sekmeKapandi() {
+  if (!sekmeAcik) return;
+  clearTimeout(kapanmaZamani);
+  kapanmaZamani = setTimeout(() => {
+    if (!sekmeAcik) return;
+    sekmeBitti();
+    yay({ ok: false, vazgecildi: true });
+  }, DONUS_PAYI_MS);
+}
+
+/** Google girişini sistem tarayıcısında aç. Açılamazsa Türkçe iletili hata fırlatır. */
 export async function startNativeGoogleSignIn(): Promise<void> {
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: NATIVE_AUTH_REDIRECT,
-      skipBrowserRedirect: true,
-    },
-  });
-  if (error) throw error;
-  if (!data.url) throw new Error("Google giriş adresi oluşturulamadı.");
-  await Browser.open({ url: data.url, presentationStyle: "popover" });
+  try {
+    const eskiUrl = (await App.getLaunchUrl().catch(() => undefined))?.url;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: NATIVE_AUTH_REDIRECT,
+        skipBrowserRedirect: true,
+      },
+    });
+    if (error) throw error;
+    if (!data.url) throw new Error("no url");
+    const bekleyen: BekleyenGiris = { t: Date.now(), eski: eskiUrl ? ozet(eskiUrl) : null };
+    localStorage.setItem(BEKLEYEN_GIRIS_ANAHTARI, JSON.stringify(bekleyen));
+    clearTimeout(kapanmaZamani);
+    sekmeAcik = true;
+    await Browser.open({ url: data.url, presentationStyle: "popover" });
+  } catch (e) {
+    bekleyenGirisiSil();
+    sekmeBitti();
+    const ileti = girisHatasiTurkce(e);
+    throw new Error(ileti === GIRIS_TAMAMLANAMADI ? "Giriş sayfası açılamadı. Lütfen yeniden deneyin." : ileti);
+  }
 }
 
 export async function installNativeAuthListener(): Promise<() => void> {
   if (!isNativeAuth()) return () => {};
-  let handle: PluginListenerHandle | null = null;
-  handle = await App.addListener("appUrlOpen", ({ url }) => { void finishNativeAuth(url); });
-  const launchUrl = await App.getLaunchUrl();
-  if (launchUrl?.url) void finishNativeAuth(launchUrl.url);
-  return () => { void handle?.remove(); };
+  const tutamaclar: PluginListenerHandle[] = [];
+  tutamaclar.push(await App.addListener("appUrlOpen", ({ url }) => { void finishNativeAuth(url); }));
+  tutamaclar.push(await Browser.addListener("browserFinished", sekmeKapandi));
+  // `browserFinished` her Android sürümünde gelmiyor; sekme açıkken uygulamanın öne gelmesi de kapanma demektir.
+  tutamaclar.push(await App.addListener("resume", sekmeKapandi));
+  // Uygulama tarayıcı açıkken kapandıysa dönüş açılış bağlantısıyla gelir.
+  const acilis = await App.getLaunchUrl().catch(() => undefined);
+  if (acilis?.url) void finishNativeAuth(acilis.url);
+  return () => { for (const t of tutamaclar) void t.remove(); };
 }

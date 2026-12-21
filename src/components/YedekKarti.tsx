@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
 import { googleIleGiris } from "@/lib/hesap";
 import { NATIVE_AUTH_EVENT } from "@/lib/nativeAuth";
+import { girisHatasiniBildir, type GirisSonucu } from "@/lib/girisMesaji";
 import { OYUN_SONUC_EVENT } from "@/lib/oyunSonucu";
 import { getActiveStudentScope } from "@/data/srs";
 import { kartGosterilsinMi, yedekKartiGosterildi, yedekKartiOku, yedekKartiOyunBitti, yedekKartiSonra } from "@/lib/yedekKarti";
@@ -36,12 +37,11 @@ export function YedekKarti() {
     setDurum((eski) => (JSON.stringify(eski) === JSON.stringify(yeni) ? eski : yeni));
   }, [goster]);
 
-  // Uygulamada Google girişi tarayıcı sekmesinde biter; sonuç gelince (ya da hata olursa) düğme yeniden açılsın.
+  // Uygulamada Google girişi tarayıcı sekmesinde biter; sonuç, hata ya da vazgeçme gelince düğme yeniden açılsın.
   useEffect(() => {
     const g = (e: Event) => {
-      const d = (e as CustomEvent<{ ok: boolean; message?: string }>).detail;
       setMesgul(false);
-      if (d && !d.ok) toast.error(d.message || "Google girişi tamamlanamadı.");
+      girisHatasiniBildir((e as CustomEvent<GirisSonucu>).detail);
     };
     window.addEventListener(NATIVE_AUTH_EVENT, g);
     return () => window.removeEventListener(NATIVE_AUTH_EVENT, g);
