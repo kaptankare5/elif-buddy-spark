@@ -72,10 +72,12 @@ function buildQuestion(items: ContentItem[], targetId: string, optionCount = 4) 
   return { target, options: shuffle([target, ...wrongs]) };
 }
 
-// YouTube izleme linkini gömülü oynatıcı linkine çevirir
+// YouTube izleme linkini gömülü oynatıcı linkine çevirir.
+// ⚠️ Çocuk uygulaması: `rel=0` video bitince yalnız AYNI kanalın videolarını önerir (yoksa YouTube'un
+// rastgele önerileri çıkıyordu); `youtube-nocookie` oynatılana dek çerez yazmaz (mağaza aile kuralları).
 function ytEmbedUrl(url: string): string | null {
   const m = url.match(/[?&]v=([\w-]+)/) || url.match(/youtu\.be\/([\w-]+)/);
-  return m ? `https://www.youtube.com/embed/${m[1]}` : null;
+  return m ? `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0` : null;
 }
 
 const NS = "quiz" as const;
