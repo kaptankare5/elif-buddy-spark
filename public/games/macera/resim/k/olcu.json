@@ -38,6 +38,15 @@
     195,
     236
    ]
+  },
+  "orta2": {
+   "w": 5535,
+   "h": 820,
+   "ust": 5,
+   "onarimli": true,
+   "ikinci": false,
+   "dikis": 30.9,
+   "icOrtalama": 25.1
   }
  },
  "gokUst": [
