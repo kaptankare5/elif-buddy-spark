@@ -9,6 +9,7 @@ import { ParentGate } from "@/components/ParentGate";
 import { bulutDinle, bulutDurumu, esitle, tempoHataTuru } from "@/lib/bulutIlerleme";
 import { cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
 import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
+import { sahipSorusunuAc } from "@/lib/sahipSorusu";
 import { useStudents } from "@/lib/students";
 import {
   AlertDialog,
@@ -32,7 +33,8 @@ function BulutSatiri() {
   useEffect(() => kararDinle(() => tazele((n) => n + 1)), []);
   const d = bulutDurumu();
   let metin: string;
-  if (bekleyenKarar()) metin = "Bu cihazdaki ilerleme başka bir hesaba ait; karar verilene kadar yedekleme bekliyor.";
+  const karar = !!bekleyenKarar();
+  if (karar) metin = "Bu cihazdaki ilerleme başka bir hesaba ait; karar verilene kadar yedekleme bekliyor.";
   else if (active) metin = `${active.name} seçili: öğrenci ilerlemesi yalnız bu cihazda tutulur, hesaba gitmez.`;
   else if (d.hata) metin = "Hesaba ulaşılamadı. İlerleme cihazda duruyor, internet gelince gönderilir.";
   else if (d.sonEsitleme) {
@@ -42,7 +44,13 @@ function BulutSatiri() {
   const tempoTur = !active && !d.hata ? tempoHataTuru(d.tempoHata) : null;
   return (
     <>
-      <p className="mt-2 text-[11px] font-semibold leading-snug text-muted-foreground" data-test="bulut-durum">{metin}</p>
+      <p className="mt-2 text-[11px] font-semibold leading-snug text-muted-foreground" data-test="bulut-durum">
+        {metin}
+        {/* "Şimdilik sonra" denen hesap sorusu burada bekler (`HesapSahibiSorusu`). */}
+        {karar && (
+          <>{" "}<button type="button" className="font-extrabold text-primary underline" onClick={sahipSorusunuAc}>Şimdi seç</button></>
+        )}
+      </p>
       {d.buyukKayit.length > 0 && (
         <p className="mt-1.5 rounded-lg bg-muted px-2 py-1.5 text-[11px] font-semibold leading-snug text-foreground">
           {d.buyukKayit.map((t) => KAYIT_ADI[t] ?? t).join(", ")} hesaba sığmayacak kadar büyük; yalnız bu cihazda duruyor.
@@ -86,18 +94,24 @@ export function AccountCard() {
     setMesgul(true);
     const ok = await esitle();
     setMesgul(false);
-    if (ok) toast.success("İlerleme hesaba yedeklendi.");
+    if (ok && bulutDurumu().buyukKayit.length) toast.success("İlerleme yedeklendi. Yalnız çok büyük olan bir oyun kaydı hesaba sığmadı, bu cihazda duruyor.");
+    else if (ok) toast.success("İlerleme hesaba yedeklendi.");
     else toast.error("Şu an hesaba ulaşılamadı. İlerleme cihazda duruyor, internet gelince gönderilir.");
+  };
+  // İnternet yoksa da oturum bu cihazda kapanır (`lib/cikis.ts`); o da olmazsa söylenir.
+  const cikisYap = async () => {
+    setGonderilemedi(null);
+    if (!(await signOut())) toast.error("Çıkış yapılamadı. Uygulamayı kapatıp yeniden deneyin.");
   };
   const cik = async () => {
     setCikisSor(false);
     // Hesap sorusu bekliyorsa bu hesaba gönderilecek bir şey yok (cihazdaki veri başka hesabın): doğrudan çık.
-    if (bekleyenKarar()) { await signOut(); return; }
+    if (bekleyenKarar()) { await cikisYap(); return; }
     if (active) { setGonderilemedi("ogrenci"); return; }
     setMesgul(true);
     const ok = await cikisOncesiGonder();
     setMesgul(false);
-    if (ok) await signOut();
+    if (ok) await cikisYap();
     else setGonderilemedi("ag");
   };
 
@@ -193,7 +207,7 @@ export function AccountCard() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Bekle</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { void signOut(); }}>Yine de çık</AlertDialogAction>
+            <AlertDialogAction onClick={() => { void cikisYap(); }}>Yine de çık</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

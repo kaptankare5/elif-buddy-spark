@@ -8,7 +8,24 @@ import { MemoryRouter } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { SahteBulut, bitir } from "./_sahteBulut";
 
-const kayit = vi.hoisted(() => ({ bulut: null as unknown as SahteBulut, cikislar: [] as string[] }));
+const kayit = vi.hoisted(() => ({
+  bulut: null as unknown as SahteBulut,
+  cikislar: [] as string[],
+  /** Doluysa `signOut` bu hatayı döndürür (auth-js internet yokken böyle yapar ve yerel oturumu SİLMEZ). */
+  cikisHatasi: null as null | { name: string; message: string },
+  /** auth-js'in iç `_removeSession`i çağrıldı mı / patlasın mı. */
+  yerelSilindi: 0,
+  yerelSilmeHatasi: false,
+  hatalar: [] as string[],
+}));
+
+vi.mock("sonner", () => ({
+  toast: Object.assign(() => {}, {
+    error: (m: string) => { kayit.hatalar.push(m); },
+    success: () => {},
+    message: () => {},
+  }),
+}));
 
 vi.mock("@/integrations/supabase/client", () => {
   const oturum = { user: { id: "aaaaaaaa-0000-0000-0000-000000000001", email: "veli@ornek.com", user_metadata: {} }, access_token: "x" };
@@ -20,7 +37,8 @@ vi.mock("@/integrations/supabase/client", () => {
     auth: {
       getSession: async () => ({ data: { session: oturum }, error: null }),
       onAuthStateChange: (f: (e: string, s: unknown) => void) => { setTimeout(() => f("INITIAL_SESSION", oturum), 0); return { data: { subscription: { unsubscribe() {} } } }; },
-      signOut: async (o?: { scope?: string }) => { kayit.cikislar.push(o?.scope ?? "global"); return { error: null }; },
+      signOut: async (o?: { scope?: string }) => { kayit.cikislar.push(o?.scope ?? "global"); return { error: kayit.cikisHatasi }; },
+      _removeSession: async () => { if (kayit.yerelSilmeHatasi) throw new Error("depo yazılamadı"); kayit.yerelSilindi++; },
       signInWithOAuth: async () => ({ error: null }),
     },
   };
@@ -31,6 +49,8 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { setActiveStudentScope } from "@/data/srs";
 import { __bulutSifirla, bulutKullanici } from "@/lib/bulutIlerleme";
 import Settings from "@/pages/Settings";
+import { HesapSahibiSorusu } from "@/components/HesapSahibiSorusu";
+import { sahibiYaz } from "@/lib/bulutIlerleme";
 
 beforeEach(() => {
   localStorage.clear();
@@ -38,14 +58,19 @@ beforeEach(() => {
   __bulutSifirla();
   kayit.bulut = new SahteBulut();
   kayit.cikislar = [];
+  kayit.cikisHatasi = null;
+  kayit.yerelSilindi = 0;
+  kayit.yerelSilmeHatasi = false;
+  kayit.hatalar = [];
 });
 
-async function ayarlar() {
+async function ayarlar(soru = false) {
   render(
     <HelmetProvider>
       <MemoryRouter initialEntries={["/ayarlar"]}>
         <AuthProvider>
           <Settings />
+          {soru && <HesapSahibiSorusu />}
         </AuthProvider>
       </MemoryRouter>
     </HelmetProvider>,
@@ -78,6 +103,47 @@ describe("🔍 hesap ekranı", () => {
     fireEvent.click(screen.getByText("Çıkış"));
     await act(async () => { fireEvent.click(await screen.findByText("Evet, çıkış yap")); await bitir(); });
     expect(kayit.cikislar).toEqual(["local"]);
+    bulutKullanici(null);
+  }, 15_000);
+
+  // ---- İkinci denetim (44048181) ----
+  it("1 · internet yokken çıkış: sunucuya ulaşılamasa da oturum bu cihazda kapanır", async () => {
+    await ayarlar();
+    kayit.bulut.hata = "Failed to fetch"; // çıkış öncesi gönderme de düşer → "Yine de çık"
+    kayit.cikisHatasi = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    fireEvent.click(screen.getByText("Çıkış"));
+    await act(async () => { fireEvent.click(await screen.findByText("Evet, çıkış yap")); await bitir(); });
+    await act(async () => { fireEvent.click(await screen.findByText("Yine de çık")); await bitir(); });
+    expect(kayit.cikislar).toEqual(["local"]);
+    expect(kayit.yerelSilindi, "yerel oturum silindi").toBe(1);
+    expect(kayit.hatalar).toEqual([]);
+    bulutKullanici(null);
+  }, 15_000);
+
+  it("1 · yerel oturum da silinemezse 'Çıkış yapılamadı' der", async () => {
+    await ayarlar();
+    kayit.cikisHatasi = { name: "AuthRetryableFetchError", message: "Failed to fetch" };
+    kayit.yerelSilmeHatasi = true;
+    fireEvent.click(screen.getByText("Çıkış"));
+    await act(async () => { fireEvent.click(await screen.findByText("Evet, çıkış yap")); await bitir(); });
+    expect(kayit.hatalar.some((m) => m.startsWith("Çıkış yapılamadı"))).toBe(true);
+    bulutKullanici(null);
+  }, 15_000);
+
+  it("2 · hesap sorusu ekranı kilitlemez: 'Şimdilik sonra' kapatır, Ayarlar'dan yeniden açılır; 'Bu hesaptan çık' veli kapısından geçer", async () => {
+    // Cihazdaki ilerleme başka bir hesabın ve son hâli o hesaba gitmemiş (tam değil).
+    localStorage.setItem("elifba-srs-quiz-guest-v1", JSON.stringify({ "elif-be": { elif: { level: 3, correct: 3, total: 3, seen: 3, lastSeen: 5, totalMs: 0 } } }));
+    sahibiYaz({ uid: "bbbbbbbb-0000-0000-0000-000000000002", ozet: null });
+    await ayarlar(true);
+    expect(screen.getByText("Bu cihazdaki ilerleme kimin?")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Şimdilik sonra"));
+    expect(screen.queryByText("Bu cihazdaki ilerleme kimin?")).toBeNull();
+    expect(kayit.bulut.istekler, "karar yokken eşitleme yok").toEqual([]);
+    fireEvent.click(screen.getByText("Şimdi seç"));
+    expect(screen.getByText("Bu cihazdaki ilerleme kimin?")).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/Bu hesaptan çık/));
+    expect(screen.getByText("Veli misin?")).toBeInTheDocument();
+    expect(kayit.cikislar, "kapıdan geçmeden çıkış yok").toEqual([]);
     bulutKullanici(null);
   }, 15_000);
 });

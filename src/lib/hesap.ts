@@ -64,12 +64,21 @@ export async function googleIleGiris(istemci?: OAuthIstemci, donusYolu?: string)
   }
 }
 
+/** Çıkıştan önce göndermenin en uzun süresi: ağ asılı kalırsa veli "Çık"ta bekleyip durmasın. */
+export const CIKIS_GONDER_MS = 8_000;
 /**
- * Çıkıştan ÖNCE son değişiklikleri hesaba gönder. Döner: her şey hesaba ulaştı mı. `false` ise
- * (internet yok) çıkış yine yapılabilir, ilerleme bu cihazda kalır; aynı hesapla girince gönderilir.
- * Başka bir hesap girerse "Ayrı tut" bu yüzden bekler (`yerelSahip.ts`).
+ * Çıkıştan ÖNCE son değişiklikleri hesaba gönder (en çok `sureMs`). Döner: her şey hesaba ulaştı mı.
+ * `false` ise (internet yok, süre doldu) çıkış yine yapılabilir, ilerleme bu cihazda kalır; aynı hesapla
+ * girince gönderilir. Başka bir hesap girerse "Ayrı tut" bu yüzden bekler (`yerelSahip.ts`). Hesaba
+ * sığmayan kayıt "gönderilemedi" sayılmaz (`bulutIlerleme.ts` → `sigmayan`).
  */
-export async function cikisOncesiGonder(): Promise<boolean> {
+export async function cikisOncesiGonder(sureMs = CIKIS_GONDER_MS): Promise<boolean> {
   if (!bulutDurumu().uid) return true;
-  return esitle();
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      esitle().catch(() => false),
+      new Promise<boolean>((r) => { zaman = setTimeout(() => r(false), sureMs); }),
+    ]);
+  } finally { clearTimeout(zaman); }
 }

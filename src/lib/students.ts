@@ -2,6 +2,7 @@
 // Hoca telefonuna öğrenciler kaydeder; profil değiştirince tüm ilerleme
 // (harf seviyeleri, kilitli bölümler, konu kilitleri) o öğrencinin verisiyle
 // kaldığı yerden devam eder. Veri cihazda yaşar (buluta yazılmaz).
+import { yeniOgrenciIsaretle } from "@/lib/ogrenciAnahtari";
 import { useEffect, useState } from "react";
 import { setActiveStudentScope, getActiveStudentScope } from "@/data/srs";
 
@@ -44,6 +45,8 @@ export function addStudent(name: string): Student | null {
     emoji: AVATARS[list.length % AVATARS.length],
   };
   saveList([...list, s]);
+  // Yeni öğrenci velinin rekor/yıldız/bölümüyle başlamasın (kopya yalnız eski öğrencilere: `ogrenciAnahtari.ts`).
+  yeniOgrenciIsaretle(s.id);
   return s;
 }
 

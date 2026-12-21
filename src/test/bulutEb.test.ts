@@ -295,7 +295,10 @@ describe("☁️ ufak kurallar", () => {
     expect(B.bulutDurumu().buyukKayit).toEqual(["kayit_ciftlik"]);
     const say = () => bulut.istekler.filter((i) => i.islem === "upsert" && (i.args as { tur?: string }).tur === "kayit_ciftlik").length;
     const once = say();
-    expect(await B.esitle(), "tamamı hesapta değil").toBe(false);
+    // Kalıcı sığmama "gönderilemedi" sayılmaz (denetim 2: her çıkış "ulaşılamadı" diyordu); kayıt cihazda
+    // kaldığını sahip kaydı taşır, "Ayrı tut" onu silmez (`bulutEbDenetim2.test.ts`).
+    expect(await B.esitle()).toBe(true);
+    expect(B.yerelSahibi()?.sigmayan).toEqual(["kayit_ciftlik"]);
     expect(say()).toBe(once);
   });
 

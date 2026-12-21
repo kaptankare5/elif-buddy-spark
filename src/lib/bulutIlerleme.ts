@@ -226,7 +226,12 @@ function goruntuyeAl(satirlar: readonly Satir[]) {
   for (const r of satirlar) goruntu.set(anahtar(r.ns, r.topic_id, r.item_id), JSON.stringify(r.entry));
 }
 
-let siliniyor = false;
+/**
+ * Süren silme SAYISI (tek işaret değil): iki silme üst üste binerse kısa olanın bitişi uzun olanın
+ * penceresini açmasın (denetim 2, 21 Aralık 2026).
+ */
+let silmeSayisi = 0;
+const siliniyor = () => silmeSayisi > 0;
 /**
  * Silme NESLİ: her silme başında ve sonunda artar. Çekme, ağ beklemesinden SONRA nesle yeniden bakar;
  * değiştiyse gelen veriyi yazmaz (silmeden önce okunmuş eski kartlar silinen yerele geri yazılmasın —
@@ -242,12 +247,15 @@ function izle<T>(p: Promise<T>): Promise<T> {
 }
 /** Silme süren işleri en çok bu kadar bekler (asılı kalmış bir istek silmeyi sonsuza dek durdurmasın). */
 export const SILME_BEKLE_MS = 10_000;
+let silmeBekleMs = SILME_BEKLE_MS;
+/** Testler için: silmenin süren işleri bekleme süresi (0 = beklemez; nesil denetimini tek başına sınamak için). */
+export function __silmeBeklemesi(ms: number) { silmeBekleMs = ms; }
 let srsZaman: ReturnType<typeof setTimeout> | undefined;
 
 /** Değişen kartları buluta it (toplu, kurallı). Döner: gönderilen satır sayısı. */
 export function bulutaIt(): Promise<number> { return izle(bulutaItIc()); }
 async function bulutaItIc(): Promise<number> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return 0;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return 0;
   const satirlar = degisenler();
   durum.bekleyen = satirlar.length;
   if (!satirlar.length) { yay(); return 0; }
@@ -270,7 +278,7 @@ async function bulutaItIc(): Promise<number> {
 }
 
 function srsItmeyiPlanla() {
-  if (!durum.uid || siliniyor) return;
+  if (!durum.uid || siliniyor()) return;
   clearTimeout(srsZaman);
   srsZaman = setTimeout(() => { void bulutaIt(); }, SRS_BEKLE_MS);
 }
@@ -296,14 +304,14 @@ async function kartlariCek(sb: BulutIstemci, uid: string): Promise<unknown[]> {
  */
 export function buluttanBirlestir(): Promise<{ yerelYazilan: number; itilen: number } | null> { return izle(buluttanBirlestirIc()); }
 async function buluttanBirlestirIc(): Promise<{ yerelYazilan: number; itilen: number } | null> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return null;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, n0 = nesil;
   durum.mesgul = true; yay();
   try {
     const sb = await _istemci();
     const data = await kartlariCek(sb, uid);
     // Bu arada çıkış/hesap değişti, öğrenci seçildi ya da bir silme başladı/bitti: gelen veri ESKİ.
-    if (durum.uid !== uid || ogrenciAktif() || siliniyor || nesil !== n0) return null;
+    if (durum.uid !== uid || ogrenciAktif() || siliniyor() || nesil !== n0) return null;
     const gelen: Satir[] = data.filter(satirGecerli).map((r) => ({ ...r, ns: yerelNs(r.ns) as Namespace }));
     let yerelYazilan = 0;
     for (const ns of NS) {
@@ -340,7 +348,7 @@ let sonItilenTempo = "";
 
 /** Bu uygulama+cihazın HAM tempo kaydını yaz (değişmediyse gönderme). */
 export async function tempoBulutaIt(): Promise<boolean> {
-  if (!durum.uid || siliniyor) return false;
+  if (!durum.uid || siliniyor()) return false;
   const t = tempoYerel();
   if (!t) return false;
   const veri = JSON.stringify(t);
@@ -446,7 +454,7 @@ let sonItilenYerlesim = "";
 /** Bu uygulama+cihazın konu bayraklarını yaz (değişmediyse ya da boşsa gönderme). */
 export function yerlesimBulutaIt(): Promise<boolean> { return izle(yerlesimBulutaItIc()); }
 async function yerlesimBulutaItIc(): Promise<boolean> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return false;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return false;
   // Bu cihazın buluttaki kendi satırı henüz okunmadı (yerel temizlendi/hesap değişti): yereldeki GERİ
   // hâl o satırın üstüne yazılmasın. Önce `yerlesimBuluttanCek`.
   if (kendiSatirBekliyor("yerlesim")) { turHatasi = true; return false; }
@@ -473,14 +481,14 @@ async function yerlesimBulutaItIc(): Promise<boolean> {
 /** Elif Ba'nın öteki cihazlarının konu bayraklarını çek ve yerele EKLE. Döner: değişen konu sayısı. */
 export function yerlesimBuluttanCek(): Promise<number | null> { return izle(yerlesimBuluttanCekIc()); }
 async function yerlesimBuluttanCekIc(): Promise<number | null> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return null;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, n0 = nesil;
   const kendi = kendiSatirBekliyor("yerlesim");
   try {
     const sb = await _istemci();
     const { data, error } = await sb.from(DURUM_TABLO).select("app, cihaz, veri").eq("user_id", uid).eq("app", APP).eq("tur", "yerlesim");
     if (error) throw new Error(error.message);
-    if (durum.uid !== uid || ogrenciAktif() || siliniyor || nesil !== n0) return null;
+    if (durum.uid !== uid || ogrenciAktif() || siliniyor() || nesil !== n0) return null;
     const ben = cihazKimligi();
     // Kendi satırımız normalde yerelin kopyasıdır, okunmaz; yerel temizlendiyse (bekliyorsa) o da okunur.
     const gelen = ((data ?? []) as { app?: string; cihaz?: string; veri?: unknown }[])
@@ -504,7 +512,7 @@ async function yerlesimBuluttanCekIc(): Promise<number | null> {
 }
 let yerlesimZaman: ReturnType<typeof setTimeout> | undefined;
 function yerlesimItmeyiPlanla() {
-  if (!durum.uid || siliniyor) return;
+  if (!durum.uid || siliniyor()) return;
   clearTimeout(yerlesimZaman);
   yerlesimZaman = setTimeout(() => { void yerlesimBulutaIt(); }, SRS_BEKLE_MS);
 }
@@ -516,7 +524,7 @@ const kayitImlec = new Map<string, string>();
 const buyukIcerik = new Map<string, string>();
 export function kayitlariBulutaIt(): Promise<number> { return izle(kayitlariBulutaItIc()); }
 async function kayitlariBulutaItIc(): Promise<number> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return 0;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return 0;
   let n = 0;
   for (const t of KAYIT_TANIMLARI) {
     // Kendi satırı okunmadan (yerel temizlendi) GERİ yerel kendi satırının üstüne yazılmaz.
@@ -525,7 +533,9 @@ async function kayitlariBulutaItIc(): Promise<number> {
     if (veri === null) continue;
     const j = JSON.stringify(veri);
     if (sonItilenKayit.get(t.tur) === j) continue;
-    if (buyukIcerik.get(t.tur) === j) { turHatasi = true; continue; }
+    // Hesaba sığmadığı kesin içerik: yeniden denenmez ve "bekliyor" SAYILMAZ (yoksa her çıkış "ulaşılamadı"
+    // derdi). Yalnız bu cihazda olduğunu sahip kaydındaki `sigmayan` taşır; "Ayrı tut" ona göre durur.
+    if (buyukIcerik.get(t.tur) === j) continue;
     try {
       const sb = await _istemci();
       const { error } = await sb.from(DURUM_TABLO).upsert({
@@ -537,7 +547,7 @@ async function kayitlariBulutaItIc(): Promise<number> {
       n++;
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      turHatasi = true;
+      if (!boyutHatasi(m)) turHatasi = true;
       if (boyutHatasi(m)) {
         // KALICI: 256 KB'ı aşan kayıt bir sonraki denemede de aşar. Kayıt cihazda kalır, kart bunu söyler.
         buyukIcerik.set(t.tur, j);
@@ -551,7 +561,7 @@ async function kayitlariBulutaItIc(): Promise<number> {
 /** Elif Ba'nın öteki cihazlarının oyun kayıtlarını çek, yerelle birleştir. */
 export function kayitlariBuluttanCek(): Promise<number | null> { return izle(kayitlariBuluttanCekIc()); }
 async function kayitlariBuluttanCekIc(): Promise<number | null> {
-  if (!durum.uid || ogrenciAktif() || siliniyor) return null;
+  if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, ben = cihazKimligi(), n0 = nesil;
   let degisen = 0;
   for (const t of KAYIT_TANIMLARI) {
@@ -561,10 +571,11 @@ async function kayitlariBuluttanCekIc(): Promise<number | null> {
       const sb = await _istemci();
       let q = sb.from(DURUM_TABLO).select("app, cihaz, veri, updated_at").eq("user_id", uid).eq("app", APP).eq("tur", t.tur);
       const im = kayitImlec.get(t.tur);
-      if (im) q = q.gt("updated_at", im);
+      // Kendi satırı okunacaksa imleç süzgeci YOK: kendi satırımız imlecin çoktan gerisinde olabilir.
+      if (im && !kendi) q = q.gt("updated_at", im);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
-      if (durum.uid !== uid || siliniyor || nesil !== n0) return null;
+      if (durum.uid !== uid || siliniyor() || nesil !== n0) return null;
       if (ogrenciAktif() || kayitOyunuAcikMi(t.tur)) continue;
       const satirlar = (data ?? []) as { app?: string; cihaz?: string; veri?: unknown; updated_at?: string }[];
       // Kayıt UYGULAMAYA özeldir: yalnız Elif Ba'nın ÖTEKİ cihazları (sunucu süzgecine ek, istemcide de).
@@ -620,11 +631,17 @@ export function kendiSatiriniOku() { kendiBekleyenYaz(kendiTurleri()); }
 // bulutunda TAM olup olmadığı. "Tam" = son başarılı eşitlemeden beri yerelde hiçbir şey değişmedi.
 // Hesap kimliği yalnız bu cihazda durur; hiçbir yere gönderilmez.
 export const SAHIP_ANAHTARI = "elifba-yerel-sahip-v1";
-export interface YerelSahip { uid: string; ozet: string | null }
+/**
+ * `ozet`: her şey hesaba gittiğinde yerelin parmak izi. `sigmayan`: o anda hesaba SIĞMAYAN (256 KB) oyun
+ * kaydı türleri — yalnız bu cihazdadır, bu yüzden "Ayrı tut" yereli SİLMEZ (Endless Mum'la aynı).
+ */
+export interface YerelSahip { uid: string; ozet: string | null; sigmayan?: string[] }
 export function yerelSahibi(): YerelSahip | null {
   try {
     const v = JSON.parse(localStorage.getItem(SAHIP_ANAHTARI) || "null") as Partial<YerelSahip> | null;
-    return v && typeof v.uid === "string" && v.uid ? { uid: v.uid, ozet: typeof v.ozet === "string" ? v.ozet : null } : null;
+    if (!v || typeof v.uid !== "string" || !v.uid) return null;
+    const sigmayan = Array.isArray(v.sigmayan) ? v.sigmayan.filter((x): x is string => typeof x === "string") : [];
+    return { uid: v.uid, ozet: typeof v.ozet === "string" ? v.ozet : null, ...(sigmayan.length ? { sigmayan } : {}) };
   } catch { return null; }
 }
 export function sahibiYaz(s: YerelSahip | null) {
@@ -670,8 +687,11 @@ export async function esitle(): Promise<boolean> {
   await yerlesimBulutaIt();
   await kayitlariBuluttanCek();
   await kayitlariBulutaIt();
-  const tamam = !turHatasi && durum.uid === uid && !ogrenciAktif() && !siliniyor && durum.bekleyen === 0;
-  if (tamam && yerelSahibi()?.uid === uid) sahibiYaz({ uid, ozet: yerelOzet() });
+  const tamam = !turHatasi && durum.uid === uid && !ogrenciAktif() && !siliniyor() && durum.bekleyen === 0;
+  if (tamam && yerelSahibi()?.uid === uid) {
+    const sigmayan = [...durum.buyukKayit];
+    sahibiYaz({ uid, ozet: yerelOzet(), ...(sigmayan.length ? { sigmayan } : {}) });
+  }
   return tamam;
 }
 
@@ -744,7 +764,7 @@ export function bulutKullanici(uid: string | null) {
  * anlık görüntüler sıfırlanır (silinen kart "zaten gönderildi" sanılmasın).
  */
 export async function bulutSilinirken<T>(is: () => Promise<T>): Promise<T> {
-  siliniyor = true;
+  silmeSayisi++;
   nesil++;
   clearTimeout(srsZaman);
   clearTimeout(yerlesimZaman);
@@ -755,12 +775,12 @@ export async function bulutSilinirken<T>(is: () => Promise<T>): Promise<T> {
       let zaman: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([
         Promise.allSettled([...aktifIsler]),
-        new Promise((r) => { zaman = setTimeout(r, SILME_BEKLE_MS); }),
+        new Promise((r) => { zaman = setTimeout(r, silmeBekleMs); }),
       ]);
       clearTimeout(zaman);
     }
     return await is();
-  } finally { nesil++; siliniyor = false; onbellegiSifirla(); yay(); }
+  } finally { nesil++; silmeSayisi = Math.max(0, silmeSayisi - 1); onbellegiSifirla(); yay(); }
 }
 
 /**
@@ -814,7 +834,7 @@ export async function bulutKonuyuSil(ns: Namespace, topicId: string, yereliSifir
 export function __bulutSifirla() {
   durum.uid = null; durum.sonEsitleme = null; durum.bekleyen = 0; durum.hata = null; durum.mesgul = false;
   durum.sonGelen = 0; durum.digerKaynak = 0; durum.tempoHata = null;
-  onbellegiSifirla(); sonCekme = 0; siliniyor = false; turHatasi = false; nesil = 0; aktifIsler.clear();
+  onbellegiSifirla(); sonCekme = 0; silmeSayisi = 0; turHatasi = false; nesil = 0; aktifIsler.clear(); silmeBekleMs = SILME_BEKLE_MS;
   clearTimeout(srsZaman);
   clearTimeout(yerlesimZaman);
   if (periyot) clearInterval(periyot);

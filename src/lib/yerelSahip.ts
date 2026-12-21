@@ -19,6 +19,7 @@ import {
   bulutKullanici, kendiSatiriniOku, sahibiYaz, yerelOzet, yerelSahibi, yerelVeriVar, YERLESIM_KEY,
 } from "@/lib/bulutIlerleme";
 import { YEREL_KAYIT_ANAHTARLARI } from "@/lib/bulutKayit";
+import { sahipSorusunuAc } from "@/lib/sahipSorusu";
 
 export type GirisKarari = { tur: "esitle" } | { tur: "sor"; tam: boolean };
 
@@ -28,7 +29,8 @@ export function girisKarari(uid: string): GirisKarari {
   if (!s || s.uid === uid) return { tur: "esitle" };
   // Cihazda korunacak bir şey yoksa sormaya gerek yok.
   if (!yerelVeriVar()) return { tur: "esitle" };
-  return { tur: "sor", tam: s.ozet !== null && s.ozet === yerelOzet() };
+  // Hesaba sığmayan kayıt yalnız bu cihazdadır: "tam" sayılmaz, "Ayrı tut" onu silmez.
+  return { tur: "sor", tam: s.ozet !== null && s.ozet === yerelOzet() && !s.sigmayan?.length };
 }
 
 /** Yereldeki veriyi bu hesaba bağla ve eşitlemeyi başlat (misafir veri ya da veli "Bu hesaba ekle" dedi). */
@@ -74,7 +76,8 @@ export interface BekleyenKarar { uid: string; tam: boolean }
 let _bekleyen: BekleyenKarar | null = null;
 const dinleyiciler = new Set<() => void>();
 export function bekleyenKarar(): BekleyenKarar | null { return _bekleyen; }
-export function kararBekle(uid: string, tam: boolean) { _bekleyen = { uid, tam }; dinleyiciler.forEach((f) => f()); }
+/** Yeni karar (yeni giriş): "Şimdilik sonra" ertelemesi sıfırlanır, soru yeniden çıkar. */
+export function kararBekle(uid: string, tam: boolean) { _bekleyen = { uid, tam }; sahipSorusunuAc(); dinleyiciler.forEach((f) => f()); }
 export function kararTemizle() { if (_bekleyen) { _bekleyen = null; dinleyiciler.forEach((f) => f()); } }
 export function kararDinle(f: () => void): () => void { dinleyiciler.add(f); return () => { dinleyiciler.delete(f); }; }
 

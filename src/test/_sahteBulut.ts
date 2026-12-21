@@ -42,6 +42,10 @@ export class SahteBulut {
   depoSilmeIzni = true;
   /** Doluysa her SELECT bu söz çözülene dek bekler (silme sırasında süren çekmeyi sınamak için). */
   cekmeKapisi: Promise<void> | null = null;
+  /** Doluysa kapı yalnız bu süzgeçten geçen SELECT'leri bekletir (ör. yalnız bir oyun kaydı türü). */
+  cekmeKapisiSuzgec: ((i: Istek) => boolean) | null = null;
+  /** Doluysa `srs_birlestir` bu söz çözülene dek bekler ve SONRA yazar (ağda asılı kalan gönderim gibi). */
+  rpcKapisi: Promise<void> | null = null;
   /** Yalnız SELECT'lere hata (okuma düşer, yazma gider). */
   secimHatasi: string | null = null;
   saat = 1_000;
@@ -83,7 +87,7 @@ export class SahteBulut {
           uyan = aralik ? uyan.slice(aralik[0], Math.min(aralik[1] + 1, aralik[0] + 1000)) : uyan.slice(0, 1000);
           const sonuc = { data: uyan.map((r) => ({ ...r })), error: null };
           // Kapı: sonuç ŞİMDİ okunur, geç teslim edilir (ağda süren istek gibi — arada silme olsa da eski veri gelir).
-          const k = db.cekmeKapisi;
+          const k = db.cekmeKapisi && (!db.cekmeKapisiSuzgec || db.cekmeKapisiSuzgec(istek)) ? db.cekmeKapisi : null;
           return (k ? k.then(() => sonuc) : Promise.resolve(sonuc)).then(res, rej);
         },
       };
@@ -95,6 +99,7 @@ export class SahteBulut {
         if (db.hata) return { error: { message: db.hata } };
         if (!db.rpcVar.has(fn)) return { error: { message: `Could not find the function public.${fn} in the schema cache (PGRST202)` } };
         if (fn === "srs_birlestir") {
+          if (db.rpcKapisi) await db.rpcKapisi;
           const rows = args._rows as { ns: string; topic_id: string; item_id: string; entry: LetterSrsEntry; app?: string }[];
           for (const r of rows) {
             const i = db.srs.findIndex((x) => x.user_id === db.uid && x.ns === r.ns && x.topic_id === r.topic_id && x.item_id === r.item_id);

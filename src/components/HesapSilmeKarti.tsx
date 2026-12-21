@@ -22,8 +22,9 @@ const METIN: Record<Secenek, { dugme: string; baslik: string; aciklama: string; 
   endlessmum: {
     dugme: "Yalnız Endless Mum verisini sil",
     baslik: "Endless Mum verisi silinsin mi?",
-    aciklama: "Hesaptaki Endless Mum ilerlemesi ve Survival dünyaları silinir. Elif Ba verisi ve hesap kalır. Bu cihazdaki Elif Ba ilerlemesine dokunulmaz.",
-    son: "Bu işlem geri alınamaz. Endless Mum aboneliği varsa Google Play'den ayrıca iptal edilmelidir.",
+    // Sunucunun sildiği (`uygulama_verisini_sil('endlessmum')`, Endless Mum `supabase/hesap-ve-silme.sql`) + Storage.
+    aciklama: "Silinir: hesaptaki Endless Mum ve içindeki Survival'ın öğrenme ilerlemesi, oyun kayıtları ve kullanım kayıtları, hesaba yedeklenen Survival dünyaları. Silinmez: hesap, Elif Ba verisi, abonelik ve bu cihazdaki Elif Ba ilerlemesi.",
+    son: "Bu işlem geri alınamaz. Endless Mum'un açık olduğu başka bir cihaz kendi kopyasını yeniden gönderebilir; orada da silin.",
   },
   hesap: {
     dugme: "Hesabı tamamen sil",

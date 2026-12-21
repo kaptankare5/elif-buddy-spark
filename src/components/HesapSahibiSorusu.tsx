@@ -1,6 +1,8 @@
 // 👪 Paylaşılan cihaz: cihazdaki ilerleme BAŞKA bir hesaba aitken giriş yapıldı (`lib/yerelSahip.ts`).
-// Karar verilene kadar eşitleme BAŞLAMAZ. Seçim veli kapısından geçer. Oyun sayfasında çizilmez
-// (oyun ortasında hiçbir hesap penceresi çıkmaz); kişi oyundan çıkınca görür.
+// Karar verilene kadar eşitleme BAŞLAMAZ. Seçim veli kapısından geçer ("Bu hesaptan çık" da). Oyun
+// sayfasında çizilmez (oyun ortasında hiçbir hesap penceresi çıkmaz); kişi oyundan çıkınca görür.
+// Ekranı KİLİTLEMEZ (denetim 2): "Şimdilik sonra" kapatır; karar verilene kadar eşitleme yine durur, soru
+// Ayarlar → Hesap kartında bekler ("Şimdi seç") ve uygulama yeniden açılınca yine çıkar (`lib/sahipSorusu.ts`).
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
@@ -8,20 +10,25 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
 import { ayriTut, bekleyenKarar, hesabaBagla, kararDinle } from "@/lib/yerelSahip";
+import { sahipSorusuDinle, sahipSorusuErtelendi, sahipSorusunuErtele } from "@/lib/sahipSorusu";
 
 export function HesapSahibiSorusu() {
   const [karar, setKarar] = useState(bekleyenKarar);
-  const [secim, setSecim] = useState<null | "ekle" | "ayri">(null);
+  const [secim, setSecim] = useState<null | "ekle" | "ayri" | "cik">(null);
+  const [, tazele] = useState(0);
   const { signOut } = useAuth();
   const { pathname } = useLocation();
   useEffect(() => kararDinle(() => setKarar(bekleyenKarar())), []);
+  useEffect(() => sahipSorusuDinle(() => tazele((n) => n + 1)), []);
 
-  if (!karar || /^\/oyunlar\/[^/]+/.test(pathname)) return null;
+  if (!karar || sahipSorusuErtelendi() || /^\/oyunlar\/[^/]+/.test(pathname)) return null;
 
-  const uygula = () => {
+  const uygula = async () => {
     const s = secim;
     setSecim(null);
-    if (s === "ekle") {
+    if (s === "cik") {
+      if (!(await signOut())) toast.error("Çıkış yapılamadı. Uygulamayı kapatıp yeniden deneyin.");
+    } else if (s === "ekle") {
       hesabaBagla(karar.uid);
       toast.success("Bu cihazdaki ilerleme bu hesaba eklendi.");
     } else if (s === "ayri") {
@@ -59,15 +66,23 @@ export function HesapSahibiSorusu() {
               Ayrı tut
             </button>
           ) : (
-            <button type="button" onClick={() => { void signOut(); }} className="tus tus-beyaz rounded-xl px-4 py-2.5 text-sm font-bold">
+            <button type="button" onClick={() => setSecim("cik")} className="tus tus-beyaz rounded-xl px-4 py-2.5 text-sm font-bold">
               Bu hesaptan çık (hiçbir şey değişmez)
             </button>
           )}
+          <button
+            type="button"
+            onClick={sahipSorusunuErtele}
+            className="rounded-xl px-4 py-2 text-xs font-bold text-muted-foreground underline"
+          >
+            Şimdilik sonra
+          </button>
+          <p className="text-center text-[11px] leading-snug text-muted-foreground">Seçilene kadar yedekleme durur; soru Ayarlar'da bekler.</p>
         </div>
       </div>
       <ParentGate
         open={secim !== null}
-        onPass={uygula}
+        onPass={() => { void uygula(); }}
         onCancel={() => setSecim(null)}
         title="Veli misin?"
       />
