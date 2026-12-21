@@ -22,6 +22,7 @@
 // normal modda 3'te 1); ipucu halkası süper modda yalnız seviye 1'de.
 // Mobil (Capacitor) öncelikli: büyük basılı-tut butonları, pointer olayları,
 // dpr'a duyarlı tek <canvas>, arka planda otomatik durur, DT_MAX kelepçesi.
+import { ogrenciAnahtari } from "@/lib/ogrenciAnahtari";
 import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
@@ -184,7 +185,8 @@ function levelConf(lv: number) {
 }
 
 // Bölüm ilerlemesi (kaç bölüm açık) — cihazda saklanır
-const PROGRESS_KEY = "elifba-platform-progress-v1";
+// Hoca Modu öğrencisinin açtığı bölüm kendi anahtarında (`ogrenciAnahtari.ts`): hesaba gitmez.
+const PROGRESS_KEY = () => ogrenciAnahtari("elifba-platform-progress-v1");
 function getUnlockedLevel(): number {
   // Ayarlar'daki test kilidi (kod 1234) uygulamada her şeyi açar; bölüm
   // seçici de buna uymalıydı. Aksi hâlde son bölümdeki KARANLIK BULUT'u
@@ -192,13 +194,13 @@ function getUnlockedLevel(): number {
   // gösterim (Diyanet vitrini) için ulaşılamaz kalıyordu.
   if (isTestUnlockActive()) return LEVEL_COUNT;
   try {
-    const n = parseInt(localStorage.getItem(PROGRESS_KEY) || "1", 10);
+    const n = parseInt(localStorage.getItem(PROGRESS_KEY()) || "1", 10);
     return Math.min(LEVEL_COUNT, Math.max(1, isNaN(n) ? 1 : n));
   } catch { return 1; }
 }
 function unlockLevel(n: number) {
   try {
-    if (n > getUnlockedLevel()) localStorage.setItem(PROGRESS_KEY, String(Math.min(LEVEL_COUNT, n)));
+    if (n > getUnlockedLevel()) localStorage.setItem(PROGRESS_KEY(), String(Math.min(LEVEL_COUNT, n)));
   } catch { /* ignore */ }
 }
 

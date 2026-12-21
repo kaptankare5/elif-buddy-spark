@@ -12,7 +12,11 @@ export interface Istek { tur: "from" | "rpc" | "invoke"; ad: string; islem?: str
 export const e = (total: number, lastSeen: number, level = 3): LetterSrsEntry =>
   ({ level: level as LetterSrsEntry["level"], correct: total, total, seen: total, lastSeen, totalMs: 0 });
 
-class FunctionsHttpError extends Error { constructor(m: string) { super(m); this.name = "FunctionsHttpError"; } }
+/** supabase-js gibi: cevap `context`te (durum kodu için). */
+class FunctionsHttpError extends Error {
+  context: { status: number };
+  constructor(m: string, status: number) { super(m); this.name = "FunctionsHttpError"; this.context = { status }; }
+}
 
 export class SahteBulut {
   uid = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -28,6 +32,18 @@ export class SahteBulut {
   rpcVar = new Set(["srs_birlestir"]);
   fonksiyonVar = new Set<string>();
   silinenHesaplar: string[] = [];
+  /** `auth.signOut` çağrılarının kapsamı (varsayılan "global"). */
+  cikislar: string[] = [];
+  /** Edge Function'ın döndürdüğü durum kodunu zorla (ör. 500). */
+  fonksiyonDurumu: number | null = null;
+  /** Storage `dunya-kayitlari` kovasındaki nesneler (tam yol: `<uid>/...`). */
+  dosyalar: string[] = [];
+  /** Sahibine silme izni (RLS) var mı? Yoksa Storage hata VERMEZ, boş liste döner. */
+  depoSilmeIzni = true;
+  /** Doluysa her SELECT bu söz çözülene dek bekler (silme sırasında süren çekmeyi sınamak için). */
+  cekmeKapisi: Promise<void> | null = null;
+  /** Yalnız SELECT'lere hata (okuma düşer, yazma gider). */
+  secimHatasi: string | null = null;
   saat = 1_000;
   ts() { this.saat += 1; return new Date(Date.UTC(2026, 11, 21, 0, 0, 0, this.saat)).toISOString(); }
 
@@ -53,6 +69,7 @@ export class SahteBulut {
         range(a: number, b: number) { aralik = [a, b]; return q; },
         then(res: (x: { data: unknown[] | null; error: { message: string } | null }) => unknown, rej?: (e: unknown) => unknown) {
           if (db.hata) return Promise.resolve({ data: null, error: { message: db.hata } }).then(res, rej);
+          if (!sil && db.secimHatasi) return Promise.resolve({ data: null, error: { message: db.secimHatasi } }).then(res, rej);
           const liste = (tablo === "srs_entries" ? db.srs : tablo === "uygulama_durumu" ? db.durum : []) as unknown as Record<string, unknown>[];
           // RLS: yalnız çağıranın satırları.
           let uyan = liste.filter((r) => r.user_id === db.uid && kosul.every((f) => f(r)));
@@ -64,7 +81,10 @@ export class SahteBulut {
           if (sirala) uyan = [...uyan].sort((x, y) => `${x.ns}|${x.topic_id}|${x.item_id}`.localeCompare(`${y.ns}|${y.topic_id}|${y.item_id}`));
           // PostgREST gibi: tek istekte en çok 1000 satır.
           uyan = aralik ? uyan.slice(aralik[0], Math.min(aralik[1] + 1, aralik[0] + 1000)) : uyan.slice(0, 1000);
-          return Promise.resolve({ data: uyan.map((r) => ({ ...r })), error: null }).then(res, rej);
+          const sonuc = { data: uyan.map((r) => ({ ...r })), error: null };
+          // Kapı: sonuç ŞİMDİ okunur, geç teslim edilir (ağda süren istek gibi — arada silme olsa da eski veri gelir).
+          const k = db.cekmeKapisi;
+          return (k ? k.then(() => sonuc) : Promise.resolve(sonuc)).then(res, rej);
         },
       };
       return q;
@@ -112,17 +132,48 @@ export class SahteBulut {
         delete: () => { const i: Istek = { tur: "from", ad: t, islem: "delete", filtre: [] }; db.istekler.push(i); return sorgu(t, i, true) as never; },
       }),
       functions: {
-        invoke: async (ad) => {
-          db.istekler.push({ tur: "invoke", ad, filtre: [] });
+        invoke: async (ad, o) => {
+          const govde = (o as { body?: Record<string, unknown> } | undefined)?.body;
+          db.istekler.push({ tur: "invoke", ad, filtre: [], args: govde });
           if (db.hata) return { data: null, error: new Error(db.hata) };
-          if (!db.fonksiyonVar.has(ad)) return { data: null, error: new FunctionsHttpError("Edge Function returned a non-2xx status code") };
+          if (!db.fonksiyonVar.has(ad)) return { data: null, error: new FunctionsHttpError("Edge Function returned a non-2xx status code", 404) };
+          if (db.fonksiyonDurumu) return { data: null, error: new FunctionsHttpError("Edge Function returned a non-2xx status code", db.fonksiyonDurumu) };
+          // Endless Mum'un `functions/hesap-sil`i gibi: onay gövdesi yoksa 400, hiçbir şey silinmez.
+          if (govde?.onay !== "HESABI_SIL") return { data: null, error: new FunctionsHttpError("Edge Function returned a non-2xx status code", 400) };
           db.srs = db.srs.filter((r) => r.user_id !== db.uid);
           db.durum = db.durum.filter((r) => r.user_id !== db.uid);
+          db.dosyalar = db.dosyalar.filter((f) => !f.startsWith(`${db.uid}/`));
           db.silinenHesaplar.push(db.uid);
           return { data: { ok: true }, error: null };
         },
       },
-      auth: { signOut: async () => ({ error: null }) },
+      storage: {
+        from: (kova: string) => ({
+          list: async (yol: string, o: { limit: number; offset: number }) => {
+            db.istekler.push({ tur: "from", ad: `storage:${kova}`, islem: "list", filtre: [yol] });
+            if (db.hata) return { data: null, error: { message: db.hata } };
+            // RLS: yalnız kendi klasörü görünür.
+            const onek = `${yol}/`;
+            const benim = db.dosyalar.filter((f) => f.startsWith(`${db.uid}/`) && f.startsWith(onek));
+            const adlar = new Map<string, { name: string; id: string | null }>();
+            for (const f of benim) {
+              const kalan = f.slice(onek.length).split("/");
+              if (kalan.length > 1) adlar.set(kalan[0], { name: kalan[0], id: null });
+              else adlar.set(kalan[0], { name: kalan[0], id: `id-${f}` });
+            }
+            return { data: [...adlar.values()].slice(o.offset, o.offset + o.limit), error: null };
+          },
+          remove: async (yollar: string[]) => {
+            db.istekler.push({ tur: "from", ad: `storage:${kova}`, islem: "remove", filtre: yollar });
+            if (db.hata) return { data: null, error: { message: db.hata } };
+            if (!db.depoSilmeIzni) return { data: [], error: null };
+            const silinen = yollar.filter((y) => y.startsWith(`${db.uid}/`) && db.dosyalar.includes(y));
+            db.dosyalar = db.dosyalar.filter((f) => !silinen.includes(f));
+            return { data: silinen.map((name) => ({ name })), error: null };
+          },
+        }),
+      },
+      auth: { signOut: async (o?: { scope?: string }) => { db.cikislar.push(o?.scope ?? "global"); return { error: null }; } },
     };
   }
 }

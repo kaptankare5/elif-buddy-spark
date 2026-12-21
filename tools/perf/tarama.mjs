@@ -29,8 +29,6 @@ const ROTALAR = [
   ["/olcum", "olcum"],
   ["/yazilis-hafiza", "yazilis-hafiza"],
   ["/prova", "prova"],
-  ["/giris", "giris"],
-  ["/abonelik", "abonelik"],
   ["/gizlilik", "gizlilik"],
   ["/konu/elifba/harfler", "konu-harfler"],
   ["/konu/elifba/yazilislar", "konu-yazilislar"],

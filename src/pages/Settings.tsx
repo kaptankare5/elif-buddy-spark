@@ -18,7 +18,9 @@ import { AccountCard } from "@/components/AccountCard";
 import { HesapSilmeKarti } from "@/components/HesapSilmeKarti";
 import { clearLocalProgress } from "@/data/srs";
 import { bulutIlerlemeyiSil } from "@/lib/bulutIlerleme";
+import { bekleyenKarar } from "@/lib/yerelSahip";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
+import { ParentGate } from "@/components/ParentGate";
 import { toast } from "sonner";
 import { useTestUnlock, useDebugMode, useTestPanel, tryUnlockWithCode, closeTestPanel } from "@/lib/testUnlock";
 import { KeyRound, Users, Ruler, Layers } from "lucide-react";
@@ -47,6 +49,7 @@ const Settings = () => {
   };
   const { session } = useAuth();
   const [confirmDeviceDel, setConfirmDeviceDel] = useState(false);
+  const [deviceDelKapi, setDeviceDelKapi] = useState(false);
   const [deviceScope, setDeviceScope] = useState<"aktif" | "hepsi">("aktif");
   const [testUnlock, setTestUnlock] = useTestUnlock();
   const [debugMode, setDebugMode] = useDebugMode();
@@ -85,13 +88,18 @@ const Settings = () => {
   const hesaptanDaSilinir = !!session && (deviceScope === "hepsi" || !activeStudent);
   const doDeviceDelete = async () => {
     if (hesaptanDaSilinir) {
-      const r = await bulutIlerlemeyiSil();
-      if (!r.ok) {
-        toast.error("Hesaba ulaşılamadı: hesaptaki ilerleme silinemedi, hiçbir şey silinmedi.");
+      // Hesap sorusu cevaplanmadan eşitleme kapalıdır: hesaptan silinemez, cihazdaki veri de başka hesabın.
+      if (bekleyenKarar()) {
+        toast.error("Önce bu cihazdaki ilerlemenin hangi hesaba ait olduğu sorusunu cevaplayın; sonra silebilirsiniz.");
         return;
       }
-    }
-    clearLocalProgress(deviceScope);
+      // Yerel, hesaptaki silmeyle AYNI pencerede silinir (arada süren bir eşitleme geri yazmasın).
+      const r = await bulutIlerlemeyiSil(() => clearLocalProgress(deviceScope));
+      if (!r.ok) {
+        toast.error("Hesaba ulaşılamadı: hesaptaki ilerleme silinemedi, bu cihazdaki ilerlemeye de dokunulmadı.");
+        return;
+      }
+    } else clearLocalProgress(deviceScope);
     toast.success(hesaptanDaSilinir
       ? "Elif Ba ilerlemesi bu cihazdan ve hesaptan silindi."
       : deviceScope === "hepsi"
@@ -633,7 +641,8 @@ const Settings = () => {
             </label>
           </div>
           <button
-            onClick={() => setConfirmDeviceDel(true)}
+            // Hesaptaki veriyi de silecekse önce veli kapısı (gizlilik metni: hesaptan silme veli doğrulamasının arkasında).
+            onClick={() => (hesaptanDaSilinir ? setDeviceDelKapi(true) : setConfirmDeviceDel(true))}
             className="w-full rounded-xl bg-destructive/10 text-destructive border-2 border-destructive/30 py-2 font-extrabold text-sm flex items-center justify-center gap-2"
           >
             <Trash2 className="h-4 w-4" /> Cihazdaki ilerlememi sil
@@ -642,6 +651,12 @@ const Settings = () => {
 
         {session && <HesapSilmeKarti />}
 
+        <ParentGate
+          open={deviceDelKapi}
+          onPass={() => { setDeviceDelKapi(false); setConfirmDeviceDel(true); }}
+          onCancel={() => setDeviceDelKapi(false)}
+          title="Veli misin?"
+        />
         <ConfirmDestructive
           open={confirmDeviceDel}
           onOpenChange={setConfirmDeviceDel}
@@ -653,7 +668,9 @@ const Settings = () => {
                 ? "Bu cihazdaki herkesin ilerlemesi silinir: seviyeler, açılan bölümler, konu ilerlemesi."
                 : "Şu an oynayanın bu cihazdaki ilerlemesi silinir: seviyeler, açılan bölümler, konu ilerlemesi."
           }
-          finalDescription="Bu işlem geri alınamaz."
+          finalDescription={hesaptanDaSilinir
+            ? "Bu işlem geri alınamaz. Bu hesapla açık başka bir cihaz varsa oradaki ilerleme hesaba yeniden gelebilir."
+            : "Bu işlem geri alınamaz."}
           confirmLabel="Evet, sil"
           onConfirm={doDeviceDelete}
         />

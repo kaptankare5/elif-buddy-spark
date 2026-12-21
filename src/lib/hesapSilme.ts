@@ -9,16 +9,35 @@
 //
 // ⚠️ Elif Ba verisi silinince cihazdaki eşitlenen Elif Ba verisi de silinir: silinmezse bir sonraki
 // eşitleme hepsini hesaba GERİ yazardı. Eşitleme silme boyunca durur (`bulutSilinirken`).
+// ⚠️ İstemci Endless Mum'daki `src/lib/hesapSilme.ts` ile AYNI sözleşmeyi konuşur: Edge Function
+// `{ onay: "HESABI_SIL" }` gövdesi ister (yoksa 400, hiçbir şey silinmez), cevabında `ok` arar; "yalnız
+// Endless Mum verisi" Survival dünyalarını da (Storage `dunya-kayitlari/<uid>/`) siler.
 import { bulutDurumu, bulutIstemcisi, bulutKullanici, bulutSilinirken, sahibiYaz } from "@/lib/bulutIlerleme";
-import { eslenenYereliTemizle } from "@/lib/yerelSahip";
+import { bekleyenKarar, eslenenYereliTemizle } from "@/lib/yerelSahip";
 
 export type SilinecekUygulama = "elifba" | "endlessmum";
-/** `ok` false ise `hata` (sunucunun ham iletisi) ve `kurulmamis` (sunucuda işlev yok) dolu. */
-export interface SilmeSonucu { ok: boolean; hata?: string; kurulmamis?: boolean }
+/**
+ * `ok` false ise `hata` (sunucunun ham iletisi) dolu ve neden ayrılır:
+ *  · `kurulmamis` — sunucuda işlev YOK (RPC bulunamadı ya da Edge Function 404): hiçbir şey silinmedi.
+ *  · `karar`      — bu cihazdaki ilerlemenin kime ait olduğu sorusu cevaplanmadı: istek gönderilmedi.
+ *  · `yarim`      — Endless Mum ilerlemesi silindi ama Survival dünyaları silinemedi (yeniden denenebilir).
+ *  · hiçbiri      — sunucu başka hata verdi ya da ulaşılamadı: ne kadarının silindiği bilinmez, cihazdaki
+ *                   veriye dokunulmadı.
+ */
+export interface SilmeSonucu { ok: boolean; hata?: string; kurulmamis?: boolean; karar?: boolean; yarim?: boolean }
 
-/** Sunucuda işlev/fonksiyon hiç yok mu (henüz kurulmadı)? */
-export function kurulmamisMi(mesaj: string): boolean {
-  return /could not find the function|PGRST202|42883|does not exist|not found|404|FunctionsHttpError/i.test(mesaj);
+/** Edge Function'ın beklediği onay (kazara çağrıya karşı); Endless Mum `functions/hesap-sil` ile AYNI. */
+export const HESAP_SIL_ONAY = "HESABI_SIL";
+
+/**
+ * Sunucuda işlev hiç yok mu (henüz kurulmadı)? YALNIZ "bulunamadı" anlamına gelen hatalar: RPC için
+ * PostgREST'in "function bulunamadı" kodları, Edge Function için 404. 400/401/500 ve bağlantı hatası
+ * kurulum eksiği DEĞİLDİR (eskiden her `FunctionsHttpError` "kurulmadı" sayılıyordu — denetim).
+ */
+export function kurulmamisMi(mesaj: string, durumKodu?: number | null): boolean {
+  if (durumKodu === 404) return true;
+  if (typeof durumKodu === "number") return false;
+  return /could not find the function|PGRST202|42883|function .* does not exist/i.test(mesaj);
 }
 const hataMetni = (e: unknown): string => {
   if (!e) return "bilinmeyen hata";
@@ -26,18 +45,34 @@ const hataMetni = (e: unknown): string => {
   if (typeof e === "object" && "message" in e) return String((e as { message: unknown }).message);
   return String(e);
 };
-const basarisiz = (e: unknown): SilmeSonucu => { const hata = hataMetni(e); return { ok: false, hata, kurulmamis: kurulmamisMi(hata) }; };
+/** supabase-js `FunctionsHttpError` cevabı `context`te taşır (Response); durum kodu oradan. */
+const durumKodu = (e: unknown): number | null => {
+  const c = e && typeof e === "object" ? (e as { context?: { status?: unknown } }).context : undefined;
+  return c && typeof c.status === "number" ? c.status : null;
+};
+const basarisiz = (e: unknown): SilmeSonucu => {
+  const kod = durumKodu(e);
+  const hata = kod ? `${hataMetni(e)} (${kod})` : hataMetni(e);
+  return { ok: false, hata, kurulmamis: kurulmamisMi(hata, kod) };
+};
+/** Oturum var ama cihazdaki verinin sahibi sorusu bekliyor mu? (O zaman eşitleme kapalı, `uid` yok.) */
+const girisYok = (): SilmeSonucu =>
+  bekleyenKarar() ? { ok: false, hata: "hesap sorusu cevaplanmadı", karar: true } : { ok: false, hata: "giriş yok" };
 
 /** Yalnız bir uygulamanın hesaptaki verisini sil. Hesap durur. */
 export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<SilmeSonucu> {
-  if (!bulutDurumu().uid) return { ok: false, hata: "giriş yok", kurulmamis: false };
+  const uid = bulutDurumu().uid;
+  if (!uid) return girisYok();
   const calistir = async (): Promise<SilmeSonucu> => {
     try {
       const sb = await bulutIstemcisi();
       const { error } = await sb.rpc("uygulama_verisini_sil", { _app: app });
       if (error) return basarisiz(error);
-      if (app === "elifba") eslenenYereliTemizle();
-      return { ok: true };
+      if (app === "elifba") { eslenenYereliTemizle(); return { ok: true }; }
+      // Survival dünyaları SQL'in ulaşamadığı depodadır: hesaptaki ilerleme silindikten SONRA silinir
+      // (Endless Mum'daki sıra). Düşerse söylenir; yeniden denemek zararsız.
+      const d = await survivalDunyalariniSil(uid);
+      return d.ok ? { ok: true } : { ok: false, hata: d.hata, yarim: true };
     } catch (e) { return basarisiz(e); }
   };
   // Endless Mum'un verisi silinirken Elif Ba'nın eşitlemesinin durmasına gerek yok.
@@ -45,17 +80,19 @@ export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<Silme
 }
 
 /**
- * Hesabın tamamını sil (iki uygulamanın verisi + hesap). Başarılıysa cihazdaki eşitlenen Elif Ba
- * verisi de silinir ve oturum bu cihazda kapanır.
+ * Hesabın tamamını sil (iki uygulamanın verisi + Survival dünyaları + hesap; sunucuda Edge Function).
+ * Başarılıysa cihazdaki eşitlenen Elif Ba verisi de silinir ve oturum bu cihazda kapanır.
  */
 export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
-  if (!bulutDurumu().uid) return { ok: false, hata: "giriş yok", kurulmamis: false };
+  if (!bulutDurumu().uid) return girisYok();
   return bulutSilinirken(async () => {
     try {
       const sb = await bulutIstemcisi();
-      if (!sb.functions) return { ok: false, hata: "Edge Function istemcisi yok", kurulmamis: true };
-      const { error } = await sb.functions.invoke("hesap-sil", { method: "POST" });
+      if (!sb.functions) return { ok: false, hata: "Edge Function istemcisi yok" };
+      const { data, error } = await sb.functions.invoke("hesap-sil", { body: { onay: HESAP_SIL_ONAY } });
       if (error) return basarisiz(error);
+      const d = data as { ok?: boolean; hata?: string } | null;
+      if (!d?.ok) return { ok: false, hata: d?.hata ?? "sunucu onay vermedi" };
       eslenenYereliTemizle();
       sahibiYaz(null);
       bulutKullanici(null);
@@ -64,4 +101,48 @@ export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
       return { ok: true };
     } catch (e) { return basarisiz(e); }
   });
+}
+
+/** Survival'ın bulut dünyalarının kovası (Survival `blok-dunyasi/src/bulut/dunya.ts` ile AYNI). */
+export const DUNYA_KOVASI = "dunya-kayitlari";
+const DEPO_SAYFA = 1000;
+
+/**
+ * Survival dünyalarını sil (`dunya-kayitlari/<uid>/` altındaki her nesne). Endless Mum'daki işlevin
+ * kopyası. İstemci kendi klasörünü silebilir (Storage politikası "dunya: kendi klasoru sil",
+ * `foldername[1] = auth.uid()`). İzin yoksa Storage hata VERMEZ, boş liste döner: silinen sayılır.
+ */
+export async function survivalDunyalariniSil(uid: string): Promise<{ ok: boolean; silinen: number; hata?: string }> {
+  let silinen = 0;
+  try {
+    const sb = await bulutIstemcisi();
+    if (!sb.storage) throw new Error("depo istemcisi yok");
+    const kova = sb.storage.from(DUNYA_KOVASI);
+    const yollar: string[] = [];
+    const gez = async (yol: string, derinlik: number) => {
+      for (let bas = 0; ; bas += DEPO_SAYFA) {
+        const { data, error } = await kova.list(yol, { limit: DEPO_SAYFA, offset: bas });
+        if (error) throw new Error(error.message);
+        const liste = data ?? [];
+        for (const o of liste) {
+          const tam = `${yol}/${o.name}`;
+          // Klasör satırının kimliği yoktur (Storage listesi iç içe değildir).
+          if ((o.id === null || o.id === undefined) && derinlik < 8) await gez(tam, derinlik + 1);
+          else if (o.id) yollar.push(tam);
+        }
+        if (liste.length < DEPO_SAYFA) break;
+      }
+    };
+    await gez(uid, 0);
+    for (let i = 0; i < yollar.length; i += 100) {
+      const parca = yollar.slice(i, i + 100);
+      const { data, error } = await kova.remove(parca);
+      if (error) throw new Error(error.message);
+      silinen += Array.isArray(data) ? data.length : parca.length;
+    }
+    if (silinen < yollar.length) return { ok: false, silinen, hata: `izin yok: ${yollar.length - silinen} dünya dosyası silinemedi` };
+    return { ok: true, silinen };
+  } catch (e) {
+    return { ok: false, silinen, hata: e instanceof Error ? e.message : String(e) };
+  }
 }

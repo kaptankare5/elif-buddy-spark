@@ -1,6 +1,6 @@
 import { Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -35,6 +35,7 @@ import { RemedyOverlay } from "@/components/mnemonics/RemedyOverlay";
 import { SkipOffer } from "@/components/SkipOffer";
 import { HesapSahibiSorusu } from "@/components/HesapSahibiSorusu";
 import { YedekKarti } from "@/components/YedekKarti";
+import { GirisDonusu } from "@/components/GirisDonusu";
 import { CapacitorBackHandler } from "@/components/CapacitorBackHandler";
 
 import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
@@ -93,6 +94,11 @@ const AppShell = () => {
               <Route path="/deney" element={<Deney />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/gizlilik" element={<PrivacyPolicy />} />
+              {/* Kalkan sayfalar (21 Aralık 2026: abonelik, yönetici, şifre sıfırlama). Eski bağlantılar
+                  ve oyunlardaki `/abonelik?oyun=…` (Elif Ba'da ücretli bölüm yok, açılmaz) boş sayfaya düşmesin. */}
+              <Route path="/abonelik" element={<Navigate to="/" replace />} />
+              <Route path="/admin" element={<Navigate to="/" replace />} />
+              <Route path="/sifre-sifirla" element={<Navigate to="/ayarlar" replace />} />
 
               <Route path="*" element={<NotFound />} />
             </Routes>
@@ -105,6 +111,7 @@ const AppShell = () => {
             {/* ☁️ Hesap: paylaşılan cihaz sorusu ve yedek kartı (oyun ortasında çıkmazlar). */}
             <HesapSahibiSorusu />
             <YedekKarti />
+            <GirisDonusu />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

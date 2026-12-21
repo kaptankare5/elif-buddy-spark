@@ -9,8 +9,10 @@
 // ⚠️ YILDIZ PERFORMANSA BAKAR, TAMAMLAMAYA DEĞİL — yoksa yine tek bit olur.
 import { useEffect, useState } from "react";
 import { huni } from "@/lib/huni";
+import { ogrenciAnahtari } from "@/lib/ogrenciAnahtari";
 
-const KEY = "elifba-bolum-yildiz-v1";
+/** Hoca Modu öğrencisinin yıldızı kendi anahtarında (`ogrenciAnahtari.ts`): hesaba gitmez. */
+const KEY = () => ogrenciAnahtari("elifba-bolum-yildiz-v1");
 const EVENT = "elifba-bolum-yildiz-updated";
 
 /** `oyun` = platform | party | kart. Anahtar: `${oyun}:${bolum}`. */
@@ -18,11 +20,11 @@ type Kayit = Record<string, number>;
 
 function oku(): Kayit {
   if (typeof window === "undefined") return {};
-  try { return JSON.parse(localStorage.getItem(KEY) || "{}") as Kayit; } catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(KEY()) || "{}") as Kayit; } catch { return {}; }
 }
 
 function yaz(k: Kayit) {
-  try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* ignore */ }
+  try { localStorage.setItem(KEY(), JSON.stringify(k)); } catch { /* ignore */ }
   try { window.dispatchEvent(new Event(EVENT)); } catch { /* ignore */ }
 }
 
@@ -70,9 +72,11 @@ export function useYildizlar(): Kayit {
     const h = () => setK(oku());
     window.addEventListener(EVENT, h);
     window.addEventListener("storage", h);
+    window.addEventListener("elifba-student-changed", h);
     return () => {
       window.removeEventListener(EVENT, h);
       window.removeEventListener("storage", h);
+      window.removeEventListener("elifba-student-changed", h);
     };
   }, []);
   return k;

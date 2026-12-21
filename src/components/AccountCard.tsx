@@ -59,11 +59,15 @@ function BulutSatiri() {
   );
 }
 
+const KARAR_METNI = "Önce bu cihazdaki ilerlemenin hangi hesaba ait olduğu sorusunu cevaplayın.";
+
 export function AccountCard() {
   const { session, signOut } = useAuth();
+  const { active } = useStudents();
   const [kapi, setKapi] = useState(false);
   const [cikisSor, setCikisSor] = useState(false);
-  const [gonderilemedi, setGonderilemedi] = useState(false);
+  /** Çıkıştan önce son ilerleme neden gönderilemedi: öğrenci seçili mi, hesaba mı ulaşılamadı. */
+  const [gonderilemedi, setGonderilemedi] = useState<null | "ogrenci" | "ag">(null);
   const [mesgul, setMesgul] = useState(false);
 
   const yedekle = async () => {
@@ -73,6 +77,12 @@ export function AccountCard() {
     if (hata) { toast.error(`Google ile giriş açılamadı: ${hata}`); setMesgul(false); }
   };
   const simdiYedekle = async () => {
+    // Yedekleme bu iki durumda BİLEREK durur; "ulaşılamadı" demek yanlış olur.
+    if (bekleyenKarar()) { toast.error(KARAR_METNI); return; }
+    if (active) {
+      toast.error(`${active.name} seçili: öğrenci ilerlemesi hesaba gitmez. Velinin ilerlemesini yedeklemek için önce öğrenci seçimini kaldırın.`);
+      return;
+    }
     setMesgul(true);
     const ok = await esitle();
     setMesgul(false);
@@ -81,11 +91,14 @@ export function AccountCard() {
   };
   const cik = async () => {
     setCikisSor(false);
+    // Hesap sorusu bekliyorsa bu hesaba gönderilecek bir şey yok (cihazdaki veri başka hesabın): doğrudan çık.
+    if (bekleyenKarar()) { await signOut(); return; }
+    if (active) { setGonderilemedi("ogrenci"); return; }
     setMesgul(true);
     const ok = await cikisOncesiGonder();
     setMesgul(false);
     if (ok) await signOut();
-    else setGonderilemedi(true);
+    else setGonderilemedi("ag");
   };
 
   return (
@@ -167,12 +180,14 @@ export function AccountCard() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={gonderilemedi} onOpenChange={setGonderilemedi}>
+      <AlertDialog open={gonderilemedi !== null} onOpenChange={(v) => { if (!v) setGonderilemedi(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Son ilerleme gönderilemedi</AlertDialogTitle>
             <AlertDialogDescription>
-              Hesaba şu an ulaşılamıyor. Çıkarsan ilerleme bu cihazda kalır ve bu hesapla yeniden girince gönderilir.
+              {gonderilemedi === "ogrenci"
+                ? "Öğrenci seçiliyken yedekleme durur, velinin son ilerlemesi gönderilmemiş olabilir. Önce öğrenci seçimini kaldırırsan gönderilir. Çıkarsan ilerleme bu cihazda kalır ve bu hesapla yeniden girince gönderilir."
+                : "Hesaba şu an ulaşılamıyor. Çıkarsan ilerleme bu cihazda kalır ve bu hesapla yeniden girince gönderilir."}{" "}
               Bu cihazda başka bir hesap açılırsa, o ilerleme gönderilene kadar ayrı tutulamaz.
             </AlertDialogDescription>
           </AlertDialogHeader>

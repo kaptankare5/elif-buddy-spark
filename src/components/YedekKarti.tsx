@@ -9,7 +9,7 @@ import { ParentGate } from "@/components/ParentGate";
 import { googleIleGiris } from "@/lib/hesap";
 import { OYUN_SONUC_EVENT } from "@/lib/oyunSonucu";
 import { getActiveStudentScope } from "@/data/srs";
-import { kartGosterilsinMi, yedekKartiOku, yedekKartiOyunBitti, yedekKartiSonra } from "@/lib/yedekKarti";
+import { kartGosterilsinMi, yedekKartiGosterildi, yedekKartiOku, yedekKartiOyunBitti, yedekKartiSonra } from "@/lib/yedekKarti";
 
 export function YedekKarti() {
   const { session, loading } = useAuth();
@@ -28,6 +28,13 @@ export function YedekKarti() {
   const goster = !loading && kartGosterilsinMi(durum, {
     girisli: !!session, ogrenci: !!getActiveStudentScope(), yol: pathname, simdi: Date.now(),
   });
+  // Görüldüğü gün sayılır; dokunulmadan birkaç gün görülürse "Sonra" sayılıp kalkar (`yedekKarti.ts`).
+  useEffect(() => {
+    if (!goster) return;
+    const yeni = yedekKartiGosterildi();
+    setDurum((eski) => (JSON.stringify(eski) === JSON.stringify(yeni) ? eski : yeni));
+  }, [goster]);
+
   if (!goster && !kapi) return null;
 
   const yedekle = async () => {
@@ -47,7 +54,7 @@ export function YedekKarti() {
           data-test="yedek-karti"
         >
           <div className="yuzey mx-auto flex max-w-xl flex-col gap-2 rounded-2xl border-2 border-primary/30 bg-card p-3 shadow-card">
-            <p className="text-sm font-extrabold text-foreground">İlerlemen kaybolmasın ☁️</p>
+            <p className="text-sm font-extrabold text-foreground">İlerlemen kaybolmasın</p>
             <p className="text-[11px] font-semibold leading-snug text-muted-foreground">
               Veli: Google hesabınla yedeklersen telefon değişse de kaldığı yerden sürer.
             </p>

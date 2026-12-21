@@ -1,11 +1,13 @@
 // 🗑️ Ayarlar → Hesaptan silme: üç seçenek (kural `lib/hesapSilme.ts`). Yalnız girişliyken görünür.
-// Kullanıcı: *"İsteyene hangisini sileceği yazılsın."* Her seçenek ne sildiğini düz Türkçe söyler ve iki
-// adımlı kesin onay ister. Sunucu henüz kurulmamışsa ya da internet yoksa dürüst hata verir, HİÇBİR ŞEY
-// silinmez (cihazdaki veri dahil).
+// Kullanıcı: *"İsteyene hangisini sileceği yazılsın."* Her seçenek önce VELİ KAPISINDAN geçer (gizlilik
+// metni böyle söylüyor), sonra ne sildiğini düz Türkçe söyler ve iki adımlı kesin onay ister. Hata
+// olursa nedenini dürüst söyler (henüz kurulmadı / hesap sorusu bekliyor / sunucu hatası); cihazdaki
+// veriye ancak sunucu "silindi" deyince dokunulur.
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
+import { ParentGate } from "@/components/ParentGate";
 import { hesabiTamamenSil, uygulamaVerisiniSil, type SilmeSonucu } from "@/lib/hesapSilme";
 
 type Secenek = "elifba" | "endlessmum" | "hesap";
@@ -20,7 +22,7 @@ const METIN: Record<Secenek, { dugme: string; baslik: string; aciklama: string; 
   endlessmum: {
     dugme: "Yalnız Endless Mum verisini sil",
     baslik: "Endless Mum verisi silinsin mi?",
-    aciklama: "Hesaptaki Endless Mum (ve içindeki Survival) ilerlemesi silinir. Elif Ba verisi ve hesap kalır. Bu cihazdaki Elif Ba ilerlemesine dokunulmaz.",
+    aciklama: "Hesaptaki Endless Mum ilerlemesi ve Survival dünyaları silinir. Elif Ba verisi ve hesap kalır. Bu cihazdaki Elif Ba ilerlemesine dokunulmaz.",
     son: "Bu işlem geri alınamaz. Endless Mum aboneliği varsa Google Play'den ayrıca iptal edilmelidir.",
   },
   hesap: {
@@ -31,16 +33,19 @@ const METIN: Record<Secenek, { dugme: string; baslik: string; aciklama: string; 
   },
 };
 
+/** Silme başarısız: nedeni dürüst söyle. "Hiçbir şey silinmedi" yalnız gerçekten bilindiğinde. */
+function silmeHataMetni(r: SilmeSonucu): string {
+  if (r.karar) return "Önce bu cihazdaki ilerlemenin hangi hesaba ait olduğu sorusunu cevaplayın; sonra silebilirsiniz.";
+  if (r.kurulmamis) return "Silinemedi: bu seçenek hesap sunucusunda henüz kurulmadı. Hiçbir şey silinmedi.";
+  if (r.yarim) return "Endless Mum ilerlemesi silindi ama Survival dünyaları silinemedi. Yeniden deneyin.";
+  return "Silme tamamlanamadı: hesap sunucusu hata verdi ya da ulaşılamadı. Bu cihazdaki veriye dokunulmadı; biraz sonra yeniden deneyin.";
+}
 function hataBildir(r: SilmeSonucu) {
-  toast.error(
-    r.kurulmamis
-      ? "Silinemedi: bu seçenek hesap sunucusunda henüz kurulmadı. Hiçbir şey silinmedi."
-      : "Silinemedi: hesaba ulaşılamadı. Hiçbir şey silinmedi; internet bağlantısını kontrol edip yeniden deneyin.",
-    { description: r.hata },
-  );
+  toast.error(silmeHataMetni(r), { description: r.hata });
 }
 
 export function HesapSilmeKarti() {
+  const [kapi, setKapi] = useState<Secenek | null>(null);
   const [acik, setAcik] = useState<Secenek | null>(null);
   const [mesgul, setMesgul] = useState(false);
 
@@ -51,7 +56,7 @@ export function HesapSilmeKarti() {
     if (!r.ok) { hataBildir(r); return; }
     toast.success(
       s === "elifba" ? "Elif Ba verisi hesaptan ve bu cihazdan silindi."
-        : s === "endlessmum" ? "Endless Mum verisi hesaptan silindi."
+        : s === "endlessmum" ? "Endless Mum verisi ve Survival dünyaları hesaptan silindi."
           : "Hesap silindi.",
     );
   };
@@ -71,13 +76,19 @@ export function HesapSilmeKarti() {
             key={s}
             type="button"
             disabled={mesgul}
-            onClick={() => setAcik(s)}
+            onClick={() => setKapi(s)}
             className="w-full rounded-xl border-2 border-destructive/30 bg-destructive/10 py-2 text-sm font-extrabold text-destructive disabled:opacity-60"
           >
             {METIN[s].dugme}
           </button>
         ))}
       </div>
+      <ParentGate
+        open={kapi !== null}
+        onPass={() => { setAcik(kapi); setKapi(null); }}
+        onCancel={() => setKapi(null)}
+        title="Veli misin?"
+      />
       {acik && (
         <ConfirmDestructive
           open

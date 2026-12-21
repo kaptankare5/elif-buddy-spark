@@ -16,7 +16,7 @@
 //  · Temizlenen yalnız HESABA EŞİTLENEN veridir (kartlar, konu bayrakları, oyun kayıtları). Dolap, seri,
 //    bahçe gibi buluta hiç gitmeyen cihaz verisi silinmez: silinseydi hiçbir yerde kalmazdı.
 import {
-  bulutKullanici, sahibiYaz, yerelOzet, yerelSahibi, yerelVeriVar, YERLESIM_KEY,
+  bulutKullanici, kendiSatiriniOku, sahibiYaz, yerelOzet, yerelSahibi, yerelVeriVar, YERLESIM_KEY,
 } from "@/lib/bulutIlerleme";
 import { YEREL_KAYIT_ANAHTARLARI } from "@/lib/bulutKayit";
 
@@ -33,6 +33,8 @@ export function girisKarari(uid: string): GirisKarari {
 
 /** Yereldeki veriyi bu hesaba bağla ve eşitlemeyi başlat (misafir veri ya da veli "Bu hesaba ekle" dedi). */
 export function hesabaBagla(uid: string) {
+  // Cihazdaki verinin sahibi değişiyor: bu hesabın bu cihazdaki eski satırları (yerelde yok) bir kez okunsun.
+  if (yerelSahibi()?.uid !== uid) kendiSatiriniOku();
   sahibiYaz({ uid, ozet: null });
   kararTemizle();
   bulutKullanici(uid);
@@ -40,9 +42,11 @@ export function hesabaBagla(uid: string) {
 
 /**
  * Hesaba eşitlenen yerel Elif Ba verisini (misafir/veli kapsamı) sil. Öğrenci profilleri (Hoca Modu)
- * buluta hiç gitmediği için dokunulmaz.
+ * buluta hiç gitmediği için dokunulmaz: öğrencinin kartları `-student-<id>`, oyun kayıtları
+ * `-ogrenci-<id>` anahtarındadır (`ogrenciAnahtari.ts`), burada yalnız ANA anahtarlar silinir.
  */
 export function eslenenYereliTemizle() {
+  kendiSatiriniOku();
   const sil = (k: string) => { try { localStorage.removeItem(k); } catch { /* */ } };
   for (const ns of ["quiz", "games"]) { sil(`elifba-srs-${ns}-guest-v1`); sil(`elifba-srs-${ns}-v1`); }
   sil(YERLESIM_KEY);

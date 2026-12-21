@@ -14,8 +14,10 @@
 // bir rekor çıkıyor.
 import { useEffect, useRef, useState } from "react";
 import { huni } from "@/lib/huni";
+import { ogrenciAnahtari } from "@/lib/ogrenciAnahtari";
 
-const KEY = "elifba-oyun-sonuc-v1";
+/** Hoca Modu öğrencisinin rekoru kendi anahtarında (`ogrenciAnahtari.ts`): hesaba gitmez. */
+const KEY = () => ogrenciAnahtari("elifba-oyun-sonuc-v1");
 export const OYUN_SONUC_EVENT = "elifba-oyun-sonuc-updated";
 
 /** `yuksek`: büyük değer daha iyi (skor). `dusuk`: küçük daha iyi (hamle/süre). */
@@ -48,18 +50,18 @@ const KALDIRILAN = new Set(["lane"]);   // İki Yol Koşusu (kaldırıldı)
 function oku(): Kayit {
   if (typeof window === "undefined") return {};
   try {
-    const k = JSON.parse(localStorage.getItem(KEY) || "{}") as Kayit;
+    const k = JSON.parse(localStorage.getItem(KEY()) || "{}") as Kayit;
     let ayikla = false;
     for (const id of KALDIRILAN) if (id in k) { delete k[id]; ayikla = true; }
     if (ayikla) {
-      try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* ignore */ }
+      try { localStorage.setItem(KEY(), JSON.stringify(k)); } catch { /* ignore */ }
     }
     return k;
   } catch { return {}; }
 }
 
 function yaz(k: Kayit) {
-  try { localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* ignore */ }
+  try { localStorage.setItem(KEY(), JSON.stringify(k)); } catch { /* ignore */ }
   try { window.dispatchEvent(new Event(OYUN_SONUC_EVENT)); } catch { /* ignore */ }
 }
 
@@ -144,9 +146,11 @@ export function useOyunKayitlari(): Kayit {
     const h = () => setK(oku());
     window.addEventListener(OYUN_SONUC_EVENT, h);
     window.addEventListener("storage", h);
+    window.addEventListener("elifba-student-changed", h);
     return () => {
       window.removeEventListener(OYUN_SONUC_EVENT, h);
       window.removeEventListener("storage", h);
+      window.removeEventListener("elifba-student-changed", h);
     };
   }, []);
   return k;

@@ -1,7 +1,7 @@
 // ☁️ YEDEK KARTI — "İlerlemen kaybolmasın" (21 Aralık 2026).
 //
 // Kullanıcı kararı (önceki tur, onaylandı — plan-2026-12-21-kayit-ve-hesap.md): hesap ZORUNLU DEĞİL;
-// birkaç oyun bitince oyun SONUNDA veliye küçük kart "İlerlemen kaybolmasın ☁️" [Sonra] [Google ile
+// birkaç oyun bitince oyun SONUNDA veliye küçük kart "İlerlemen kaybolmasın" [Sonra] [Google ile
 // yedekle]; düğme veli kapısından geçer; "Sonra" → birkaç gün sonra yeniden, en çok 3 kez; Ayarlar'da
 // "Yedekle" hep durur. OYUNUN ORTASINDA ASLA ÇIKMAZ.
 //
@@ -17,6 +17,11 @@ export const GEREKEN_OYUN = 3;
 export const ERTELEME_GUN = 3;
 /** En çok kaç kez gösterilir ("Sonra" sayısı). */
 export const EN_COK_GOSTERIM = 3;
+/**
+ * Kart hiç dokunulmadan bu kadar AYRI GÜN görüldüyse bir sonraki gösterimde "Sonra" sayılır (denetim,
+ * 21 Aralık 2026: dokunulmayan kart her açılışta sonsuza dek çıkıyordu). Aynı gün kaç açılış olsa bir sayılır.
+ */
+export const KENDILIGINDEN_SONRA_GUN = 3;
 /** Kartın çıkabileceği sayfalar: oyunun dışı, çocuğun bir işin ortasında olmadığı yerler. */
 export const KART_SAYFALARI: readonly string[] = ["/", "/oyunlar"];
 
@@ -29,8 +34,12 @@ export interface YedekKartiDurum {
   sonErteleme: number | null;
   /** Son gösterimden (ya da ertelemeden) beri bir oyun bitti mi — kart oyun bitince çıkar, açılışta değil. */
   oyunBitti: boolean;
+  /** Son "Sonra"dan beri kartın görüldüğü ayrı gün sayısı. */
+  gosterimGun: number;
+  /** Kartın en son görüldüğü gün (yerel takvim, `YYYY-M-D`). */
+  sonGosterimGunu: string | null;
 }
-const BOS: YedekKartiDurum = { biten: 0, sonraSayisi: 0, sonErteleme: null, oyunBitti: false };
+const BOS: YedekKartiDurum = { biten: 0, sonraSayisi: 0, sonErteleme: null, oyunBitti: false, gosterimGun: 0, sonGosterimGunu: null };
 
 export function yedekKartiOku(): YedekKartiDurum {
   try {
@@ -41,6 +50,8 @@ export function yedekKartiOku(): YedekKartiDurum {
       biten: n(v.biten), sonraSayisi: n(v.sonraSayisi),
       sonErteleme: typeof v.sonErteleme === "number" && Number.isFinite(v.sonErteleme) ? v.sonErteleme : null,
       oyunBitti: v.oyunBitti === true,
+      gosterimGun: n(v.gosterimGun),
+      sonGosterimGunu: typeof v.sonGosterimGunu === "string" ? v.sonGosterimGunu : null,
     };
   } catch { return { ...BOS }; }
 }
@@ -57,7 +68,22 @@ export function yedekKartiOyunBitti(): YedekKartiDurum {
 /** Veli "Sonra" dedi. */
 export function yedekKartiSonra(simdi = Date.now()): YedekKartiDurum {
   const d = yedekKartiOku();
-  const yeni = { ...d, sonraSayisi: d.sonraSayisi + 1, sonErteleme: simdi, oyunBitti: false };
+  const yeni = { ...d, sonraSayisi: d.sonraSayisi + 1, sonErteleme: simdi, oyunBitti: false, gosterimGun: 0, sonGosterimGunu: null };
+  yaz(yeni);
+  return yeni;
+}
+
+const gunAdi = (ms: number) => { const t = new Date(ms); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+/**
+ * Kart ekranda göründü (dokunulmadan). Gün başına bir kez sayar; `KENDILIGINDEN_SONRA_GUN` ayrı gün
+ * görüldükten sonraki ilk gösterimde "Sonra" sayılır ve kart kalkar. Değişmediyse aynı nesneyi döndürür.
+ */
+export function yedekKartiGosterildi(simdi = Date.now()): YedekKartiDurum {
+  const d = yedekKartiOku();
+  const gun = gunAdi(simdi);
+  if (d.sonGosterimGunu === gun) return d;
+  if (d.gosterimGun >= KENDILIGINDEN_SONRA_GUN) return yedekKartiSonra(simdi);
+  const yeni = { ...d, gosterimGun: d.gosterimGun + 1, sonGosterimGunu: gun };
   yaz(yeni);
   return yeni;
 }

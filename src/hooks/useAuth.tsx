@@ -49,7 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user: session?.user ?? null,
     session,
     loading,
-    signOut: async () => { await supabase.auth.signOut(); },
+    // ⚠️ YALNIZ BU CİHAZ: varsayılan kapsam "global" hesabın BÜTÜN oturumlarını kapatır — hesap Endless
+    // Mum ile ortak olduğu için Elif Ba'dan çıkmak Endless Mum'daki oturumu da düşürürdü (denetim).
+    signOut: async () => { await supabase.auth.signOut({ scope: "local" }); },
   }), [session, loading]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -76,7 +76,7 @@ export default function PrivacyPolicy() {
 
           <h2 className="text-xl font-bold mt-6">Çocuklar</h2>
           <p>
-            Uygulama çocuklar için hazırlanmıştır. Hesap açma ve veri silme işlemleri veli doğrulamasının arkasındadır ve
+            Uygulama çocuklar için hazırlanmıştır. Hesap açma ve hesaptaki veriyi silme işlemleri veli doğrulamasının arkasındadır ve
             veli tarafından yapılmalıdır.
           </p>
 

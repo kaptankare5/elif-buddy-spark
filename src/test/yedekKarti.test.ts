@@ -2,7 +2,8 @@
 // bitince oyun SONUNDA; "Sonra" → birkaç gün sonra yeniden, en çok 3 kez; oyunun ortasında asla.
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  EN_COK_GOSTERIM, ERTELEME_GUN, GEREKEN_OYUN, kartGosterilsinMi, yedekKartiOku, yedekKartiOyunBitti, yedekKartiSonra,
+  EN_COK_GOSTERIM, ERTELEME_GUN, GEREKEN_OYUN, KENDILIGINDEN_SONRA_GUN, kartGosterilsinMi, yedekKartiGosterildi, yedekKartiOku,
+  yedekKartiOyunBitti, yedekKartiSonra,
 } from "@/lib/yedekKarti";
 
 const GUN = 86_400_000;
@@ -46,5 +47,23 @@ describe("☁️ yedek kartı ne zaman çıkar", () => {
       oyunlar(1);
     }
     expect(kartGosterilsinMi(yedekKartiOku(), bag({ simdi: simdi + 100 * GUN })), "3 kez 'Sonra' dendi").toBe(false);
+  });
+
+  // Denetim (21 Aralık 2026): kart hiç dokunulmazsa her açılışta sonsuza dek görünüyordu.
+  it("dokunulmazsa gün başına bir kez sayılır; 3 ayrı gün görülüp dokunulmazsa 'Sonra' sayılır", () => {
+    oyunlar(GEREKEN_OYUN);
+    let simdi = T0 + 9 * 3_600_000;
+    for (let gun = 0; gun < KENDILIGINDEN_SONRA_GUN; gun++) {
+      for (let acilis = 0; acilis < 4; acilis++) {
+        expect(kartGosterilsinMi(yedekKartiOku(), bag({ simdi })), `${gun + 1}. gün`).toBe(true);
+        yedekKartiGosterildi(simdi + acilis * 60_000);
+      }
+      simdi += GUN;
+    }
+    expect(yedekKartiOku().sonraSayisi, "aynı günde kaç kez açılsa bir sayılır").toBe(0);
+    // Dördüncü gün: kart açılmadan 'Sonra' sayılır.
+    yedekKartiGosterildi(simdi);
+    expect(yedekKartiOku().sonraSayisi).toBe(1);
+    expect(kartGosterilsinMi(yedekKartiOku(), bag({ simdi }))).toBe(false);
   });
 });

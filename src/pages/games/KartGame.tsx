@@ -28,6 +28,7 @@
 // gibi basit kalır; virajı yalnızca çizim ve kamera görür.
 // Eğri örneklenip LOOKUP tablosuna alınır (curve.getPointAt her karede
 // çağrılırsa 10 araç × 60 kare = pahalı).
+import { ogrenciAnahtari } from "@/lib/ogrenciAnahtari";
 import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -234,7 +235,8 @@ const randomPower = (): PowerKind => POWER_KINDS[Math.floor(Math.random() * POWE
 // Tablo ve geometri `_kartPist.ts`'te (oyun ile bekçi AYNI hesabı kullanır).
 const TRACK_COUNT = TRACKS.length;
 
-const PROGRESS_KEY = "elifba-kart-progress-v1";
+// Hoca Modu öğrencisinin açtığı bölüm kendi anahtarında (`ogrenciAnahtari.ts`): hesaba gitmez.
+const PROGRESS_KEY = () => ogrenciAnahtari("elifba-kart-progress-v1");
 /**
  * ⚠️ BU OYUN YALNIZ YAZILI MODLARI DESTEKLER. "Ses Şıkları" ve "Şekil Eşleme"
  * asılı glif + dinleme/iki-dokunuş akışı istiyor; 3B kapı panosunda ikisi de
@@ -250,13 +252,13 @@ function oyunAskModu(): AskMode {
 function getUnlockedTrack(): number {
   if (isTestUnlockActive()) return TRACK_COUNT;
   try {
-    const n = parseInt(localStorage.getItem(PROGRESS_KEY) || "1", 10);
+    const n = parseInt(localStorage.getItem(PROGRESS_KEY()) || "1", 10);
     return Math.min(TRACK_COUNT, Math.max(1, isNaN(n) ? 1 : n));
   } catch { return 1; }
 }
 function unlockTrack(n: number) {
   try {
-    if (n > getUnlockedTrack()) localStorage.setItem(PROGRESS_KEY, String(Math.min(TRACK_COUNT, n)));
+    if (n > getUnlockedTrack()) localStorage.setItem(PROGRESS_KEY(), String(Math.min(TRACK_COUNT, n)));
   } catch { /* ignore */ }
 }
 

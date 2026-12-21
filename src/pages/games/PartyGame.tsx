@@ -30,6 +30,7 @@
 // okunur ve "sağ" tuşu ekranda sola gider. -Z yönü three.js'in varsayılan
 // bakış yönü olduğu için hem harfler düz çıkar hem sağ/sol doğru olur.
 // Yeni bir nesne eklerken konumu `wz(z)` ile ver; z'yi ham koyma.
+import { ogrenciAnahtari } from "@/lib/ogrenciAnahtari";
 import { currentGameTitle } from "./gameCopy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -145,7 +146,8 @@ const LEVEL_COUNT = LEVELS.length;
 
 // Bölüm ilerlemesi — cihazda saklanır. Ayarlar'daki test kilidi (kod 1234)
 // uygulamada her şeyi açar; bölüm seçici de ona uyar.
-const PROGRESS_KEY = "elifba-party-progress-v1";
+// Hoca Modu öğrencisinin açtığı bölüm kendi anahtarında (`ogrenciAnahtari.ts`): hesaba gitmez.
+const PROGRESS_KEY = () => ogrenciAnahtari("elifba-party-progress-v1");
 /**
  * ⚠️ BU OYUN YALNIZ YAZILI MODLARI DESTEKLER. "Ses Şıkları" ve "Şekil Eşleme"
  * asılı glif + dinleme/iki-dokunuş akışı istiyor; 3B kapı panosunda ikisi de
@@ -161,13 +163,13 @@ function oyunAskModu(): AskMode {
 function getUnlockedLevel(): number {
   if (isTestUnlockActive()) return LEVEL_COUNT;
   try {
-    const n = parseInt(localStorage.getItem(PROGRESS_KEY) || "1", 10);
+    const n = parseInt(localStorage.getItem(PROGRESS_KEY()) || "1", 10);
     return Math.min(LEVEL_COUNT, Math.max(1, isNaN(n) ? 1 : n));
   } catch { return 1; }
 }
 function unlockLevel(n: number) {
   try {
-    if (n > getUnlockedLevel()) localStorage.setItem(PROGRESS_KEY, String(Math.min(LEVEL_COUNT, n)));
+    if (n > getUnlockedLevel()) localStorage.setItem(PROGRESS_KEY(), String(Math.min(LEVEL_COUNT, n)));
   } catch { /* ignore */ }
 }
 

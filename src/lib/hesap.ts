@@ -26,9 +26,36 @@ type OAuthIstemci = {
   };
 };
 
-/** Google girişini başlat (sayfa Google'a yönlenir). Döner: hata iletisi ya da null. */
-export async function googleIleGiris(istemci?: OAuthIstemci): Promise<string | null> {
+// ---- Girişten sonra başlatılan sayfaya dönüş ----------------------------------------------------
+// Google dönüşü sitenin KÖKÜNE gelir (izin listesinde yalnız kök olduğundan emin olduğumuz adres; yol
+// eklenip listede yoksa Supabase Endless Mum'un adresine düşer). Başlatılan sayfa cihazda not edilir,
+// dönüşte `GirisDonusu` oraya götürür (Ayarlar'dan başlayınca Ayarlar).
+export const GIRIS_DONUS_ANAHTARI = "elifba-giris-donus-v1";
+/** Not bu kadar eskiyse kullanılmaz (giriş yarıda kaldı, sonra başka bir gün açıldı). */
+export const GIRIS_DONUS_MS = 15 * 60_000;
+const guvenliYol = (y: unknown): y is string => typeof y === "string" && /^\/(?!\/)[^\s\\]*$/.test(y) && y.length < 300;
+
+/** Girişi başlatan sayfayı not et. */
+export function girisDonusunuNotEt(yol: string, simdi = Date.now()) {
+  if (!guvenliYol(yol)) return;
+  try { localStorage.setItem(GIRIS_DONUS_ANAHTARI, JSON.stringify({ yol, t: simdi })); } catch { /* */ }
+}
+/** Girişten dönünce gidilecek sayfa (bir kez okunur, sonra silinir). Yoksa/eskiyse null. */
+export function girisDonusYolu(simdi = Date.now()): string | null {
   try {
+    const ham = localStorage.getItem(GIRIS_DONUS_ANAHTARI);
+    if (!ham) return null;
+    localStorage.removeItem(GIRIS_DONUS_ANAHTARI);
+    const v = JSON.parse(ham) as { yol?: unknown; t?: unknown };
+    if (!guvenliYol(v.yol) || typeof v.t !== "number" || simdi - v.t > GIRIS_DONUS_MS || simdi < v.t) return null;
+    return v.yol;
+  } catch { return null; }
+}
+
+/** Google girişini başlat (sayfa Google'a yönlenir). Döner: hata iletisi ya da null. */
+export async function googleIleGiris(istemci?: OAuthIstemci, donusYolu?: string): Promise<string | null> {
+  try {
+    girisDonusunuNotEt(donusYolu ?? `${window.location.pathname}${window.location.search}`);
     const sb = istemci ?? ((await import("@/integrations/supabase/client")).supabase as unknown as OAuthIstemci);
     const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: girisDonusAdresi() } });
     return error ? error.message : null;

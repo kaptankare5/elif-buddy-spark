@@ -38,7 +38,7 @@ import { STABLE_GROUP, TAIL_RULES, HAREKE_MNEMONICS } from "@/data/writingMnemon
 import { TurCubugu } from "@/components/TurCubugu";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
 import { toast } from "sonner";
-import { bulutKonuyuSil } from "@/lib/bulutIlerleme";
+import { bulutDurumu, bulutKonuyuSil } from "@/lib/bulutIlerleme";
 import { DersTamam } from "@/components/DersTamam";
 import { SeriEkrani } from "@/components/SeriEkrani";
 import { TUR_SORU, yeniTur, turIsle, turBitti, type TurDurum } from "@/lib/tur";
@@ -580,13 +580,16 @@ const Topic = () => {
           description="Bu konudaki bütün harflerin seviyesi baştan başlar."
           confirmLabel="Sıfırla"
           finalTitle="Emin misin?"
-          finalDescription="Sıfırlanan seviyeler geri getirilemez."
+          finalDescription={bulutDurumu().uid
+            ? "Sıfırlanan seviyeler geri getirilemez. Bu hesapla açık başka bir cihaz varsa oradaki ilerleme yeniden gelebilir."
+            : "Sıfırlanan seviyeler geri getirilemez."}
           onConfirm={async () => {
             // Girişliyken önce hesaptaki kopya silinir: yoksa sıfırlanan konu bir sonraki eşitlemede
-            // buluttan GERİ GELİRDİ. Silinemezse (internet yok) yerel de sıfırlanmaz.
-            const r = await bulutKonuyuSil(NS, topic.id);
+            // buluttan GERİ GELİRDİ. Silinemezse (internet yok) yerel de sıfırlanmaz. Yerel, hesaptaki
+            // silmeyle AYNI pencerede sıfırlanır (arada süren eşitleme geri yazmasın).
+            const r = await bulutKonuyuSil(NS, topic.id, () => resetTopicSrs(NS, topic.id));
             if (!r.ok) { toast.error("Hesaba ulaşılamadı: konu sıfırlanmadı. İnternet gelince yeniden deneyin."); return; }
-            resetTopicSrs(NS, topic.id); setSifirlaAcik(false);
+            setSifirlaAcik(false);
           }}
         />
         {showSkip && (

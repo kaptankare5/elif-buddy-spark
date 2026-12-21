@@ -10,7 +10,7 @@ import * as K from "@/lib/bulutKayit";
 import { setActiveStudentScope } from "@/data/srs";
 import { oturumDegisti, girisKarari, ayriTut, hesabaBagla, bekleyenKarar, kararTemizle } from "@/lib/yerelSahip";
 import { uygulamaVerisiniSil, hesabiTamamenSil } from "@/lib/hesapSilme";
-import { girisDonusAdresi } from "@/lib/hesap";
+import { girisDonusAdresi, girisDonusYolu, googleIleGiris, GIRIS_DONUS_MS } from "@/lib/hesap";
 import { tempoDigerleriniAyarla } from "@/lib/soruTemposu";
 import { SahteBulut, bitir, e } from "./_sahteBulut";
 
@@ -74,7 +74,10 @@ describe("☁️ birleştirme kuralı Endless Mum ile aynı", () => {
     // Yorumlar karşılaştırılmaz (kural kodda), boşluklar tek boşluğa iner.
     return kaynak.slice(i, j + 1).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\s+/g, " ");
   };
-  it.skipIf(!existsSync(join(EM, "bulutIlerleme.ts")))("kural işlevleri Endless Mum'daki kopyayla birebir aynı", () => {
+  const EM_VAR = existsSync(join(EM, "bulutIlerleme.ts"));
+  // Yan klasör yoksa (CI, başka makine) sessiz geçmesin: atlandığı çıktıda görünür.
+  if (!EM_VAR) console.warn("⚠️ ATLANDI: Endless Mum yan klasörü (../wt-em-yayin) yok; kural işlevleri karşılaştırılmadı.");
+  it.skipIf(!EM_VAR)("kural işlevleri Endless Mum'daki kopyayla birebir aynı (yan klasör yoksa ATLANDI)", () => {
     const em = readFileSync(join(EM, "bulutIlerleme.ts"), "utf8"), eb = readFileSync("src/lib/bulutIlerleme.ts", "utf8");
     for (const ad of ["kazanan", "yerlesimOzeti", "yerlesimBirlestir"]) expect(govde(eb, ad), ad).toBe(govde(em, ad));
     const emK = readFileSync(join(EM, "bulutKayit.ts"), "utf8"), ebK = readFileSync("src/lib/bulutKayit.ts", "utf8");
@@ -310,5 +313,18 @@ describe("☁️ ufak kurallar", () => {
     expect(girisDonusAdresi({ hostname: "localhost", origin: "http://localhost:8080" }, true)).toBe("http://localhost:8080");
     expect(girisDonusAdresi({ hostname: "localhost", origin: "https://localhost" }, false), "uygulama içi (Capacitor)").toBe("https://elifmim.com");
     expect(girisDonusAdresi({ hostname: "elifmim.endless-mum.workers.dev", origin: "https://elifmim.endless-mum.workers.dev" }, false)).toBe("https://elifmim.com");
+  });
+
+  it("Google dönüşünden sonra girişin başlatıldığı sayfaya dönülür (bir kez, tazeyse, yalnız site içi yol)", async () => {
+    const yonlendir: string[] = [];
+    const istemci = { auth: { signInWithOAuth: async (o: { options: { redirectTo: string } }) => { yonlendir.push(o.options.redirectTo); return { error: null }; } } };
+    expect(await googleIleGiris(istemci, "/ayarlar")).toBeNull();
+    expect(yonlendir).toHaveLength(1);
+    expect(girisDonusYolu()).toBe("/ayarlar");
+    expect(girisDonusYolu(), "bir kez okunur").toBeNull();
+    await googleIleGiris(istemci, "//kotu.example.com/x");
+    expect(girisDonusYolu(), "site dışı yol alınmaz").toBeNull();
+    await googleIleGiris(istemci, "/oyunlar");
+    expect(girisDonusYolu(Date.now() + GIRIS_DONUS_MS + 1), "eski not kullanılmaz").toBeNull();
   });
 });
