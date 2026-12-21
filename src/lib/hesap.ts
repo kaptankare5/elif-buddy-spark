@@ -1,0 +1,48 @@
+// 🔑 HESAP — Elif Ba'da isteğe bağlı, YALNIZ Google ile (21 Aralık 2026).
+//
+// Kullanıcı kararları (plan-2026-12-21-kayit-ve-hesap.md): hesap ZORUNLU DEĞİL, uygulama hesapsız açılır;
+// yeni e-posta kaydı yok. Hesap Endless Mum ile ORTAK (aynı Supabase projesi `oyunlar-ortak`), veri AYRI.
+// Google düğmesi her yerde veli kapısının (`ParentGate`) ARKASINDADIR; bu modül kapıyı kurmaz.
+import { bulutDurumu, esitle } from "@/lib/bulutIlerleme";
+
+/** Elif Ba'nın yayın adresi. Supabase → Authentication → URL Configuration izin listesinde olmalı. */
+export const SITE = "https://elifmim.com";
+
+/**
+ * Google'dan dönüş adresi. Sitede bulunulan kök (elifmim.com ya da www) — cihazdaki ilerleme o alan
+ * adının deposunda durduğu için başka alan adına dönmek misafir veriyi "kaybettirirdi". Geliştirmede
+ * yerel sunucu. Başka her yerde (önizleme, ileride Capacitor'un https://localhost'u) elifmim.com.
+ * ⚠️ İzin listesinde olmayan adres verilirse Supabase "Site URL"e döner — o da Endless Mum'un adresi.
+ */
+export function girisDonusAdresi(konum: { hostname: string; origin: string } = window.location, gelistirme = import.meta.env.DEV): string {
+  if (/^(www\.)?elifmim\.com$/.test(konum.hostname)) return konum.origin;
+  if (gelistirme) return konum.origin;
+  return SITE;
+}
+
+type OAuthIstemci = {
+  auth: {
+    signInWithOAuth(o: { provider: "google"; options: { redirectTo: string } }): PromiseLike<{ error: { message: string } | null }>;
+  };
+};
+
+/** Google girişini başlat (sayfa Google'a yönlenir). Döner: hata iletisi ya da null. */
+export async function googleIleGiris(istemci?: OAuthIstemci): Promise<string | null> {
+  try {
+    const sb = istemci ?? ((await import("@/integrations/supabase/client")).supabase as unknown as OAuthIstemci);
+    const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: girisDonusAdresi() } });
+    return error ? error.message : null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/**
+ * Çıkıştan ÖNCE son değişiklikleri hesaba gönder. Döner: her şey hesaba ulaştı mı. `false` ise
+ * (internet yok) çıkış yine yapılabilir, ilerleme bu cihazda kalır; aynı hesapla girince gönderilir.
+ * Başka bir hesap girerse "Ayrı tut" bu yüzden bekler (`yerelSahip.ts`).
+ */
+export async function cikisOncesiGonder(): Promise<boolean> {
+  if (!bulutDurumu().uid) return true;
+  return esitle();
+}

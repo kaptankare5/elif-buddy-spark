@@ -1,11 +1,9 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Settings, Gamepad2, TrendingUp, Home, Shield, Sprout } from "lucide-react";
+import { Settings, Gamepad2, TrendingUp, Home, Sprout } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useSubscription } from "@/hooks/useSubscription";
 
 export function BottomNav() {
   const loc = useLocation();
-  const { isAdmin } = useSubscription();
 
   if (/^\/oyunlar\/[^/]+/.test(loc.pathname)) return null;
   if (loc.pathname === "/giris") return null;
@@ -15,7 +13,6 @@ export function BottomNav() {
     { to: "/bahce", label: "Bahçem", icon: Sprout, show: true },
     { to: "/oyunlar", label: "Oyunlar", icon: Gamepad2, show: true },
     { to: "/ilerleme", label: "İlerleme", icon: TrendingUp, show: true },
-    { to: "/admin", label: "Admin", icon: Shield, show: isAdmin },
     { to: "/ayarlar", label: "Ayarlar", icon: Settings, show: true },
   ].filter((i) => i.show);
 

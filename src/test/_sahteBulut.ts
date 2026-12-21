@@ -1,0 +1,131 @@
+// Bellekte Supabase (yalnız Elif Ba'nın bulut katmanının kullandığı yüzey) + HER İSTEĞİN KAYDI.
+// Kural SQL'deki `srs_birlestir`in aynısı; RLS yerine her sorgu çağıranın `uid`iyle süzülür.
+// `filtreYoksay`: sunucu app/ns süzgeçlerini UYGULAMAZSA (yanlış kurulmuş görünüm, eski API) istemci
+// yine yalnız kendi satırını almalı — ikinci savunma hattını sınamak için.
+import type { BulutIstemci } from "@/lib/bulutIlerleme";
+import type { LetterSrsEntry } from "@/data/srs";
+
+export type SrsSatir = { user_id: string; ns: string; topic_id: string; item_id: string; entry: LetterSrsEntry; app: string; updated_at: string };
+export type DurumSatir = { user_id: string; app: string; cihaz: string; tur: string; veri: unknown; updated_at: string };
+export interface Istek { tur: "from" | "rpc" | "invoke"; ad: string; islem?: string; filtre: string[]; args?: Record<string, unknown> }
+
+export const e = (total: number, lastSeen: number, level = 3): LetterSrsEntry =>
+  ({ level: level as LetterSrsEntry["level"], correct: total, total, seen: total, lastSeen, totalMs: 0 });
+
+class FunctionsHttpError extends Error { constructor(m: string) { super(m); this.name = "FunctionsHttpError"; } }
+
+export class SahteBulut {
+  uid = "aaaaaaaa-0000-0000-0000-000000000001";
+  srs: SrsSatir[] = [];
+  durum: DurumSatir[] = [];
+  istekler: Istek[] = [];
+  /** Tür adına göre upsert hatası (ör. 256 KB). */
+  upsertHatasi: Record<string, string> = {};
+  /** Bütün isteklere hata (internet yok). */
+  hata: string | null = null;
+  filtreYoksay = false;
+  /** Sunucuda kurulu RPC'ler / Edge Function'lar. */
+  rpcVar = new Set(["srs_birlestir"]);
+  fonksiyonVar = new Set<string>();
+  silinenHesaplar: string[] = [];
+  saat = 1_000;
+  ts() { this.saat += 1; return new Date(Date.UTC(2026, 11, 21, 0, 0, 0, this.saat)).toISOString(); }
+
+  istemci(): BulutIstemci {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const db = this;
+    const sorgu = (tablo: string, istek: Istek, sil = false) => {
+      const kosul: ((r: Record<string, unknown>) => boolean)[] = [];
+      let sirala = false; let aralik: [number, number] | null = null;
+      const q = {
+        eq(k: string, v: string) {
+          istek.filtre.push(`eq:${k}=${v}`);
+          if (!(db.filtreYoksay && (k === "app" || k === "ns"))) kosul.push((r) => r[k] === v);
+          return q;
+        },
+        gt(k: string, v: string) { istek.filtre.push(`gt:${k}`); kosul.push((r) => String(r[k]) > v); return q; },
+        in(k: string, v: readonly string[]) {
+          istek.filtre.push(`in:${k}=${[...v].join(",")}`);
+          if (!(db.filtreYoksay && k === "ns")) kosul.push((r) => v.includes(String(r[k])));
+          return q;
+        },
+        order() { sirala = true; return q; },
+        range(a: number, b: number) { aralik = [a, b]; return q; },
+        then(res: (x: { data: unknown[] | null; error: { message: string } | null }) => unknown, rej?: (e: unknown) => unknown) {
+          if (db.hata) return Promise.resolve({ data: null, error: { message: db.hata } }).then(res, rej);
+          const liste = (tablo === "srs_entries" ? db.srs : tablo === "uygulama_durumu" ? db.durum : []) as unknown as Record<string, unknown>[];
+          // RLS: yalnız çağıranın satırları.
+          let uyan = liste.filter((r) => r.user_id === db.uid && kosul.every((f) => f(r)));
+          if (sil) {
+            if (tablo === "srs_entries") db.srs = db.srs.filter((r) => !uyan.includes(r as unknown as Record<string, unknown>));
+            else if (tablo === "uygulama_durumu") db.durum = db.durum.filter((r) => !uyan.includes(r as unknown as Record<string, unknown>));
+            return Promise.resolve({ data: null, error: null }).then(res, rej);
+          }
+          if (sirala) uyan = [...uyan].sort((x, y) => `${x.ns}|${x.topic_id}|${x.item_id}`.localeCompare(`${y.ns}|${y.topic_id}|${y.item_id}`));
+          // PostgREST gibi: tek istekte en çok 1000 satır.
+          uyan = aralik ? uyan.slice(aralik[0], Math.min(aralik[1] + 1, aralik[0] + 1000)) : uyan.slice(0, 1000);
+          return Promise.resolve({ data: uyan.map((r) => ({ ...r })), error: null }).then(res, rej);
+        },
+      };
+      return q;
+    };
+    return {
+      rpc: async (fn, args) => {
+        db.istekler.push({ tur: "rpc", ad: fn, filtre: [], args });
+        if (db.hata) return { error: { message: db.hata } };
+        if (!db.rpcVar.has(fn)) return { error: { message: `Could not find the function public.${fn} in the schema cache (PGRST202)` } };
+        if (fn === "srs_birlestir") {
+          const rows = args._rows as { ns: string; topic_id: string; item_id: string; entry: LetterSrsEntry; app?: string }[];
+          for (const r of rows) {
+            const i = db.srs.findIndex((x) => x.user_id === db.uid && x.ns === r.ns && x.topic_id === r.topic_id && x.item_id === r.item_id);
+            const yeni = { user_id: db.uid, ns: r.ns, topic_id: r.topic_id, item_id: r.item_id, entry: r.entry, app: r.app ?? "survival", updated_at: db.ts() };
+            if (i < 0) { db.srs.push(yeni); continue; }
+            const eski = db.srs[i].entry;
+            const yaz = (r.entry.total ?? 0) > (eski.total ?? 0)
+              || ((r.entry.total ?? 0) === (eski.total ?? 0) && (r.entry.lastSeen ?? 0) >= (eski.lastSeen ?? 0));
+            if (yaz) db.srs[i] = yeni;
+          }
+          return { error: null };
+        }
+        if (fn === "uygulama_verisini_sil") {
+          const app = args._app;
+          const ns = app === "elifba" ? ["eb-quiz", "eb-games"] : ["quiz", "games"];
+          const apps = app === "elifba" ? ["elifba"] : ["endlessmum", "survival"];
+          db.srs = db.srs.filter((r) => !(r.user_id === db.uid && ns.includes(r.ns)));
+          db.durum = db.durum.filter((r) => !(r.user_id === db.uid && apps.includes(r.app)));
+          return { data: { ok: true }, error: null };
+        }
+        return { error: null };
+      },
+      from: (t) => ({
+        select: () => { const i: Istek = { tur: "from", ad: t, islem: "select", filtre: [] }; db.istekler.push(i); return sorgu(t, i) as never; },
+        upsert: async (v) => {
+          db.istekler.push({ tur: "from", ad: t, islem: "upsert", filtre: [], args: v });
+          if (db.hata) return { error: { message: db.hata } };
+          const r = v as unknown as DurumSatir;
+          if (db.upsertHatasi[r.tur]) return { error: { message: db.upsertHatasi[r.tur] } };
+          const yeni = { ...r, user_id: db.uid, updated_at: db.ts() };
+          const i = db.durum.findIndex((x) => x.user_id === db.uid && x.app === r.app && x.cihaz === r.cihaz && x.tur === r.tur);
+          if (i < 0) db.durum.push(yeni); else db.durum[i] = yeni;
+          return { error: null };
+        },
+        delete: () => { const i: Istek = { tur: "from", ad: t, islem: "delete", filtre: [] }; db.istekler.push(i); return sorgu(t, i, true) as never; },
+      }),
+      functions: {
+        invoke: async (ad) => {
+          db.istekler.push({ tur: "invoke", ad, filtre: [] });
+          if (db.hata) return { data: null, error: new Error(db.hata) };
+          if (!db.fonksiyonVar.has(ad)) return { data: null, error: new FunctionsHttpError("Edge Function returned a non-2xx status code") };
+          db.srs = db.srs.filter((r) => r.user_id !== db.uid);
+          db.durum = db.durum.filter((r) => r.user_id !== db.uid);
+          db.silinenHesaplar.push(db.uid);
+          return { data: { ok: true }, error: null };
+        },
+      },
+      auth: { signOut: async () => ({ error: null }) },
+    };
+  }
+}
+
+/** Bekleyen söz zincirlerini boşalt (eşitleme birkaç await sürer). */
+export const bitir = async () => { for (let i = 0; i < 12; i++) await new Promise((r) => setTimeout(r, 0)); };

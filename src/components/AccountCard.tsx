@@ -1,7 +1,15 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { LogIn, LogOut, UserCircle2 } from "lucide-react";
+// 🔑 Ayarlar → Hesap ve yedek (21 Aralık 2026). Hesap isteğe bağlı, yalnız Google, Endless Mum ile ortak
+// (veriler ayrı). "Yedekle" burada HEP durur (yedek kartı en çok 3 kez çıkar, bu kart her zaman).
+// Durum satırı gerçeği söyler: hesapta mı, yalnız cihazda mı, bağlantı yok mu (`bulutIlerleme.ts`).
+import { useEffect, useState } from "react";
+import { LogOut, UserCircle2, CloudUpload } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
+import { ParentGate } from "@/components/ParentGate";
+import { bulutDinle, bulutDurumu, esitle, tempoHataTuru } from "@/lib/bulutIlerleme";
+import { cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
+import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
+import { useStudents } from "@/lib/students";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,49 +21,164 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+const KAYIT_ADI: Record<string, string> = {
+  kayit_ciftlik: "Harf Çiftliği kaydı", kayit_rekor: "rekorlar", kayit_yildiz: "bölüm yıldızları", kayit_bolum: "açılan bölümler",
+};
+
+function BulutSatiri() {
+  const [, tazele] = useState(0);
+  const { active } = useStudents();
+  useEffect(() => bulutDinle(() => tazele((n) => n + 1)), []);
+  useEffect(() => kararDinle(() => tazele((n) => n + 1)), []);
+  const d = bulutDurumu();
+  let metin: string;
+  if (bekleyenKarar()) metin = "Bu cihazdaki ilerleme başka bir hesaba ait; karar verilene kadar yedekleme bekliyor.";
+  else if (active) metin = `${active.name} seçili: öğrenci ilerlemesi yalnız bu cihazda tutulur, hesaba gitmez.`;
+  else if (d.hata) metin = "Hesaba ulaşılamadı. İlerleme cihazda duruyor, internet gelince gönderilir.";
+  else if (d.sonEsitleme) {
+    const saat = new Date(d.sonEsitleme).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    metin = `İlerleme hesabında yedekli · son yedek ${saat}`;
+  } else metin = "Yedekleniyor…";
+  const tempoTur = !active && !d.hata ? tempoHataTuru(d.tempoHata) : null;
+  return (
+    <>
+      <p className="mt-2 text-[11px] font-semibold leading-snug text-muted-foreground" data-test="bulut-durum">{metin}</p>
+      {d.buyukKayit.length > 0 && (
+        <p className="mt-1.5 rounded-lg bg-muted px-2 py-1.5 text-[11px] font-semibold leading-snug text-foreground">
+          {d.buyukKayit.map((t) => KAYIT_ADI[t] ?? t).join(", ")} hesaba sığmayacak kadar büyük; yalnız bu cihazda duruyor.
+        </p>
+      )}
+      {tempoTur && (
+        <p className="mt-1.5 rounded-lg bg-muted px-2 py-1.5 text-[11px] font-semibold leading-snug text-foreground">
+          {tempoTur === "kurulum"
+            ? "Oyun kayıtları ve atlanan konular hesaba yazılamıyor: hesap sunucusunda kurulum eksik. Öğrenilen harfler yine yedekleniyor."
+            : "Oyun kayıtları şu an hesaba gönderilemedi; kendiliğinden yeniden denenecek."}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function AccountCard() {
   const { session, signOut } = useAuth();
-  const [confirmOut, setConfirmOut] = useState(false);
+  const [kapi, setKapi] = useState(false);
+  const [cikisSor, setCikisSor] = useState(false);
+  const [gonderilemedi, setGonderilemedi] = useState(false);
+  const [mesgul, setMesgul] = useState(false);
+
+  const yedekle = async () => {
+    setKapi(false);
+    setMesgul(true);
+    const hata = await googleIleGiris();
+    if (hata) { toast.error(`Google ile giriş açılamadı: ${hata}`); setMesgul(false); }
+  };
+  const simdiYedekle = async () => {
+    setMesgul(true);
+    const ok = await esitle();
+    setMesgul(false);
+    if (ok) toast.success("İlerleme hesaba yedeklendi.");
+    else toast.error("Şu an hesaba ulaşılamadı. İlerleme cihazda duruyor, internet gelince gönderilir.");
+  };
+  const cik = async () => {
+    setCikisSor(false);
+    setMesgul(true);
+    const ok = await cikisOncesiGonder();
+    setMesgul(false);
+    if (ok) await signOut();
+    else setGonderilemedi(true);
+  };
+
   return (
-    <div className="rounded-2xl bg-card p-4 shadow-card border-2 border-primary/30 mb-3">
+    <div className="mb-3 rounded-2xl border-2 border-primary/30 bg-card p-4 shadow-card" data-test="hesap-karti">
       <div className="flex items-center gap-3">
-        <UserCircle2 className="h-9 w-9 text-primary shrink-0" />
-        <div className="flex-1 min-w-0">
-          <h3 className="text-base font-extrabold">Hesap</h3>
+        <UserCircle2 className="h-9 w-9 shrink-0 text-primary" />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-extrabold">Hesap ve yedek</h3>
           {session ? (
-            <p className="text-xs text-muted-foreground truncate">{session.user.email}</p>
+            <p className="truncate text-xs text-muted-foreground">{session.user.email}</p>
           ) : (
-            <p className="text-xs text-muted-foreground">Giriş yaparsan ilerlemen buluta kaydedilir.</p>
+            <p className="text-xs text-muted-foreground">
+              İlerleme yalnız bu cihazda. Google ile yedeklersen telefon değişse de kaybolmaz.
+            </p>
           )}
         </div>
-        {session ? (
-          <button
-            onClick={() => setConfirmOut(true)}
-            className="rounded-xl bg-muted px-3 py-2 text-xs font-extrabold flex items-center gap-1"
-          >
-            <LogOut className="h-4 w-4" /> Çıkış
-          </button>
-        ) : (
-          <Link
-            to="/giris"
-            className="rounded-xl bg-primary text-primary-foreground px-3 py-2 text-xs font-extrabold flex items-center gap-1"
-          >
-            <LogIn className="h-4 w-4" /> Giriş / Kayıt
-          </Link>
-        )}
       </div>
 
-      <AlertDialog open={confirmOut} onOpenChange={setConfirmOut}>
+      {session ? (
+        <>
+          <BulutSatiri />
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              disabled={mesgul}
+              onClick={() => { void simdiYedekle(); }}
+              className="tus tus-zumrut flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold disabled:opacity-60"
+            >
+              <CloudUpload className="h-4 w-4" /> Şimdi yedekle
+            </button>
+            <button
+              type="button"
+              disabled={mesgul}
+              onClick={() => setCikisSor(true)}
+              className="tus tus-beyaz flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-extrabold disabled:opacity-60"
+            >
+              <LogOut className="h-4 w-4" /> Çıkış
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button
+            type="button"
+            disabled={mesgul}
+            onClick={() => setKapi(true)}
+            className="tus tus-zumrut mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-extrabold disabled:opacity-60"
+            data-test="yedekle-google"
+          >
+            <CloudUpload className="h-4 w-4" /> Google ile yedekle
+          </button>
+          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+            Hesap Endless Mum ile ortaktır; iki oyunun ilerlemesi hesapta ayrı durur, birbirine karışmaz.
+            Hesap zorunlu değil.
+          </p>
+        </>
+      )}
+
+      <ParentGate
+        open={kapi}
+        onPass={() => { void yedekle(); }}
+        onCancel={() => setKapi(false)}
+        title="Veli misin?"
+        aciklama="Google ile giriş yapılacak; ilerleme hesabına yedeklenir."
+      />
+
+      <AlertDialog open={cikisSor} onOpenChange={setCikisSor}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Çıkış yapılsın mı?</AlertDialogTitle>
             <AlertDialogDescription>
-              İlerlemen hesabında güvende kalır. Tekrar giriş yaptığında kaldığın yerden devam edebilirsin.
+              Önce son ilerleme hesaba gönderilir. İlerleme bu cihazda da kalır; tekrar giriş yapınca kaldığın yerden sürer.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Vazgeç</AlertDialogCancel>
-            <AlertDialogAction onClick={() => signOut()}>Evet, çıkış yap</AlertDialogAction>
+            <AlertDialogAction onClick={() => { void cik(); }}>Evet, çıkış yap</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={gonderilemedi} onOpenChange={setGonderilemedi}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Son ilerleme gönderilemedi</AlertDialogTitle>
+            <AlertDialogDescription>
+              Hesaba şu an ulaşılamıyor. Çıkarsan ilerleme bu cihazda kalır ve bu hesapla yeniden girince gönderilir.
+              Bu cihazda başka bir hesap açılırsa, o ilerleme gönderilene kadar ayrı tutulamaz.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bekle</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { void signOut(); }}>Yine de çık</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

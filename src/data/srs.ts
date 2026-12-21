@@ -6,7 +6,7 @@
 // - Sadece "biliyordu = false" olan harflerin soru süresi öğrenme gücüne katkı verir.
 
 import { useEffect, useState } from "react";
-import { findTopicOfItem, flattenItems } from "@/data/subjects";
+import { flattenItems } from "@/data/subjects";
 import { itemHeat, setConfusionScope } from "@/lib/confusion";
 import { reliability as auditReliability, setAuditScope } from "@/lib/audit";
 
@@ -267,60 +267,12 @@ function load(ns: Namespace): SrsState {
 }
 
 function save(ns: Namespace, s: SrsState) {
-  localStorage.setItem(KEY(ns), JSON.stringify(s));
+  // ⚠️ Depo dolu / özel pencere: yazılamazsa oyun DURMASIN (cevap akışı bu çağrının arkasında).
+  // Olay yine yayılır: bellekteki ekran tazelensin; kalıcı olmayan kayıt sonraki yazımda denenir.
+  try { localStorage.setItem(KEY(ns), JSON.stringify(s)); }
+  catch (e) { try { console.warn("[srs] cihaza yazılamadı", e); } catch { /* */ } }
   window.dispatchEvent(new Event(EVENT(ns)));
   window.dispatchEvent(new Event(PROGRESS_EVENT));
-}
-
-type CloudLetterRow = {
-  topic_id: string;
-  letter_id: string;
-  shown_count: number;
-  correct_count: number;
-  wrong_count?: number;
-  level: number;
-  total_response_ms: number | null;
-  learned_at: string | null;
-  time_to_learn_ms: number | null;
-  knew_before: boolean | null;
-  last_seen_at: string | null;
-};
-
-function rowToEntry(r: CloudLetterRow): LetterSrsEntry {
-  return {
-    level: Math.max(1, Math.min(5, r.level || 1)) as Level,
-    correct: r.correct_count || 0,
-    total: r.shown_count || 0,
-    seen: r.shown_count || 0,
-    lastSeen: r.last_seen_at ? new Date(r.last_seen_at).getTime() : 0,
-    totalMs: r.total_response_ms ?? 0,
-    msToLearn: r.time_to_learn_ms ?? undefined,
-    knewBefore: r.knew_before ?? undefined,
-    learnedAt: r.learned_at ? new Date(r.learned_at).getTime() : undefined,
-  };
-}
-
-function mergeCloudRowIntoLocal(ns: Namespace, row: CloudLetterRow) {
-  if (typeof window === "undefined") return;
-  const topicId = normalizeCloudTopic(row);
-  const s = load(ns);
-  if (!s[topicId]) s[topicId] = {};
-  s[topicId][row.letter_id] = rowToEntry(row);
-  save(ns, s);
-}
-
-function normalizeCloudTopic(row: CloudLetterRow): string {
-  return findTopicOfItem(row.letter_id)?.topicId ?? row.topic_id;
-}
-
-function putCloudRow(state: SrsState, row: CloudLetterRow) {
-  const topicId = normalizeCloudTopic(row);
-  if (!state[topicId]) state[topicId] = {};
-  const next = rowToEntry(row);
-  const prev = state[topicId][row.letter_id];
-  if (!prev || next.total > prev.total || (next.total === prev.total && next.lastSeen >= prev.lastSeen)) {
-    state[topicId][row.letter_id] = next;
-  }
 }
 
 function ensureEntry(s: SrsState, topicId: string, letterId: string): LetterSrsEntry {
@@ -876,13 +828,6 @@ export interface AnswerMeta {
   optionCount?: number;
 }
 
-function dispatchCloudSaveFailure(error: unknown) {
-  console.error("Bulut ilerleme kaydı başarısız:", error);
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent("elifba-progress-save-failed", { detail: error }));
-  }
-}
-
 function recordLocalSrsAnswer(
   ns: Namespace,
   topicId: string,
@@ -1072,16 +1017,14 @@ function recordLocalSrsAnswer(
   // Günlük seri: her cevap günü aktif sayar (aynı gün içinde no-op)
   import("@/lib/streak").then((m) => m.recordStreakActivity()).catch(() => {});
 
-  // Milestone: seviye yükselişinde
-  if (correct && e.level > prevLevel) {
-    import("@/lib/analytics").then((m) => m.trackMilestone(topicId, letterId, e.level)).catch(() => {});
-  }
-
   return e;
 }
 
-// Cevap kaydet → Local-first: her durumda cihaza yazılır. Giriş yapan
-// kullanıcıda ek olarak buluta arka planda yedeklenir (okuma yapılmaz).
+// Cevap kaydet → Local-first: her durumda cihaza yazılır. Giriş yapan velide
+// hesaba yedeği `bulutIlerleme.ts` yapar (`elifba-srs-*-updated` olayını dinler,
+// değişen kartları toplu gönderir). ⚠️ Eskiden burada Endless Mum'un `letter_stats`
+// tablosuna (`record_letter_answer`) yazılıyordu; ortak veritabanında o tablo Endless
+// Mum'undur, 21 Aralık 2026'da kaldırıldı.
 export async function recordSrsAnswer(
   ns: Namespace,
   topicId: string,
@@ -1089,17 +1032,7 @@ export async function recordSrsAnswer(
   correct: boolean,
   meta?: AnswerMeta,
 ): Promise<LetterSrsEntry | null> {
-  const entry = recordLocalSrsAnswer(ns, topicId, letterId, correct, meta);
-  const uid = getActiveSrsUser();
-  // Öğrenci profili aktifken buluta yazma — öğrencinin ilerlemesi hocanın
-  // hesabına karışmasın (öğrenci verisi cihazda yaşar).
-  if (uid && !_activeStudent) {
-    // Fire-and-forget bulut yedeği — başarısız olsa bile yerel ilerleme korunur.
-    import("@/data/cloudSync")
-      .then(({ logAnswer }) => logAnswer({ topicId, letterId, correct, gameId: meta?.gameId, responseMs: meta?.responseMs }))
-      .catch((error) => dispatchCloudSaveFailure(error));
-  }
-  return entry;
+  return recordLocalSrsAnswer(ns, topicId, letterId, correct, meta);
 }
 
 export function getNamespaceStats(ns: Namespace) {
@@ -1112,46 +1045,6 @@ export function getNamespaceStats(ns: Namespace) {
     });
   });
   return { total, correct, percent: total === 0 ? 0 : Math.round((correct / total) * 100), levelCount };
-}
-
-// Bulut'tan profil-bazlı aggregate. Oturum açık değilse null döner — yerel kullan.
-export async function getNamespaceStatsFromCloud(uid: string | null) {
-  if (!uid) return null;
-  try {
-    const state = await getCloudSrsState(uid);
-    if (!state) return null;
-    let total = 0, correct = 0;
-    const levelCount: Record<Level, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    Object.values(state).forEach((topic) => {
-      Object.values(topic).forEach((e) => {
-        total += e.total;
-        correct += e.correct;
-        levelCount[e.level] += 1;
-      });
-    });
-    return { total, correct, percent: total === 0 ? 0 : Math.round((correct / total) * 100), levelCount };
-  } catch { return null; }
-}
-
-// Bulut'tan tam SRS state (konu+harf bazlı). Oturum yoksa null.
-export async function getCloudSrsState(uid: string | null): Promise<SrsState | null> {
-  if (!uid) return null;
-  try {
-    const { supabase } = await import("@/integrations/supabase/client");
-    const { data, error } = await supabase
-      .from("letter_stats")
-      .select("topic_id, letter_id, level, correct_count, shown_count, last_seen_at, total_response_ms, time_to_learn_ms, knew_before, learned_at")
-      .eq("user_id", uid);
-    if (error || !data) {
-      if (error) dispatchCloudSaveFailure(error);
-      return null;
-    }
-    const state: SrsState = {};
-    for (const r of data as CloudLetterRow[]) {
-      putCloudRow(state, r);
-    }
-    return state;
-  } catch { return null; }
 }
 
 // Cihazdaki öğrenme gücü: yeni öğrenilen harflerin ortalama süresi (saniye)
@@ -1197,11 +1090,3 @@ export function useSrsTick(ns: Namespace) {
 }
 
 export function recordLetterMastery(_letterId: string, _correct: boolean) { /* no-op */ }
-
-/**
- * Local-first: bulut verisi yerel önbelleğin üzerine yazılmaz; cihazdaki
- * ilerleme tek doğru kaynaktır. (Elif Ba'nın giriş akışı bu adı çağırıyor.)
- */
-export async function hydrateSrsFromCloud(_uid: string) {
-  return;
-}

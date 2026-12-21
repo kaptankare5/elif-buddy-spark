@@ -37,6 +37,8 @@ import { Rocket, Brain } from "lucide-react";
 import { STABLE_GROUP, TAIL_RULES, HAREKE_MNEMONICS } from "@/data/writingMnemonics";
 import { TurCubugu } from "@/components/TurCubugu";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
+import { toast } from "sonner";
+import { bulutKonuyuSil } from "@/lib/bulutIlerleme";
 import { DersTamam } from "@/components/DersTamam";
 import { SeriEkrani } from "@/components/SeriEkrani";
 import { TUR_SORU, yeniTur, turIsle, turBitti, type TurDurum } from "@/lib/tur";
@@ -579,7 +581,13 @@ const Topic = () => {
           confirmLabel="Sıfırla"
           finalTitle="Emin misin?"
           finalDescription="Sıfırlanan seviyeler geri getirilemez."
-          onConfirm={() => { resetTopicSrs(NS, topic.id); setSifirlaAcik(false); }}
+          onConfirm={async () => {
+            // Girişliyken önce hesaptaki kopya silinir: yoksa sıfırlanan konu bir sonraki eşitlemede
+            // buluttan GERİ GELİRDİ. Silinemezse (internet yok) yerel de sıfırlanmaz.
+            const r = await bulutKonuyuSil(NS, topic.id);
+            if (!r.ok) { toast.error("Hesaba ulaşılamadı: konu sıfırlanmadı. İnternet gelince yeniden deneyin."); return; }
+            resetTopicSrs(NS, topic.id); setSifirlaAcik(false);
+          }}
         />
         {showSkip && (
           <SkipTest

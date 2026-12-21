@@ -13,10 +13,11 @@ import { ASK_MODES, useAskMode, FLASH_PRESETS, useFlashMs, yaziliSik } from "@/l
 import { ZORLUKLAR, useZorluk, type Zorluk } from "@/lib/zorluk";
 import { titresimAcik, setTitresimAcik } from "@/lib/titresim";
 import { FlashKalibre } from "@/components/FlashKalibre";
-import { consentGiven, setConsent, deleteMyAnalytics, updateMyProfile } from "@/lib/analytics";
 import { useAuth } from "@/hooks/useAuth";
-// import { AccountCard } from "@/components/AccountCard"; // UI gizlendi
-import { clearLocalProgress, hydrateSrsFromCloud } from "@/data/srs";
+import { AccountCard } from "@/components/AccountCard";
+import { HesapSilmeKarti } from "@/components/HesapSilmeKarti";
+import { clearLocalProgress } from "@/data/srs";
+import { bulutIlerlemeyiSil } from "@/lib/bulutIlerleme";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
 import { toast } from "sonner";
 import { useTestUnlock, useDebugMode, useTestPanel, tryUnlockWithCode, closeTestPanel } from "@/lib/testUnlock";
@@ -45,10 +46,8 @@ const Settings = () => {
     else setAsk(id);
   };
   const { session } = useAuth();
-  const [consent, setConsentState] = useState(consentGiven());
-  const [confirmCloudDel, setConfirmCloudDel] = useState(false);
   const [confirmDeviceDel, setConfirmDeviceDel] = useState(false);
-  const [deviceScope, setDeviceScope] = useState<"active" | "guest" | "all">(session ? "active" : "guest");
+  const [deviceScope, setDeviceScope] = useState<"aktif" | "hepsi">("aktif");
   const [testUnlock, setTestUnlock] = useTestUnlock();
   const [debugMode, setDebugMode] = useDebugMode();
   const testPanel = useTestPanel();
@@ -79,26 +78,25 @@ const Settings = () => {
     }
   };
 
-  useEffect(() => {
-    const fn = () => setConsentState(consentGiven());
-    window.addEventListener("miniakil:consent-changed", fn);
-    return () => window.removeEventListener("miniakil:consent-changed", fn);
-  }, []);
-  const toggleConsent = async (v: boolean) => {
-    setConsent(v); setConsentState(v);
-    if (session) await updateMyProfile({ analytics_consent: v });
-  };
-
-  const doCloudDelete = async () => {
-    const res = await deleteMyAnalytics();
-    if (res.ok) toast.success("Analitik verilerin silindi. Öğrenme ilerlemen korunuyor.");
-    else toast.error("Silme başarısız: " + (res.error ?? "bilinmeyen hata"));
-  };
-
+  // ⚠️ SİLME GERÇEĞİ SÖYLEMELİ. Girişliyken ilerleme hesaba yedekleniyor (`bulutIlerleme.ts`); yereli
+  // tek başına silmek YALAN olur — bir sonraki eşitleme buluttan geri getirir. Bu yüzden girişliyken ve
+  // ana kapsam (misafir/veli) siliniyorsa ÖNCE hesaptaki Elif Ba kopyası silinir (Endless Mum'unkine
+  // dokunulmaz); o başarısızsa (internet yok) hiçbir şey silinmez. Öğrenci verisi hesaba hiç gitmez.
+  const hesaptanDaSilinir = !!session && (deviceScope === "hepsi" || !activeStudent);
   const doDeviceDelete = async () => {
-    clearLocalProgress(deviceScope === "all" ? "hepsi" : "aktif");
-    if (session?.user.id) await hydrateSrsFromCloud(session.user.id).catch(() => {});
-    toast.success("Cihazdaki önbellek silindi; hesap verisi yeniden yüklendi.");
+    if (hesaptanDaSilinir) {
+      const r = await bulutIlerlemeyiSil();
+      if (!r.ok) {
+        toast.error("Hesaba ulaşılamadı: hesaptaki ilerleme silinemedi, hiçbir şey silinmedi.");
+        return;
+      }
+    }
+    clearLocalProgress(deviceScope);
+    toast.success(hesaptanDaSilinir
+      ? "Elif Ba ilerlemesi bu cihazdan ve hesaptan silindi."
+      : deviceScope === "hepsi"
+        ? "Bu cihazdaki tüm ilerleme silindi."
+        : "Bu cihazdaki ilerleme silindi.");
   };
 
   return (
@@ -112,7 +110,8 @@ const Settings = () => {
       <main className="container mx-auto max-w-xl px-4 pb-16">
         <PageHeader title="Ayarlar" backTo="/" centered />
 
-        {/* <AccountCard /> — hesap UI şimdilik gizli */}
+        {/* Hesap isteğe bağlı, yalnız Google; "Yedekle" burada hep durur (21 Aralık 2026). */}
+        <AccountCard />
 
         <div className="space-y-3">
           {/* Veli Paneli — veliye yönelik günlük özet + övgü tetikleyicisi */}
@@ -597,56 +596,42 @@ const Settings = () => {
 
 
 
-        {/* Gizlilik */}
+        {/* Gizlilik — Elif Ba kullanım ölçümü yapmaz (analytics.ts kapalı, huni.ts kapalı). */}
         <div className="mt-6 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-3 mb-2">
             <Shield className="h-6 w-6 text-primary" />
-            <div className="flex-1">
-              <h3 className="text-base font-extrabold">Gizlilik & Veri</h3>
-              <p className="text-xs text-muted-foreground">Anonim kullanım verisi toplama</p>
-            </div>
-            <Switch checked={consent} onCheckedChange={toggleConsent} />
+            <h3 className="text-base font-extrabold flex-1">Gizlilik</h3>
           </div>
-          <p className="text-[11px] text-muted-foreground mb-3 leading-snug">
-            Kimlik bilgisi (ad, foto, doğum tarihi) saklanmaz. Sadece hangi oyun ne kadar
-            oynandı ve hangi ekranlar kullanıldı gibi anonim veriler — uygulamayı geliştirmek için.
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            Elif Ba reklam göstermez ve kullanım ölçümü yapmaz. Hesap açarsan yalnız ilerleme yedeklenir.{" "}
+            <Link to="/gizlilik" className="font-bold text-primary underline">Gizlilik politikası</Link>
           </p>
-          {session && (
-            <button
-              onClick={() => setConfirmCloudDel(true)}
-              className="w-full rounded-xl bg-destructive/10 text-destructive border-2 border-destructive/30 py-2 font-extrabold text-sm flex items-center justify-center gap-2"
-            >
-              <Trash2 className="h-4 w-4" /> Kullanım verilerimi sil
-            </button>
-          )}
         </div>
 
         {/* Cihaz verileri */}
         <div className="mt-6 rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
           <div className="flex items-center gap-3 mb-2">
             <Smartphone className="h-6 w-6 text-primary" />
-            <h3 className="text-base font-extrabold flex-1">📱 Cihaz verileri</h3>
+            <h3 className="text-base font-extrabold flex-1">Cihaz verileri</h3>
           </div>
           <p className="text-[11px] text-muted-foreground mb-3 leading-snug">
-            Bu cihazda tutulan ilerleme önbelleğini siler. <strong>Buluttaki verin etkilenmez</strong>;
-            tekrar giriş yaptığında hesabından geri yüklenir.
+            Seviyeleri, açılan bölümleri ve konu ilerlemesini siler. <strong>Geri alınamaz.</strong>{" "}
+            {session
+              ? <>Giriş yaptığın için ilerleme <strong>hesabında da</strong> yedekli; silmek hesaptaki Elif Ba
+                ilerlemesini de siler (Endless Mum verisine dokunmaz). Yalnız bu cihazı temizlemek istiyorsan
+                önce çıkış yap.</>
+              : <>Giriş yapmadığın için ilerleme yalnız bu cihazda; silinince hiçbir yerde kalmaz.</>}
           </p>
-          {session && (
-            <div className="mb-3 space-y-1">
-              <label className="flex items-center gap-2 text-xs">
-                <input type="radio" name="dscope" checked={deviceScope === "active"} onChange={() => setDeviceScope("active")} />
-                Yalnız bu hesabın cihaz önbelleği
-              </label>
-              <label className="flex items-center gap-2 text-xs">
-                <input type="radio" name="dscope" checked={deviceScope === "guest"} onChange={() => setDeviceScope("guest")} />
-                Yalnız misafir ilerlemesi
-              </label>
-              <label className="flex items-center gap-2 text-xs">
-                <input type="radio" name="dscope" checked={deviceScope === "all"} onChange={() => setDeviceScope("all")} />
-                Hepsi (bu hesap + misafir)
-              </label>
-            </div>
-          )}
+          <div className="mb-3 space-y-1">
+            <label className="flex items-center gap-2 text-xs">
+              <input type="radio" name="dscope" checked={deviceScope === "aktif"} onChange={() => setDeviceScope("aktif")} />
+              Yalnız şu an oynayan {activeStudent ? <strong>({activeStudent.name})</strong> : "(cihaz sahibi)"}
+            </label>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="radio" name="dscope" checked={deviceScope === "hepsi"} onChange={() => setDeviceScope("hepsi")} />
+              Bu cihazdaki herkes (cihaz sahibi + tüm öğrenciler)
+            </label>
+          </div>
           <button
             onClick={() => setConfirmDeviceDel(true)}
             className="w-full rounded-xl bg-destructive/10 text-destructive border-2 border-destructive/30 py-2 font-extrabold text-sm flex items-center justify-center gap-2"
@@ -655,24 +640,18 @@ const Settings = () => {
           </button>
         </div>
 
-        <ConfirmDestructive
-          open={confirmCloudDel}
-          onOpenChange={setConfirmCloudDel}
-          title="Kullanım verilerin silinsin mi?"
-          description="Oyun oturumları ve ekran kullanım kayıtları silinir. Öğrenme ilerlemen ve seviye kayıtların korunur."
-          finalDescription="Bu işlem geri alınamaz; ancak tekrar sistemi ve ilerleme seviyeleri silinmez."
-          confirmLabel="Evet, sil"
-          onConfirm={doCloudDelete}
-        />
+        {session && <HesapSilmeKarti />}
 
         <ConfirmDestructive
           open={confirmDeviceDel}
           onOpenChange={setConfirmDeviceDel}
           title="Cihazdaki ilerleme silinsin mi?"
           description={
-            session
-              ? "Yalnızca bu cihazdaki önbellek silinir. Buluttaki ilerlemen yerinde kalır ve tekrar giriş yapınca geri yüklenir."
-              : "Misafir ilerlemen bu cihazdan silinir. Hesabın olmadığı için geri yüklenemez."
+            hesaptanDaSilinir
+              ? "Elif Ba ilerlemesi bu cihazdan VE hesaptan silinir: seviyeler, açılan bölümler, konu ilerlemesi. Endless Mum verisi kalır."
+              : deviceScope === "hepsi"
+                ? "Bu cihazdaki herkesin ilerlemesi silinir: seviyeler, açılan bölümler, konu ilerlemesi."
+                : "Şu an oynayanın bu cihazdaki ilerlemesi silinir: seviyeler, açılan bölümler, konu ilerlemesi."
           }
           finalDescription="Bu işlem geri alınamaz."
           confirmLabel="Evet, sil"

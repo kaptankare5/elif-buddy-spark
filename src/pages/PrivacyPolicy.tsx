@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 import { RouteHead } from "@/components/RouteHead";
 
+// ⚠️ Her cümle kodda doğrulanmış bir davranışı anlatır (21 Aralık 2026). Hesaba eşitlenen veri değişirse
+// (`src/lib/bulutIlerleme.ts`, `src/lib/bulutKayit.ts`) bu metin de değişir. Endless Mum'dan kalma eski metin
+// ("anonim kimlik oluşturulur", "Endless Mum") gerçeğe uymuyordu; değiştirildi.
 export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-background px-4 py-8">
@@ -12,66 +15,75 @@ export default function PrivacyPolicy() {
       <main className="container mx-auto max-w-2xl">
         <Link to="/" className="text-primary text-sm font-semibold underline">← Ana sayfa</Link>
         <h1 className="mt-4 mb-2 text-3xl font-extrabold text-primary">Gizlilik Politikası</h1>
-        <p className="text-sm text-muted-foreground mb-6">Endless Mum — Son güncelleme: 2026</p>
+        <p className="text-sm text-muted-foreground mb-6">ElifMim (Elif Ba) — Son güncelleme: 21 Aralık 2026</p>
 
         <section className="space-y-4 text-sm leading-relaxed text-foreground">
-          <h2 className="text-xl font-bold mt-6">Toplanan Veriler</h2>
-          <p>
-            Bu uygulama, kullanıcının ilerlemesini kaydetmek amacıyla güvenli bulut altyapısı kullanır.
-            Normal kullanımda, kullanıcıya özel anonim bir kimlik (ID) oluşturulur.
-          </p>
-          <p>
-            Kapalı test sürecinde veya kullanıcıların oyunla ilgili sorun bildirmek, öneri sunmak ya da
-            benzeri amaçlarla bize e-posta, WhatsApp veya benzeri yollarla ulaşması durumunda; bu iletişim
-            bilgileri (ör. e-posta adresi, isim) uygulamadaki anonim ID ile ilişkilendirilebilir.
-          </p>
+          <h2 className="text-xl font-bold mt-6">Kısaca</h2>
           <ul className="list-disc pl-6 space-y-1">
-            <li>Konularla ilgili doğru/yanlış cevaplar</li>
-            <li>Kullanıcının karşılaştığı içerikler (harf, kelime, kavram vb.)</li>
-            <li>Öğrenilme seviyeleri (kutu seviyeleri)</li>
-            <li>Toplam oynama süresi</li>
-            <li>Kapalı test veya iletişim sırasında alınabilecek kişisel bilgiler (yalnızca gönüllü paylaşıldığında)</li>
+            <li>Uygulama hesapsız kullanılır; o zaman ilerleme yalnız bu cihazda durur.</li>
+            <li>Veli isterse Google hesabıyla giriş yaparak ilerlemeyi yedekler.</li>
+            <li>Reklam yok, kullanım ölçümü yok, ödeme yok.</li>
+            <li>Çocuğun adı, fotoğrafı ya da doğum tarihi istenmez.</li>
           </ul>
 
-          <h2 className="text-xl font-bold mt-6">Verilerin Kullanımı</h2>
-          <ul className="list-disc pl-6 space-y-1">
-            <li>Kullanıcının hangi içerikleri öğrendiğini anlamak</li>
-            <li>Uygulamada kişiye özel içerik sunmak</li>
-            <li>İlerlemeyi devam ettirmek</li>
-            <li>Kullanıcı sorunlarını çözmek, öneri ve danışma taleplerine yanıt vermek</li>
-            <li>Uygulamanın işlevselliğini ve eğitim kalitesini artırmak</li>
-          </ul>
-
-          <h2 className="text-xl font-bold mt-6">Kişisel Bilgi Alınıyor mu?</h2>
+          <h2 className="text-xl font-bold mt-6">Hesapsız kullanım</h2>
           <p>
-            Evet. Kapalı test sürecinde ve kullanıcılar bizimle doğrudan iletişime geçtiğinde, kişisel
-            olarak tanımlanabilir bilgiler (ör. e-posta adresi) toplanabilir. Bu bilgiler yalnızca destek,
-            geliştirme ve iletişim amaçlı kullanılır, üçüncü kişilerle izinsiz paylaşılmaz.
+            Öğrenilen harfler, seviyeler, oyun kayıtları ve ayarlar yalnız bu cihazın tarayıcı deposunda (uygulamada
+            uygulamanın kendi deposunda) tutulur ve hiçbir sunucuya gönderilmez. Tarayıcı verisi silinirse ya da
+            uygulama kaldırılırsa bu ilerleme de silinir.
+          </p>
+
+          <h2 className="text-xl font-bold mt-6">İsteğe bağlı hesap ve yedek</h2>
+          <p>
+            Hesap yalnız Google ile ve bir veli doğrulamasından sonra açılır. Hesap <b>Endless Mum ile ortaktır</b>: aynı
+            Google hesabıyla iki uygulamaya da girilebilir. İki uygulamanın verisi hesapta <b>ayrı</b> tutulur; ElifMim,
+            Endless Mum'un verisini okumaz ve ona yazmaz.
+          </p>
+          <p>Hesap açıldığında saklananlar:</p>
+          <ul className="list-disc pl-6 space-y-1">
+            <li>Google'ın giriş sırasında paylaştığı bilgiler: e-posta adresi, ad ve profil resmi bağlantısı.</li>
+            <li>Harf ve hece kartlarının öğrenme durumu: seviye, doğru/toplam cevap sayısı, cevap süreleri, son görülme zamanı.</li>
+            <li>Atlanan ve girilen konular, soru sıklığı kaydı (günlük soru sayısı ve oynama süresi).</li>
+            <li>Oyun kayıtları: Harf Çiftliği kaydı, oyun rekorları, bölüm yıldızları, açılan bölümler.</li>
+            <li>Bu cihaza özgü rastgele bir numara (aynı hesapla kullanılan cihazları ayırmak için).</li>
+          </ul>
+          <p>
+            Hoca Modu'ndaki öğrenci profillerinin ilerlemesi hesaba gönderilmez, yalnız cihazda kalır. Veriler Supabase
+            bulut veritabanı hizmetinde saklanır ve yalnız hesabın sahibi tarafından okunabilir.
           </p>
 
           <h2 className="text-xl font-bold mt-6">Veriler Kimseyle Paylaşılır mı?</h2>
           <p>
-            Veriler, yalnızca uygulamanın geliştirilmesi ve iyileştirilmesi için yetkilendirilmiş kişilerle
-            (ör. danışmanlar, ekip üyeleri) paylaşılabilir. Bu kişiler de gizlilik kurallarına uymak zorundadır.
-            Veriler, kullanıcı onayı olmadan üçüncü taraflara satılmaz veya pazarlama amacıyla paylaşılmaz.
+            Hayır. Veriler satılmaz, reklam ya da pazarlama için kullanılmaz. Yalnız ilerlemeyi yedeklemek ve başka cihazda
+            sürdürmek için kullanılır.
           </p>
 
-          <h2 className="text-xl font-bold mt-6">Çocuklar İçin Güvenli mi?</h2>
+          <h2 className="text-xl font-bold mt-6">Üçüncü taraf hizmetler</h2>
           <p>
-            Uygulama her yaşa uygundur. Ancak 13 yaş altı kullanıcılar için ebeveyn gözetimi önerilir.
-            Hesap oluşturma ve veri paylaşımı işlemleri yalnızca veli sıfatıyla gerçekleştirilebilir.
+            Google ile giriş Google tarafından yapılır. Yazı tipleri Google Fonts'tan yüklenir ve bazı konu sayfalarında
+            YouTube videosu gömülüdür; bu hizmetler kendi gizlilik politikalarına tabidir.
           </p>
 
           <h2 className="text-xl font-bold mt-6">Verilerimi Nasıl Silebilirim?</h2>
+          <ul className="list-disc pl-6 space-y-1">
+            <li>Cihazdaki ilerleme: Ayarlar → Cihaz verileri.</li>
+            <li>
+              Hesaptaki veri: Ayarlar → Hesaptan silme. Üç seçenek vardır: yalnız ElifMim (Elif Ba) verisi, yalnız Endless
+              Mum verisi ya da hesabın tamamı (iki uygulamanın verisiyle birlikte).
+            </li>
+            <li>Silme talebini aşağıdaki adrese e-postayla da iletebilirsiniz.</li>
+          </ul>
+
+          <h2 className="text-xl font-bold mt-6">Çocuklar</h2>
           <p>
-            Verilerinizin silinmesini istiyorsanız aşağıdaki iletişim adresinden bize ulaşabilirsiniz.
-            Uygulamayı kaldırmanız yalnızca cihazınızdaki yerel verileri siler; bulutta tutulan veriler
-            ve iletişim bilgileri otomatik olarak silinmez.
+            Uygulama çocuklar için hazırlanmıştır. Hesap açma ve veri silme işlemleri veli doğrulamasının arkasındadır ve
+            veli tarafından yapılmalıdır.
           </p>
 
           <h2 className="text-xl font-bold mt-6">İletişim</h2>
           <p>
-            Gizlilikle ilgili sorular ve veri silme talepleri için:{" "}
+            Bize e-postayla ya da başka yollarla ulaşırsanız paylaştığınız iletişim bilgileri yalnız size cevap vermek
+            için kullanılır. Gizlilikle ilgili sorular ve veri silme talepleri için:{" "}
             <a href="mailto:yamik21@itu.edu.tr" className="text-primary underline">yamik21@itu.edu.tr</a>
           </p>
         </section>

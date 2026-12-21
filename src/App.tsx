@@ -26,18 +26,15 @@ const YazilisHafiza = lazyYukle(() => import("./pages/YazilisHafiza.tsx"));
 const Prova = lazyYukle(() => import("./pages/Prova.tsx"));
 const Veli = lazyYukle(() => import("./pages/Veli.tsx"));
 const Auth = lazyYukle(() => import("./pages/Auth.tsx"));
-const ResetPassword = lazyYukle(() => import("./pages/ResetPassword.tsx"));
-const Paywall = lazyYukle(() => import("./pages/Paywall.tsx"));
-const Admin = lazyYukle(() => import("./pages/Admin.tsx"));
 const PrivacyPolicy = lazyYukle(() => import("./pages/PrivacyPolicy.tsx"));
 const NotFound = lazyYukle(() => import("./pages/NotFound.tsx"));
 import { AuthProvider } from "@/hooks/useAuth";
-import { SubscriptionProvider } from "@/hooks/useSubscription";
 import { BottomNav } from "@/components/BottomNav";
 import { DebugHud } from "@/components/DebugHud";
 import { RemedyOverlay } from "@/components/mnemonics/RemedyOverlay";
 import { SkipOffer } from "@/components/SkipOffer";
-import { ConsentModal } from "@/components/ConsentModal";
+import { HesapSahibiSorusu } from "@/components/HesapSahibiSorusu";
+import { YedekKarti } from "@/components/YedekKarti";
 import { CapacitorBackHandler } from "@/components/CapacitorBackHandler";
 
 import { SayfaYukleniyor } from "@/components/SayfaYukleniyor";
@@ -65,14 +62,11 @@ const AppShell = () => {
       <BrowserRouter>
         <AuthProvider>
           <CapacitorBackHandler />
-          <SubscriptionProvider>
             <RotaHataSiniri>
             <Suspense fallback={<SayfaYukleniyor />}>
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/giris" element={<Auth />} />
-              <Route path="/sifre-sifirla" element={<ResetPassword />} />
-              <Route path="/abonelik" element={<Paywall />} />
               <Route path="/konu/:subjectId/:topicId" element={<Topic />} />
               <Route path="/konu/:subjectId/:topicId/flashcard" element={<Flashcard />} />
               <Route path="/oyunlar" element={<Games />} />
@@ -97,7 +91,6 @@ const AppShell = () => {
               <Route path="/ayarlar" element={<Settings />} />
               <Route path="/olcum" element={<Olcum />} />
               <Route path="/deney" element={<Deney />} />
-              <Route path="/admin" element={<Admin />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/gizlilik" element={<PrivacyPolicy />} />
 
@@ -109,8 +102,9 @@ const AppShell = () => {
             <DebugHud />
             <RemedyOverlay />
             <SkipOffer />
-            <ConsentModal />
-          </SubscriptionProvider>
+            {/* ☁️ Hesap: paylaşılan cihaz sorusu ve yedek kartı (oyun ortasında çıkmazlar). */}
+            <HesapSahibiSorusu />
+            <YedekKarti />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

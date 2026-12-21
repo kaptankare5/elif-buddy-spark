@@ -1,8 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { setActiveSrsUser, hydrateSrsFromCloud } from "@/data/srs";
-import { initPurchases, loginPurchases, logoutPurchases } from "@/lib/purchases";
+import { setActiveSrsUser } from "@/data/srs";
+import { oturumDegisti } from "@/lib/yerelSahip";
+
+// 🔑 Elif Ba hesabı (21 Aralık 2026): isteğe bağlı, yalnız Google, Endless Mum ile ORTAK hesap.
+// Giriş/çıkışta yalnız Elif Ba'nın bulut yedeği çalışır (`bulutIlerleme.ts`); Endless Mum'un
+// aboneliği, profili, kozmetiği, istatistiği OKUNMAZ. Cihazdaki verinin sahibi başka hesapsa
+// eşitleme başlamadan veliye sorulur (`yerelSahip.ts`, ekran `HesapSahibiSorusu`).
 
 interface AuthCtx {
   user: User | null;
@@ -19,26 +24,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const prevUidRef = useRef<string | null>(null);
 
   useEffect(() => {
-    void initPurchases();
+    let disposed = false;
     const apply = (s: Session | null) => {
       const newUid = s?.user?.id ?? null;
-      const prevUid = prevUidRef.current;
-      if (newUid !== prevUid) {
+      if (newUid !== prevUidRef.current) {
         setActiveSrsUser(newUid);
-        if (newUid) {
-          void hydrateSrsFromCloud(newUid).catch(() => {});
-          void loginPurchases(newUid).catch(() => {});
-        } else if (prevUid) {
-          void logoutPurchases().catch(() => {});
-        }
+        oturumDegisti(newUid);
         prevUidRef.current = newUid;
       }
       setSession(s);
       setLoading(false);
     };
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => apply(s));
-    supabase.auth.getSession().then(({ data }) => apply(data.session));
-    return () => sub.subscription.unsubscribe();
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { if (!disposed) apply(s); });
+    void supabase.auth.getSession()
+      .then(({ data }) => { if (!disposed) apply(data.session); })
+      .catch(() => { if (!disposed) setLoading(false); });
+    return () => {
+      disposed = true;
+      sub.subscription.unsubscribe();
+    };
   }, []);
 
   const value = useMemo<AuthCtx>(() => ({
