@@ -8,6 +8,10 @@ import { primeAudio } from "@/lib/audio";
 import { elifbaDili as getGameLang } from "./games/_ciftlikDil";
 import { survivalSoruYoneticisi, type SoruDurumu } from "./games/_survivalSoru";
 import { tamEkranAc, tamEkranKapat, tarayiciDestekler, tarayiciTamEkranda, yerelMi } from "@/lib/tamEkran";
+import { DOLAP_OLAY } from "@/lib/dolap";
+import { KARAKTER_OLAY } from "@/lib/karakter";
+import { STUDENT_EVENT } from "@/lib/students";
+import { survivalGorunusunuYaz } from "@/lib/survivalGorunus";
 
 /** Yatay telefon: ekranın yüksekliği ~300 px'e iniyor; üstteki 52 px'lik başlık
  * oyun alanının altıda birini yiyordu. Bu durumda başlık gizlenir, yerine sol üstte
@@ -47,6 +51,15 @@ export default function SurvivalAcademy() {
   const kisaYatay = useKisaYatay();
   const [tam, setTam] = useState(false);
   const [tamDestek, setTamDestek] = useState(yerelMi);
+
+  // 🧱 Elif Ba dolabındaki kıyafetin rengi Survival'ın karakterine geçer (`lib/survivalGorunus.ts`; yalnız renk, saç ve
+  // başlık asla): oyun açılırken ve dolap, karakter ya da öğrenci değişince yazılır; oyun `storage` olayıyla hemen giyer.
+  useEffect(() => {
+    survivalGorunusunuYaz();
+    const olaylar = [DOLAP_OLAY, KARAKTER_OLAY, STUDENT_EVENT];
+    for (const o of olaylar) window.addEventListener(o, survivalGorunusunuYaz);
+    return () => { for (const o of olaylar) window.removeEventListener(o, survivalGorunusunuYaz); };
+  }, []);
 
   // Tam ekran: uygulamada (Capacitor) oyuna girince kendiliğinden açılır — dokunuş
   // gerekmiyor; tarayıcıda ancak düğmeyle (Fullscreen API dokunuş ister).
@@ -137,7 +150,7 @@ export default function SurvivalAcademy() {
         <iframe
           key={attempt}
           ref={frame}
-          src="/games/survival-academy/index.html"
+          src="/games/survival-academy/index.html?ev=elifba"
           title="Doğada Elifbâ — Blok Dünyası"
           className="block h-full w-full border-0"
           allow="fullscreen; gamepad; autoplay"
