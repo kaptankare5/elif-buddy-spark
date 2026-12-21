@@ -63,11 +63,14 @@ const girisYok = (): SilmeSonucu =>
 export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<SilmeSonucu> {
   const uid = bulutDurumu().uid;
   if (!uid) return girisYok();
+  const sunucudanSil = async () => {
+    const sb = await bulutIstemcisi();
+    const { error } = await sb.rpc("uygulama_verisini_sil", { _app: app });
+    if (error) throw error;
+  };
   const calistir = async (): Promise<SilmeSonucu> => {
     try {
-      const sb = await bulutIstemcisi();
-      const { error } = await sb.rpc("uygulama_verisini_sil", { _app: app });
-      if (error) return basarisiz(error);
+      try { await sunucudanSil(); } catch (e) { return basarisiz(e); }
       if (app === "elifba") { eslenenYereliTemizle(); return { ok: true }; }
       // Survival dünyaları SQL'in ulaşamadığı depodadır: hesaptaki ilerleme silindikten SONRA silinir
       // (Endless Mum'daki sıra). Düşerse söylenir; yeniden denemek zararsız.
@@ -75,8 +78,9 @@ export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<Silme
       return d.ok ? { ok: true } : { ok: false, hata: d.hata, yarim: true };
     } catch (e) { return basarisiz(e); }
   };
-  // Endless Mum'un verisi silinirken Elif Ba'nın eşitlemesinin durmasına gerek yok.
-  return app === "elifba" ? bulutSilinirken(calistir) : calistir();
+  // Endless Mum'un verisi silinirken Elif Ba'nın eşitlemesinin durmasına gerek yok. Elif Ba'nınkinde
+  // silme beklerken sonucu belirsiz biten yazma olduysa sunucu silmesi bir kez daha koşar (`bulutSilinirken`).
+  return app === "elifba" ? bulutSilinirken(calistir, { dogrula: sunucudanSil, basariliMi: (r) => r.ok }) : calistir();
 }
 
 /**
@@ -85,6 +89,7 @@ export async function uygulamaVerisiniSil(app: SilinecekUygulama): Promise<Silme
  */
 export async function hesabiTamamenSil(): Promise<SilmeSonucu> {
   if (!bulutDurumu().uid) return girisYok();
+  // Doğrulama silmesi yok: hesap silindiyse geç varan yazma da (yabancı anahtar) tutunamaz.
   return bulutSilinirken(async () => {
     try {
       const sb = await bulutIstemcisi();

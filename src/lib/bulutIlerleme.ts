@@ -235,27 +235,66 @@ const siliniyor = () => silmeSayisi > 0;
 /**
  * Silme NESLİ: her silme başında ve sonunda artar. Çekme, ağ beklemesinden SONRA nesle yeniden bakar;
  * değiştiyse gelen veriyi yazmaz (silmeden önce okunmuş eski kartlar silinen yerele geri yazılmasın —
- * denetim, 21 Aralık 2026). Silme de başlamadan önce süren işlerin bitmesini bekler (`izle`).
+ * denetim, 21 Aralık 2026).
  */
 let nesil = 0;
-const aktifIsler = new Set<Promise<unknown>>();
-function izle<T>(p: Promise<T>): Promise<T> {
-  aktifIsler.add(p);
-  const sil = () => { aktifIsler.delete(p); };
-  p.then(sil, sil);
-  return p;
+
+// ---- Yoldaki YAZMALAR ve silme (denetim 2, 1. madde; Endless Mum `ae8585ea` ile aynı çözüm) ----------
+// Ekran "silindi" dediyse silmeden önce yola çıkmış hiçbir yazma veriyi geri getiremez. Kural:
+//  1) Her yazma (kart RPC'si, durum satırı) `yazmaGonder`den geçer: silme sürerken ya da işin başladığı
+//     nesil eskidiyse HİÇ gönderilmez; gönderilen her istek `YAZMA_SURE_MS` sonra kesilir (abortSignal +
+//     yarış), yani her yazma SONLU sürede sonuçlanır.
+//  2) Silme, yoldaki yazmaların HEPSİ sonuçlanana kadar bekler (1. madde sınırlar): sunucuya varan yazma
+//     silmeden ÖNCE varmış olur, silme onu da siler. (Çekmeleri beklemek gerekmez: nesil korur.)
+//  3) Silme beklerken sonucu BELİRSİZ biten yazma olduysa (hata ya da kesilme: istek sunucuya varmış ve
+//     geç işlenmiş olabilir) silme `TEKRAR_SIL_MS` sonra BİR KEZ DAHA koşar. Süre, Supabase'in sorgu
+//     sınırından (statement_timeout, 8 sn) uzundur. Hesabın tamamı silinince gerekmez (hesap yok).
+//  4) "Kendi satırını oku" işareti silme bitmeden (sayaç sıfıra inmeden) kurulmaz.
+/** Yazma isteği: supabase-js'te `.abortSignal()` taşır (süre sınırı için); test sahtelerinde olmayabilir. */
+export type Kesilebilir<T> = PromiseLike<T> & { abortSignal?(s: AbortSignal): PromiseLike<T> };
+/** Yazma isteğinin süre sınırı: aşan istek kesilir, sonucu belirsiz sayılır. */
+export const YAZMA_SURE_MS = 20_000;
+/** Belirsiz yazma olduysa doğrulama silmesinden önceki bekleme (statement_timeout 8 sn'den uzun). */
+export const TEKRAR_SIL_MS = 10_000;
+let yazmaSureMs = YAZMA_SURE_MS, tekrarSilMs = TEKRAR_SIL_MS;
+/** Testler için: yazma süre sınırını ve doğrulama silmesinin beklemesini kısalt. */
+export function __silmeBeklemesi(ms: number) { yazmaSureMs = ms; tekrarSilMs = ms; }
+const yoldakiYazmalar = new Set<Promise<unknown>>();
+/** Silme sürerken sonucu belirsiz biten yazma sayısı (artınca doğrulama silmesi yapılır). */
+let belirsizYazma = 0;
+/**
+ * Bir yazma isteğini gönder (1. madde). `n0`: işin başladığı nesil. Gönderilmediyse null döner (hata
+ * değildir: silme sürüyor). İsteği kuran `yap` bekletilmeden çağrılır; silme onu hemen görür.
+ */
+async function yazmaGonder<T extends { error: Hata }>(n0: number, yap: () => Kesilebilir<T>): Promise<T | null> {
+  if (siliniyor() || nesil !== n0) return null;
+  const kes = typeof AbortController !== "undefined" ? new AbortController() : null;
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  // Süre dolunca istek kesilir (abortSignal) ve cevap beklemeden "belirsiz" sonuçlanır: kesme
+  // desteklenmese ya da ağ katmanı cevap vermese de bekleyen silme sonlu sürede ilerler.
+  const sure = new Promise<T>((coz) => {
+    zaman = setTimeout(() => { kes?.abort(); coz({ error: { message: "yazma süre sınırını aştı" } } as T); }, yazmaSureMs);
+  });
+  const b = yap();
+  const p = Promise.race([Promise.resolve(kes && typeof b.abortSignal === "function" ? b.abortSignal(kes.signal) : b), sure]);
+  yoldakiYazmalar.add(p);
+  try {
+    const r = await p;
+    if (r.error && siliniyor()) belirsizYazma++;
+    return r;
+  } catch (e) {
+    if (siliniyor()) belirsizYazma++;
+    throw e;
+  } finally { clearTimeout(zaman); yoldakiYazmalar.delete(p); }
 }
-/** Silme süren işleri en çok bu kadar bekler (asılı kalmış bir istek silmeyi sonsuza dek durdurmasın). */
-export const SILME_BEKLE_MS = 10_000;
-let silmeBekleMs = SILME_BEKLE_MS;
-/** Testler için: silmenin süren işleri bekleme süresi (0 = beklemez; nesil denetimini tek başına sınamak için). */
-export function __silmeBeklemesi(ms: number) { silmeBekleMs = ms; }
+/** Silme penceresinde kurulan "kendi satırını oku" işareti pencere kapanınca kurulur (4. madde). */
+let kendiOkuErtelendi = false;
 let srsZaman: ReturnType<typeof setTimeout> | undefined;
 
 /** Değişen kartları buluta it (toplu, kurallı). Döner: gönderilen satır sayısı. */
-export function bulutaIt(): Promise<number> { return izle(bulutaItIc()); }
-async function bulutaItIc(): Promise<number> {
+export async function bulutaIt(): Promise<number> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return 0;
+  const n0 = nesil;
   const satirlar = degisenler();
   durum.bekleyen = satirlar.length;
   if (!satirlar.length) { yay(); return 0; }
@@ -264,8 +303,9 @@ async function bulutaItIc(): Promise<number> {
     const sb = await _istemci();
     for (let i = 0; i < satirlar.length; i += PARCA) {
       const parca = satirlar.slice(i, i + PARCA);
-      const { error } = await sb.rpc(SRS_RPC, { _rows: parca.map((r) => ({ ns: bulutNs(r.ns), topic_id: r.topic_id, item_id: r.item_id, entry: r.entry, app: APP })) });
-      if (error) throw new Error(error.message);
+      const r = await yazmaGonder(n0, () => sb.rpc(SRS_RPC, { _rows: parca.map((x) => ({ ns: bulutNs(x.ns), topic_id: x.topic_id, item_id: x.item_id, entry: x.entry, app: APP })) }));
+      if (!r) return 0; // silme başladı: gönderilmedi
+      if (r.error) throw new Error(r.error.message);
       goruntuyeAl(parca);
     }
     durum.bekleyen = 0; durum.hata = null; durum.sonEsitleme = Date.now();
@@ -302,8 +342,7 @@ async function kartlariCek(sb: BulutIstemci, uid: string): Promise<unknown[]> {
  * Buluttaki kartları çek, kuralla yerele birleştir, yerelde ileri olanları it. İlk çekme tam,
  * sonrakiler artımlı.
  */
-export function buluttanBirlestir(): Promise<{ yerelYazilan: number; itilen: number } | null> { return izle(buluttanBirlestirIc()); }
-async function buluttanBirlestirIc(): Promise<{ yerelYazilan: number; itilen: number } | null> {
+export async function buluttanBirlestir(): Promise<{ yerelYazilan: number; itilen: number } | null> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, n0 = nesil;
   durum.mesgul = true; yay();
@@ -349,16 +388,18 @@ let sonItilenTempo = "";
 /** Bu uygulama+cihazın HAM tempo kaydını yaz (değişmediyse gönderme). */
 export async function tempoBulutaIt(): Promise<boolean> {
   if (!durum.uid || siliniyor()) return false;
+  const n0 = nesil;
   const t = tempoYerel();
   if (!t) return false;
   const veri = JSON.stringify(t);
   if (veri === sonItilenTempo) return true;
   try {
     const sb = await _istemci();
-    const { error } = await sb.from(DURUM_TABLO).upsert({
+    const r = await yazmaGonder(n0, () => sb.from(DURUM_TABLO).upsert({
       user_id: durum.uid, app: APP, cihaz: cihazKimligi(), tur: "tempo", veri: t, updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id,app,cihaz,tur" });
-    if (error) throw new Error(error.message);
+    }, { onConflict: "user_id,app,cihaz,tur" }));
+    if (!r) return false;
+    if (r.error) throw new Error(r.error.message);
     sonItilenTempo = veri;
     durum.tempoHata = null;
     return true;
@@ -452,22 +493,23 @@ export function yerlesimBirlestir(yerel: PlacementKaydi, gelen: readonly Yerlesi
 
 let sonItilenYerlesim = "";
 /** Bu uygulama+cihazın konu bayraklarını yaz (değişmediyse ya da boşsa gönderme). */
-export function yerlesimBulutaIt(): Promise<boolean> { return izle(yerlesimBulutaItIc()); }
-async function yerlesimBulutaItIc(): Promise<boolean> {
+export async function yerlesimBulutaIt(): Promise<boolean> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return false;
   // Bu cihazın buluttaki kendi satırı henüz okunmadı (yerel temizlendi/hesap değişti): yereldeki GERİ
   // hâl o satırın üstüne yazılmasın. Önce `yerlesimBuluttanCek`.
   if (kendiSatirBekliyor("yerlesim")) { turHatasi = true; return false; }
+  const n0 = nesil;
   const veri = yerlesimOzeti(yerlesimOku());
   if (!Object.keys(veri).length) return true;
   const j = JSON.stringify(veri);
   if (j === sonItilenYerlesim) return true;
   try {
     const sb = await _istemci();
-    const { error } = await sb.from(DURUM_TABLO).upsert({
+    const r = await yazmaGonder(n0, () => sb.from(DURUM_TABLO).upsert({
       user_id: durum.uid, app: APP, cihaz: cihazKimligi(), tur: "yerlesim", veri, updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id,app,cihaz,tur" });
-    if (error) throw new Error(error.message);
+    }, { onConflict: "user_id,app,cihaz,tur" }));
+    if (!r) return false;
+    if (r.error) throw new Error(r.error.message);
     sonItilenYerlesim = j;
     return true;
   } catch (e) {
@@ -479,8 +521,7 @@ async function yerlesimBulutaItIc(): Promise<boolean> {
 }
 
 /** Elif Ba'nın öteki cihazlarının konu bayraklarını çek ve yerele EKLE. Döner: değişen konu sayısı. */
-export function yerlesimBuluttanCek(): Promise<number | null> { return izle(yerlesimBuluttanCekIc()); }
-async function yerlesimBuluttanCekIc(): Promise<number | null> {
+export async function yerlesimBuluttanCek(): Promise<number | null> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, n0 = nesil;
   const kendi = kendiSatirBekliyor("yerlesim");
@@ -522,9 +563,9 @@ const sonItilenKayit = new Map<string, string>();
 const kayitImlec = new Map<string, string>();
 /** Hesaba sığmadığı kesin olan içerik (tür → JSON): aynı içerik yeniden denenmez. */
 const buyukIcerik = new Map<string, string>();
-export function kayitlariBulutaIt(): Promise<number> { return izle(kayitlariBulutaItIc()); }
-async function kayitlariBulutaItIc(): Promise<number> {
+export async function kayitlariBulutaIt(): Promise<number> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return 0;
+  const n0 = nesil;
   let n = 0;
   for (const t of KAYIT_TANIMLARI) {
     // Kendi satırı okunmadan (yerel temizlendi) GERİ yerel kendi satırının üstüne yazılmaz.
@@ -538,10 +579,11 @@ async function kayitlariBulutaItIc(): Promise<number> {
     if (buyukIcerik.get(t.tur) === j) continue;
     try {
       const sb = await _istemci();
-      const { error } = await sb.from(DURUM_TABLO).upsert({
+      const r = await yazmaGonder(n0, () => sb.from(DURUM_TABLO).upsert({
         user_id: durum.uid, app: APP, cihaz: cihazKimligi(), tur: t.tur, veri: zarfla(t, veri), updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id,app,cihaz,tur" });
-      if (error) throw new Error(error.message);
+      }, { onConflict: "user_id,app,cihaz,tur" }));
+      if (!r) return n; // silme başladı: kalanlar gönderilmez
+      if (r.error) throw new Error(r.error.message);
       sonItilenKayit.set(t.tur, j);
       if (durum.buyukKayit.includes(t.tur)) durum.buyukKayit = durum.buyukKayit.filter((x) => x !== t.tur);
       n++;
@@ -559,8 +601,7 @@ async function kayitlariBulutaItIc(): Promise<number> {
   return n;
 }
 /** Elif Ba'nın öteki cihazlarının oyun kayıtlarını çek, yerelle birleştir. */
-export function kayitlariBuluttanCek(): Promise<number | null> { return izle(kayitlariBuluttanCekIc()); }
-async function kayitlariBuluttanCekIc(): Promise<number | null> {
+export async function kayitlariBuluttanCek(): Promise<number | null> {
   if (!durum.uid || ogrenciAktif() || siliniyor()) return null;
   const uid = durum.uid, ben = cihazKimligi(), n0 = nesil;
   let degisen = 0;
@@ -624,7 +665,11 @@ function kendiBekleyenYaz(l: string[]) {
 const kendiSatirBekliyor = (tur: string) => kendiBekleyenler().includes(tur);
 function kendiSatirOkundu(tur: string) { kendiBekleyenYaz(kendiBekleyenler().filter((x) => x !== tur)); }
 /** Yerel temizlendi ya da sahibi değişti: bir sonraki çekmede bu cihazın kendi satırları da okunsun. */
-export function kendiSatiriniOku() { kendiBekleyenYaz(kendiTurleri()); }
+export function kendiSatiriniOku() {
+  // Silme sürerken kurulmaz (yoldaki yazma bitmeden okunan satır silinecek olabilir): pencere kapanınca.
+  if (siliniyor()) { kendiOkuErtelendi = true; return; }
+  kendiBekleyenYaz(kendiTurleri());
+}
 
 // ---- 3c) YEREL VERİNİN SAHİBİ (paylaşılan cihaz — `yerelSahip.ts`) ---------------------------
 // Cihazdaki misafir/veli kapsamındaki Elif Ba verisinin hangi hesaba ait olduğu ve o hesabın
@@ -760,27 +805,39 @@ export function bulutKullanici(uid: string | null) {
 }
 
 /**
- * Silme sırasında eşitlemeyi durdur: arada bir itme silinen satırı geri yazmasın. İş bitince
- * anlık görüntüler sıfırlanır (silinen kart "zaten gönderildi" sanılmasın).
+ * Silme penceresi. Yukarıdaki "Yoldaki YAZMALAR" kuralı: eşitleme durur, nesil başta ve sonda artar,
+ * yoldaki yazmaların HEPSİ sonuçlanınca `is` (sunucu silmesi) koşar; beklerken sonucu belirsiz biten yazma
+ * olduysa `dogrula` (aynı sunucu silmesi) `TEKRAR_SIL_MS` sonra bir kez daha koşar (yalnız `is` başarılıysa:
+ * `basariliMi`). İş bitince anlık görüntüler sıfırlanır (silinen kart "zaten gönderildi" sanılmasın).
+ * Silmeler üst üste binebilir (sayaç).
  */
-export async function bulutSilinirken<T>(is: () => Promise<T>): Promise<T> {
+export async function bulutSilinirken<T>(
+  is: () => Promise<T>,
+  o?: { dogrula?: () => Promise<unknown>; basariliMi?: (r: T) => boolean },
+): Promise<T> {
   silmeSayisi++;
   nesil++;
   clearTimeout(srsZaman);
   clearTimeout(yerlesimZaman);
+  const belirsizOnce = belirsizYazma;
   try {
-    // Süren itme/çekme önce biter: itme silmeden ÖNCE sunucuya varsın (silme onu da siler), çekme
-    // nesil değiştiği için yereli yazmadan döner.
-    if (aktifIsler.size) {
-      let zaman: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        Promise.allSettled([...aktifIsler]),
-        new Promise((r) => { zaman = setTimeout(r, silmeBekleMs); }),
-      ]);
-      clearTimeout(zaman);
+    // Her yazmanın kendi süre sınırı var: bu döngü sonlu.
+    while (yoldakiYazmalar.size) await Promise.allSettled([...yoldakiYazmalar]);
+    const r = await is();
+    if (o?.dogrula && belirsizYazma !== belirsizOnce && (o.basariliMi?.(r) ?? true)) {
+      await new Promise((t) => setTimeout(t, tekrarSilMs));
+      await o.dogrula().catch(() => undefined);
     }
-    return await is();
-  } finally { nesil++; silmeSayisi = Math.max(0, silmeSayisi - 1); onbellegiSifirla(); yay(); }
+    return r;
+  } finally {
+    nesil++;
+    silmeSayisi = Math.max(0, silmeSayisi - 1);
+    if (!siliniyor()) {
+      onbellegiSifirla();
+      if (kendiOkuErtelendi) { kendiOkuErtelendi = false; kendiSatiriniOku(); }
+    }
+    yay();
+  }
 }
 
 /**
@@ -791,13 +848,16 @@ export async function bulutSilinirken<T>(is: () => Promise<T>): Promise<T> {
 export async function bulutIlerlemeyiSil(yereliTemizle?: () => void): Promise<{ ok: boolean; bulut: boolean; hata?: string }> {
   if (!durum.uid) { yereliTemizle?.(); return { ok: true, bulut: false }; }
   const uid = durum.uid;
+  const sunucudanSil = async () => {
+    const sb = await _istemci();
+    const y = await sb.from(DURUM_TABLO).delete().eq("user_id", uid).eq("app", APP).eq("tur", "yerlesim");
+    if (y.error && !tabloYok(y.error.message)) throw new Error(y.error.message);
+    const { error } = await sb.from(SRS_TABLO).delete().eq("user_id", uid).in("ns", BULUT_NS);
+    if (error) throw new Error(error.message);
+  };
   return bulutSilinirken(async () => {
     try {
-      const sb = await _istemci();
-      const y = await sb.from(DURUM_TABLO).delete().eq("user_id", uid).eq("app", APP).eq("tur", "yerlesim");
-      if (y.error && !tabloYok(y.error.message)) throw new Error(y.error.message);
-      const { error } = await sb.from(SRS_TABLO).delete().eq("user_id", uid).in("ns", BULUT_NS);
-      if (error) throw new Error(error.message);
+      await sunucudanSil();
       // Yerel AYNI silme penceresinde temizlenir: arada bir itme silinen yereli geri göndermesin.
       yereliTemizle?.();
       return { ok: true, bulut: true };
@@ -806,7 +866,7 @@ export async function bulutIlerlemeyiSil(yereliTemizle?: () => void): Promise<{ 
       durum.hata = hata;
       return { ok: false, bulut: true, hata };
     }
-  });
+  }, { dogrula: sunucudanSil, basariliMi: (r) => r.ok });
 }
 
 /**
@@ -817,24 +877,28 @@ export async function bulutIlerlemeyiSil(yereliTemizle?: () => void): Promise<{ 
 export async function bulutKonuyuSil(ns: Namespace, topicId: string, yereliSifirla?: () => void): Promise<{ ok: boolean; hata?: string }> {
   if (!durum.uid || ogrenciAktif()) { yereliSifirla?.(); return { ok: true }; }
   const uid = durum.uid;
+  const sunucudanSil = async () => {
+    const sb = await _istemci();
+    const { error } = await sb.from(SRS_TABLO).delete().eq("user_id", uid).eq("ns", bulutNs(ns)).eq("topic_id", topicId);
+    if (error) throw new Error(error.message);
+  };
   return bulutSilinirken(async () => {
     try {
-      const sb = await _istemci();
-      const { error } = await sb.from(SRS_TABLO).delete().eq("user_id", uid).eq("ns", bulutNs(ns)).eq("topic_id", topicId);
-      if (error) throw new Error(error.message);
+      await sunucudanSil();
       yereliSifirla?.();
       return { ok: true };
     } catch (e) {
       return { ok: false, hata: e instanceof Error ? e.message : String(e) };
     }
-  });
+  }, { dogrula: sunucudanSil, basariliMi: (r) => r.ok });
 }
 
 /** Testler için: modül durumunu sıfırla. */
 export function __bulutSifirla() {
   durum.uid = null; durum.sonEsitleme = null; durum.bekleyen = 0; durum.hata = null; durum.mesgul = false;
   durum.sonGelen = 0; durum.digerKaynak = 0; durum.tempoHata = null;
-  onbellegiSifirla(); sonCekme = 0; silmeSayisi = 0; turHatasi = false; nesil = 0; aktifIsler.clear(); silmeBekleMs = SILME_BEKLE_MS;
+  onbellegiSifirla(); sonCekme = 0; silmeSayisi = 0; turHatasi = false; nesil = 0; yoldakiYazmalar.clear();
+  belirsizYazma = 0; kendiOkuErtelendi = false; yazmaSureMs = YAZMA_SURE_MS; tekrarSilMs = TEKRAR_SIL_MS;
   clearTimeout(srsZaman);
   clearTimeout(yerlesimZaman);
   if (periyot) clearInterval(periyot);

@@ -28,6 +28,33 @@ let bulut: SahteBulut;
 async function giris(uid: string) { bulut.uid = uid; oturumDegisti(uid); await bitir(); }
 async function cikis() { oturumDegisti(null); await bitir(); }
 const kapi = () => { let ac: () => void = () => {}; const p = new Promise<void>((r) => { ac = r; }); return { p, ac }; };
+const bekle = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Sunucuya varan ama GEÇ işlenen yazma (`abortSignal` destekli; kesilince istemci hata görür, sunucu yine yazar). */
+function gecIslenenYazma(varisMs: number) {
+  B.__bulutIstemci(async () => {
+    const c = bulut.istemci();
+    const from = c.from.bind(c);
+    c.from = ((t: string) => {
+      const f = from(t);
+      const upsert = (v: Record<string, unknown>, o?: { onConflict?: string }) => {
+        let sinyal: AbortSignal | undefined;
+        const islendi = bekle(varisMs).then(() => f.upsert(v, o));
+        const obj = {
+          abortSignal(s: AbortSignal) { sinyal = s; return obj; },
+          then<A, B2>(res?: (x: { error: { message: string } | null }) => A, rej?: (e: unknown) => B2) {
+            return new Promise<{ error: { message: string } | null }>((coz) => {
+              sinyal?.addEventListener("abort", () => coz({ error: { message: "AbortError: signal is aborted" } }));
+              void islendi.then((x) => coz(x as { error: { message: string } | null }));
+            }).then(res, rej);
+          },
+        };
+        return obj;
+      };
+      return { ...f, upsert };
+    }) as B.BulutIstemci["from"];
+    return c;
+  });
+}
 const ebSatirlari = () => ({ srs: bulut.srs.filter((r) => r.app === "elifba"), durum: bulut.durum.filter((r) => r.app === "elifba") });
 
 beforeEach(() => {
@@ -42,6 +69,112 @@ beforeEach(() => {
   B.__bulutIstemci(async () => bulut.istemci());
 });
 afterEach(() => { B.bulutKullanici(null); setActiveStudentScope(null); });
+
+// ---------------------------------------------------------------------------------------------
+// Denetim 2, 1. madde (Endless Mum `ae8585ea` ile aynı çözüm): silmeden önce yola çıkmış yazma, silme
+// bittikten SONRA sunucuya varıp silineni geri getiriyordu. Kapılar silme BEKLERKEN açılır.
+describe("1 · yoldaki yazma silineni geri getiremez", () => {
+  const buluttakiCiftlik = () => bulut.durum.filter((r) => r.app === "elifba" && r.tur === "kayit_ciftlik");
+
+  it("asılı çiftlik gönderimi: silme onu bekler, sonra siler; kendi satırı okunsa da çiftlik dönmez", async () => {
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(520, 41)));
+    const k = kapi();
+    bulut.upsertKapisi = k.p;
+    const it = B.kayitlariBulutaIt(); await bitir();
+    B.__silmeBeklemesi(20);
+    let bitti = false;
+    const sil = uygulamaVerisiniSil("elifba").then((x) => { bitti = true; return x; });
+    await bekle(60);
+    expect(bitti, "silme yoldaki gönderimi bekliyor").toBe(false);
+    bulut.upsertKapisi = null; k.ac(); await it;
+    expect((await sil).ok).toBe(true); await bitir();
+    expect(buluttakiCiftlik()).toEqual([]);
+    await B.esitle(); await bitir();
+    expect(localStorage.getItem(K.CIFTLIK_ANAHTARI), "kendi satırı okundu ama silinmişti").toBeNull();
+    expect(buluttakiCiftlik()).toEqual([]);
+  });
+
+  it("asılı kart gönderimi: silme onu bekler; kartlar ne bulutta ne cihazda geri gelir", async () => {
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    yerelYaz({ "elif-be": { elif: e(3, 50), be: e(4, 60) } });
+    const k = kapi();
+    bulut.rpcKapisi = k.p;
+    const it = B.bulutaIt(); await bitir();
+    B.__silmeBeklemesi(20);
+    const sil = uygulamaVerisiniSil("elifba");
+    await bekle(60);
+    bulut.rpcKapisi = null; k.ac(); await it;
+    expect((await sil).ok).toBe(true); await bitir();
+    expect(ebSatirlari().srs).toEqual([]);
+    await B.esitle(); await bitir();
+    expect(yerel()).toEqual({});
+    expect(ebSatirlari().srs).toEqual([]);
+  });
+
+  it("süre sınırında kesilen ama sunucuda GEÇ işlenen gönderim: doğrulama silmesi onu da siler", async () => {
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    gecIslenenYazma(100); // sunucu yazmayı 100 ms sonra işler
+    B.__silmeBeklemesi(60); // yazma 60 ms'de kesilir, doğrulama silmesi ondan 60 ms sonra
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(520, 41)));
+    const it = B.kayitlariBulutaIt(); await bekle(5);
+    expect((await uygulamaVerisiniSil("elifba")).ok).toBe(true);
+    await it; await bekle(150); await bitir();
+    expect(buluttakiCiftlik()).toEqual([]);
+  });
+
+  it("kesilemeyen ve hiç cevap gelmeyen gönderim silmeyi durdurmaz (süre sınırı yarışla)", async () => {
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(500, 40)));
+    await giris(A);
+    bulut.upsertKapisi = new Promise<void>(() => {}); // sahte istemcide abortSignal yok
+    B.__silmeBeklemesi(25);
+    localStorage.setItem(K.CIFTLIK_ANAHTARI, JSON.stringify(ciftlik(520, 41)));
+    void B.kayitlariBulutaIt(); await bitir();
+    const r = await Promise.race([uygulamaVerisiniSil("elifba"), bekle(1500).then(() => "asili" as const)]);
+    expect(r, "silme bitti").not.toBe("asili");
+    expect((r as { ok: boolean }).ok).toBe(true);
+    bulut.upsertKapisi = null;
+  });
+
+  it("silme sürerken yola çıkmak isteyen gönderim hiç gönderilmez", async () => {
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    yerelYaz({ "elif-be": { elif: e(4, 60) } });
+    const once = bulut.istekler.length;
+    const k = kapi();
+    const sil = B.bulutSilinirken(async () => { await k.p; return 1; });
+    expect(await B.bulutaIt()).toBe(0);
+    expect(await B.kayitlariBulutaIt()).toBe(0);
+    expect(bulut.istekler.length, "silme sürerken istek gitmedi").toBe(once);
+    k.ac(); await sil;
+  });
+
+  it("işi silmeden önce başlamış ama isteği henüz çıkmamış gönderim de gönderilmez (nesil)", async () => {
+    yerelYaz({ "elif-be": { elif: e(3, 50) } });
+    await giris(A);
+    yerelYaz({ "elif-be": { elif: e(4, 60) } });
+    const once = bulut.istekler.filter((i) => i.ad === "srs_birlestir").length;
+    const k = kapi();
+    const it = B.bulutaIt(); // istemciyi beklerken silme başlar
+    const sil = B.bulutSilinirken(async () => { await k.p; return 1; });
+    expect(await it).toBe(0);
+    expect(bulut.istekler.filter((i) => i.ad === "srs_birlestir").length).toBe(once);
+    k.ac(); await sil;
+  });
+
+  it("'kendi satırını oku' işareti silme penceresi kapanınca kurulur", async () => {
+    await giris(A);
+    const k = kapi();
+    const sil = B.bulutSilinirken(async () => { await k.p; return 1; });
+    B.kendiSatiriniOku();
+    expect(localStorage.getItem(B.KENDI_SATIR_ANAHTARI), "silme sürerken kurulmadı").toBeNull();
+    k.ac(); await sil;
+    expect(localStorage.getItem(B.KENDI_SATIR_ANAHTARI), "pencere kapanınca kuruldu").not.toBeNull();
+  });
+});
 
 // ---------------------------------------------------------------------------------------------
 describe("3 · hesaba sığmayan kayıt çıkışı 'ulaşılamıyor'a düşürmez; çıkıştan önce gönderme süreli", () => {
@@ -155,7 +288,7 @@ describe("8 · silme sırasında süren işler — korumaların bekçileri", () 
 
   it("kart çekmesindeki nesil denetimi: silmeden önce okunan kartlar silinen yerele yazılmaz", async () => {
     await baskaCihazVerisi();
-    B.__silmeBeklemesi(0); // silme süren çekmeyi beklemesin: yalnız nesil denetimi korusun
+    // Silme çekmeleri BEKLEMEZ (yalnız yazmaları bekler): çekmeyi nesil denetimi korur.
     const k = kapi();
     bulut.cekmeKapisi = k.p;
     bulut.cekmeKapisiSuzgec = (i) => i.ad === "srs_entries";
@@ -170,7 +303,6 @@ describe("8 · silme sırasında süren işler — korumaların bekçileri", () 
 
   it("kayıt çekmesindeki nesil denetimi: silmeden önce okunan çiftlik silinen yerele yazılmaz", async () => {
     await baskaCihazVerisi();
-    B.__silmeBeklemesi(0);
     const k = kapi();
     bulut.cekmeKapisi = k.p;
     bulut.cekmeKapisiSuzgec = (i) => i.filtre.includes("eq:tur=kayit_ciftlik");
@@ -182,7 +314,9 @@ describe("8 · silme sırasında süren işler — korumaların bekçileri", () 
     expect(localStorage.getItem(K.CIFTLIK_ANAHTARI), "başka cihazın çiftliği gelmedi").toBeNull();
   });
 
-  it("silme, süren gönderimin bitmesini bekler: gönderim silmeden ÖNCE varır, silme onu da siler", async () => {
+  // Yeni düzen (denetim 2, 1. madde): silme yalnız YOLDAKİ YAZMALARI bekler (`yazmaGonder` kümesi). Kapı
+  // silme beklerken açılır.
+  it("silme yoldaki gönderimin bitmesini bekler: gönderim silmeden ÖNCE varır, silme onu da siler", async () => {
     await baskaCihazVerisi();
     yerelYaz({ "elif-be": { elif: e(3, 50), be: e(4, 60) } });
     const k = kapi();

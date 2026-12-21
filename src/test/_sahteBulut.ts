@@ -46,6 +46,8 @@ export class SahteBulut {
   cekmeKapisiSuzgec: ((i: Istek) => boolean) | null = null;
   /** Doluysa `srs_birlestir` bu söz çözülene dek bekler ve SONRA yazar (ağda asılı kalan gönderim gibi). */
   rpcKapisi: Promise<void> | null = null;
+  /** Doluysa her `upsert` bu söz çözülene dek bekler ve SONRA yazar. */
+  upsertKapisi: Promise<void> | null = null;
   /** Yalnız SELECT'lere hata (okuma düşer, yazma gider). */
   secimHatasi: string | null = null;
   saat = 1_000;
@@ -126,6 +128,7 @@ export class SahteBulut {
         select: () => { const i: Istek = { tur: "from", ad: t, islem: "select", filtre: [] }; db.istekler.push(i); return sorgu(t, i) as never; },
         upsert: async (v) => {
           db.istekler.push({ tur: "from", ad: t, islem: "upsert", filtre: [], args: v });
+          if (db.upsertKapisi) await db.upsertKapisi;
           if (db.hata) return { error: { message: db.hata } };
           const r = v as unknown as DurumSatir;
           if (db.upsertHatasi[r.tur]) return { error: { message: db.upsertHatasi[r.tur] } };
