@@ -16,6 +16,7 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 describe("sayfa yükleniyor ekranı", () => {
   it("uzun sürünce 'sürüyor' der", () => {
     vi.useFakeTimers();
+    vi.advanceTimersByTime(60_000); // testin yüklenmesi yavaş makinede 8 sn'yi aşınca ilk bekleme "uzun" başlıyordu
     render(<SayfaYukleniyor />);
     expect(screen.getByRole("status")).toHaveTextContent("Yükleniyor…");
     act(() => { vi.advanceTimersByTime(8000); });
