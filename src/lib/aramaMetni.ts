@@ -81,12 +81,13 @@ export const OYUN_BILGISI: Record<string, { title: string; desc: string }> = {
   kart: { title: "Elifbâ Yarışı", desc: "5 botla 3B kart yarışı: virajları al, doğru harfin kapısından geç, turbo kap." },
   ciftlik: { title: "Harf Çiftliği", desc: "Blok dünyada çiftlik: ek, sula, topla, sat; Pıtırcıklarla dost ol, harflerin sesini dinle." },
   raylar: { title: "Ray Koşusu", desc: "Vagonların üstünde koş, duyduğun harfin panosuna geç." },
+  macera: { title: "Küp Macerası", desc: "Küp dünyada zıpla, koş, kutuları aç; duyduğun harfi seç." },
   survival: { title: "Doğada Elifbâ", desc: "Blok dünyasını keşfet, inşa et ve hayatta kal." },
 };
 
 /** Arama motoruna açık oyun sayfaları (sırası site haritasının sırasıdır). */
 const ARAMA_OYUNLARI = [
-  "memory", "balloon", "sorter", "puzzle", "triple", "quiz", "subway", "raylar", "platform", "party", "kart",
+  "memory", "balloon", "sorter", "puzzle", "triple", "quiz", "subway", "raylar", "platform", "macera", "party", "kart",
   "flappy", "snake", "runner", "match3", "survival",
 ];
 
