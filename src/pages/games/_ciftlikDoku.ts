@@ -632,15 +632,15 @@ export function kisiYuzDokusu(k: Kisi): HTMLCanvasElement {
     }
   });
 }
-export function yuzDokusu(tur: YuzTuru): HTMLCanvasElement {
+/** @param ortu yalnız `oyuncuKiz`: yüzü çerçeveleyen başörtüsünün rengi (dolapta giyilen). */
+export function yuzDokusu(tur: YuzTuru, ortu = "#ef7aa1"): HTMLCanvasElement {
   return tekKanvas(16, (k) => {
     const ten = YUZ_TEN[tur];
     k.kutu(0, 0, 16, 16, ten);
     const goz = "#2a2438";
     const iriGoz = (x: number) => { k.kutu(x, 6, 3, 4, goz); k.p(x, 6, "#ffffff"); k.p(x + 1, 7, "#ffffff"); k.p(x + 2, 9, "#4a4060"); };
-    // 🧕 Başörtülü kız (`lib/karakter.ts`): saç yok; yüzü gül örtü çerçeveler, kirpikli gözler.
+    // 🧕 Başörtülü kız (`lib/karakter.ts`): saç yok; yüzü örtü çerçeveler, kirpikli gözler.
     if (tur === "oyuncuKiz") {
-      const ortu = "#ef7aa1";
       k.kutu(0, 0, 16, 3, ortu); k.kutu(0, 3, 2, 13, ortu); k.kutu(14, 3, 2, 13, ortu);
       k.kutu(4, 7, 2, 3, goz); k.kutu(10, 7, 2, 3, goz); k.p(4, 7, "#ffffff"); k.p(10, 7, "#ffffff");
       k.p(3, 6, goz); k.p(12, 6, goz);

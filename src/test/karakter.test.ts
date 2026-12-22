@@ -89,12 +89,12 @@ describe("oyuncu karakteri (Mim / Elif)", () => {
   });
 
   it("kız tesettürlü: başörtüsü + bileğe inen etek, saç ve pantolon yok", () => {
-    expect(kizDali).toContain("basortuEkle(kafa, govde, KIZ_RENK.basortu)");
-    expect(kizDali).toContain("uzunEtekEkle(govde, KIZ_RENK.elbise)");
+    expect(kizDali).toContain("basortuEkle(kafa, govde, css(giysi.basortu!), tunik)");
+    expect(kizDali).toContain("else uzunEtekEkle(govde, alt)");
     expect(kizDali).not.toContain("MIM_RENK.sac");
     expect(kizDali).not.toContain("pantolon");
-    // bacak eteğin renginde, ten renginde değil
-    expect(insan).toContain("kiz ? KIZ_RENK.elbise : MIM_RENK.pantolon");
+    // bacak eteğin (tunikte şalvarın) renginde, ten renginde değil; çizilen modelin kendisi `ortunme.test.ts`te ölçülür
+    expect(insan).toContain("kiz ? css(giysi.alt) : MIM_RENK.pantolon");
   });
 
   it("Mim takkeli ve yelekli (ana sayfadaki çocuk)", () => {

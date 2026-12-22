@@ -1,10 +1,14 @@
 // 🧕 ÖRTÜNME BEKÇİSİ (22 Aralık 2026): başörtülü karakter (Elif'in dolabındaki her kıyafet, Parti'nin kız botları) hangi
 // duruşta (duran, koşan, zıplayan, takla atan, oturan) hangi yönden görünürse görünsün, görünen ten YALNIZ yüz ve eldir.
 // Oyunun çağırdığı kurucular çalıştırılır; ten renkli yüzlerden dışarı ışın atılır, önü kapanmayan nokta "görünür"dür.
+// Harf Çiftliği'nin kendi modeli ve Küp Macerası'nın (hazır paket) duruşları da taranır.
 // Son sınama bekçinin kendisini sınar: örtü, yen ya da paça bozulunca düşmeli.
 import { describe, it, expect } from "vitest";
 import * as THREE from "three";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { gorunusTanimi, karakterParcalari } from "@/lib/dolap";
+import { ciftlikElifi } from "@/pages/games/_ciftlikSahne";
 import { partiKarakterKur, partiKarakterOrtak, KARAKTER_GOVDE_Y, type PartiKarakter, type PartiKarakterTanim } from "@/pages/games/_partiKarakter";
 import { surucuGeometrisi } from "@/pages/games/_kartSurucu";
 import { PARTI_BOTLAR } from "@/pages/games/_partiKadro";
@@ -125,12 +129,61 @@ const KIZLAR: Array<[string, PartiKarakterTanim]> = [
 ];
 const tunikli = gorunusTanimi({ kiyafet: "elif-tunik-lila" }, "kiz");
 
+/** Küp Macerası'nın duruşları (macera-yeni `src/blok/stilB.ts` → `POZ`): [solKol, sağKol, solBacak, sağBacak, kolZ, bacakZ, gövdeX]. */
+const MACERA_POZ: Record<string, readonly number[]> = {
+  "koşu ileri": [-1.05, 1.05, 1, -1, 0.08, 0.04, -0.09], "koşu geri": [1.05, -1.05, -1, 1, 0.08, 0.04, -0.09],
+  fren: [-0.6, -0.9, 0.75, -0.25, 0.08, 0.04, 0.22], yüksel: [-0.8, 2.4, 1, -0.4, 0.2, 0.04, -0.08],
+  tepe: [0.9, 1.7, 0.8, 0.2, 0.5, 0.04, 0], düş: [1.5, 1, 0.35, -0.25, 0.6, 0.12, 0.06],
+  kayma: [0.1, -0.1, 0.25, -0.2, 1.25, 0.2, 0.2], tırman: [3.12, 2.28, -0.3, 0.3, 0.4, 0.04, 0],
+};
+const maceraDurusu = (h: readonly number[]) => (k: PartiKarakter) => {
+  const bc = k.bacakSalinim * 0.5;               // `uygKarakter.elifba.ts` → `bacakCarpan`
+  k.arms[0].rotation.set(h[0], 0, h[4]); k.arms[1].rotation.set(h[1], 0, -h[4]);
+  k.legs[0].rotation.set(h[2] * bc, 0, h[5]); k.legs[1].rotation.set(h[3] * bc, 0, -h[5]);
+  k.body.rotation.x = h[6];
+};
+
+/** Çiftlik modelinde ihlaller: görünen ten yalnız yüz dokusu (ön yüz, ten sayılmaz) ve bileğin altındaki el. */
+function ciftlikIhlalleri(tanim: PartiKarakterTanim, bacak: number, boz?: (m: ReturnType<typeof ciftlikElifi>) => void): string[] {
+  const yuz = new THREE.MeshLambertMaterial({ color: 0x123456 });
+  const m = ciftlikElifi(tanim, yuz);
+  boz?.(m);
+  m.bacaklar[0].rotation.x = bacak; m.bacaklar[1].rotation.x = bacak < -1 ? bacak : -bacak;   // < −1: oturuyor / atta
+  m.kolSol!.rotation.x = -bacak * 0.85; m.kolSag!.rotation.x = bacak * 0.85;
+  m.govde.updateMatrixWorld(true);
+  const tenRengi = new THREE.Color("#fcd9b8").getHex();
+  const U: Ucgen[] = [];
+  m.govde.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    for (let q: THREE.Object3D | null = o; q; q = q.parent) if (!q.visible) return;           // eldeki aletler gizli
+    const kol = o.parent === m.kolSol || o.parent === m.kolSag;
+    const g = (o.geometry as THREE.BufferGeometry).toNonIndexed(), P = g.getAttribute("position");
+    const mats = (Array.isArray(o.material) ? o.material : Array(6).fill(o.material)) as THREE.MeshLambertMaterial[];
+    for (let i = 0; i < P.count; i += 3) {
+      const [a, b, c] = [i, i + 1, i + 2].map((j) => new THREE.Vector3().fromBufferAttribute(P, j).applyMatrix4(o.matrixWorld));
+      const renk = mats[Math.floor(i / 6)].color.getHex();
+      const el = kol && o.position.y < -0.33;
+      U.push({ a, b, c, n: b.clone().sub(a).cross(c.clone().sub(a)).normalize(), renk: renk === tenRengi ? TEN : renk, parca: el ? "el" : "beden" });
+    }
+  });
+  const out = new Set(gorunenTen(U).filter((x) => x.parca !== "el").map(({ p }) => `ten görünüyor (${p.toArray().map((v) => v.toFixed(2))})`));
+  for (const b of m.bacaklar) {
+    const kutular = (b.children as THREE.Mesh[]).map((x) => ({ k: new THREE.Box3().setFromObject(x), r: (x.material as THREE.MeshLambertMaterial).color.getHex() }));
+    const ayak = b.children[b.children.length - 1] as THREE.Mesh;
+    const yari = (x: THREE.Mesh) => (x.geometry as THREE.BoxGeometry).parameters.height / 2;
+    const paca = Math.min(...(b.children.slice(0, -1) as THREE.Mesh[]).map((x) => x.position.y - yari(x)));
+    if (paca > ayak.position.y + yari(ayak)) out.add("paça ile ayakkabı arası açık");
+    if (kutular.slice(0, -1).some((x) => x.r !== tanim.alt)) out.add("bacak giysi renginde değil");
+  }
+  return [...out];
+}
+
 describe("🧕 örtünme: her duruşta, her yönden", () => {
   it("görünen ten yalnız yüz ve el (duran, koşan, zıplayan, takla atan)", () => {
     expect(KIZLAR.filter(([, t]) => t.tunik).length, "tunikli takımlar taranmıyor").toBe(4);
     const hatalar = KIZLAR.flatMap(([ad, t]) => Object.entries(DURUSLAR).flatMap(([d, f]) => ihlaller(t, f).map((x) => `${ad} · ${d}: ${x}`)));
     expect(hatalar.slice(0, 12)).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 
   it("oturan (Yarış): kabuksuz sürücüde görünen ten yalnız yüzün önü", () => {
     // Eller direksiyonun geometrisinde: burada yüzden başka görünen ten hiç olmamalı.
@@ -144,7 +197,37 @@ describe("🧕 örtünme: her duruşta, her yönden", () => {
       expect(g.filter(({ p }) => Math.abs(p.z - on) > 1e-3).map(({ p }) => p.toArray()), ad).toEqual([]);
       geo.dispose();
     }
-  }, 60_000);
+  }, 120_000);
+
+  it("Küp Macerası'nın duruşları: görünen ten yalnız yüz ve el; paketteki dolap Elif'in bütün kıyafetlerini tanır", () => {
+    // Biçim ikidir (etekli, tunikli), çantalı ve çantasız; renk örtünmeyi değiştirmez.
+    const hatalar = KIZLAR.filter(([ad]) => /^elif-(yesil|tunik-lila) /.test(ad)).flatMap(([ad, t]) =>
+      Object.entries(MACERA_POZ).flatMap(([d, h]) => ihlaller(t, maceraDurusu(h)).map((x) => `${ad} · ${d}: ${x}`)));
+    expect(hatalar.slice(0, 12)).toEqual([]);
+    // Paket ayrı depoda dolabın KOPYASIYLA derlenir: yeni kıyafet orada yoksa Elif varsayılan elbiseye döner.
+    const dir = join(__dirname, "../../public/games/macera/assets");
+    const paket = readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+    for (const p of karakterParcalari("kiz").filter((x) => x.tur === "kiyafet" || x.tur === "basortu")) expect(paket.includes(p.id), `${p.id} pakette yok`).toBe(true);
+    expect(paket).toMatch(/\.tunik\?\w+\.salvarGeo:\w+\.bacakGeo/);
+  }, 240_000);
+
+  it("Harf Çiftliği: dolaptaki her kıyafette (yürürken, koşarken, otururken, atta) görünen ten yalnız yüz ve el; örtü ve kıyafet renkleri dolaptan", () => {
+    const hatalar: string[] = [];
+    for (const [ad, t] of KIZLAR.filter(([x]) => x.endsWith("sirt-yok"))) for (const b of [0, 0.4, -0.4, 0.8, -0.8, -1.2, -1.45]) {
+      hatalar.push(...ciftlikIhlalleri(t, b).map((x) => `${ad} · bacak ${b}: ${x}`));
+    }
+    expect(hatalar.slice(0, 12)).toEqual([]);
+    const m = ciftlikElifi({ ...tunikli, basortu: 0x9ad4bb }, new THREE.MeshLambertMaterial());
+    const renkler = new Set<number>();
+    m.govde.traverse((o) => { if (o instanceof THREE.Mesh && !Array.isArray(o.material)) renkler.add((o.material as THREE.MeshLambertMaterial).color.getHex()); });
+    for (const r of [tunikli.ust, tunikli.alt, 0x9ad4bb]) expect(renkler.has(r), r.toString(16)).toBe(true);
+    // Koşunun en geniş adımında (0.8 rad × çarpan) şalvarın önü tuniğin ucundan içeride kalır.
+    const aci = 0.8 * m.bacakSalinim!;
+    expect(0.2 * Math.tan(aci) + 0.12 / Math.cos(aci)).toBeLessThan(0.22);
+    // Bozunca düşer: örtüsüz baş, kısa paça.
+    expect(ciftlikIhlalleri(tunikli, 0, (x) => { for (const c of x.kafa!.children.slice(1)) c.visible = false; }).join()).toContain("ten görünüyor");
+    expect(ciftlikIhlalleri(tunikli, 0, (x) => { const b = x.bacaklar[0]; b.remove(b.children[1]); }).join()).toContain("paça ile ayakkabı arası açık");
+  }, 120_000);
 
   it("tunik diz altına iner, şalvar tuniğin ucundan ayakkabıya kadar kesintisiz; koşarken de arası açılmaz", () => {
     for (const durus of [DURUSLAR.duran, DURUSLAR["koşan 1"], DURUSLAR["koşan -1"], DURUSLAR.zıplayan]) {

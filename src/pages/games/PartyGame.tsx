@@ -72,7 +72,8 @@ import {
   karakterGolgesi, partiKarakterKur, partiKarakterOrtak, KARAKTER_BAS_UST, KARAKTER_GOVDE_Y, type PartiKarakterTanim,
 } from "./_partiKarakter";
 import { PARTI_BOTLAR, partiBotlariAyir } from "./_partiKadro";
-import { oyuncuKarakteri } from "@/lib/dolap";
+import { oyunSecimi, oyuncuKarakteri } from "@/lib/dolap";
+import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
 import { karakterResimleri } from "./_dolapOnizleme";
 import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { YarisBitis } from "./_yarisBitis";
@@ -348,6 +349,15 @@ const PartyGame = () => {
   const askModeRef = useRef<AskMode>(oyunAskModu());
   const [flash, setFlash] = useState<{ k: number; text: string; good: boolean; kart?: ContentItem } | null>(null);
   const [result, setResult] = useState<{ place: number; correct: number; wrong: number } | null>(null);
+  // Bitişte çocuk Elif'i seçtiyse maskot Mim yerine KENDİ Elif'i (dolaptaki takımıyla); ilk üçte kolları havada. Çizilemezse sabit resmi.
+  const [bitisResmi, setBitisResmi] = useState<string | null>(null);
+  const bitisSirasi = phase === "finish" ? result?.place : undefined;
+  useEffect(() => {
+    if (bitisSirasi === undefined || oyunSecimi() !== "kiz") { setBitisResmi(null); return; }
+    let r = "";
+    try { r = karakterResimleri([oyuncuKarakteri()], { boy: 300, kutla: bitisSirasi <= 3 })[0] ?? ""; } catch { /* WebGL yok */ }
+    setBitisResmi(r || OYUNCU_GORUNUMLERI.kiz.resim);
+  }, [bitisSirasi]);
   const teaseRef = useRef(gardenTease(getGameLang()));
 
   useRemedyOnGameOver(phase === "finish");
@@ -2144,6 +2154,9 @@ const PartyGame = () => {
           altBaslik={partiBitisAlt(level, partiAdi(LEVELS[level - 1]?.name ?? ""))}
           dogru={result.correct}
           yanlis={result.wrong}
+          kahraman={oyunSecimi() === "kiz"
+            ? bitisResmi ? <img src={bitisResmi} alt="" draggable={false} data-test="bitis-elif" className="h-[120px] w-[120px]" /> : <div className="h-[120px] w-[120px]" />
+            : undefined}
           not={teaseRef.current}
           arkaPlan={PARTI_TEMA[LEVELS[level - 1]?.tema ?? "gunduz"].karo}
         >

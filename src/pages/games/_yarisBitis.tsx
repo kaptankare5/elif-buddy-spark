@@ -16,12 +16,14 @@ import { Konfeti } from "@/components/Konfeti";
 import { dereceYildizi } from "@/lib/bolumYildiz";
 import { oyunYazisi } from "./_shared";
 
-export function YarisBitis({ sira, baslik, altBaslik, dogru, yanlis, not, arkaPlan, children }: {
+export function YarisBitis({ sira, baslik, altBaslik, dogru, yanlis, kahraman, not, arkaPlan, children }: {
   sira: number;
   baslik: string;
   altBaslik: string;
   dogru: number;
   yanlis: number;
+  /** Maskotun (Mim) yerine çizilecek kahraman (Parti'de oyuncu Elif'i seçtiyse Elif). */
+  kahraman?: ReactNode;
   /** Bahçe/yarın teşviki satırı. */
   not?: ReactNode;
   /** Dünyanın CSS gradyanı (seçme ekranı karosuyla aynı). */
@@ -35,7 +37,7 @@ export function YarisBitis({ sira, baslik, altBaslik, dogru, yanlis, not, arkaPl
       {sira <= 3 && <Konfeti />}
       <div className="relative w-full max-w-sm rounded-3xl border-4 border-white/80 bg-card/95 px-5 pb-5 pt-16 shadow-elegant animate-bounce-in">
         <div className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2">
-          <Buddy pose={sira <= 3 ? "celebrate" : "encourage"} size={100} />
+          {kahraman ?? <Buddy pose={sira <= 3 ? "celebrate" : "encourage"} size={100} />}
         </div>
         <h2 className="text-2xl font-extrabold text-primary">{baslik}</h2>
         <div className="mt-0.5 text-sm font-bold text-muted-foreground">{altBaslik}</div>

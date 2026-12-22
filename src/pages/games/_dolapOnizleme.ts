@@ -117,11 +117,12 @@ export function resimCiziciniBirak(): void {
 /**
  * Bir dizi karakterin durağan resmi (PNG adresleri). WebGL yoksa boş dizi (döşeme renk örneği + adla kalır).
  * @param aci karakter yönü (bkz. `UC_DORTTE_ON`)
+ * @param kutla kollar havada (sonuç ekranı; Parti'nin zıplama duruşundaki kol açısı)
  * @param tut bağlamı açık tut (art arda çizen sayfa; sonunda `resimCiziciniBirak`). Verilmezse çizim bitince bırakılır.
  */
 export function karakterResimleri(
   tanimlar: readonly PartiKarakterTanim[],
-  o: { boy?: number; aci?: number; tut?: boolean } = {},
+  o: { boy?: number; aci?: number; tut?: boolean; kutla?: boolean } = {},
 ): string[] {
   if (tanimlar.length === 0) return [];
   let c: { renderer: THREE.WebGLRenderer; canvas: HTMLCanvasElement };
@@ -135,6 +136,7 @@ export function karakterResimleri(
     for (const t of tanimlar) {
       const k = partiKarakterKur(t, { ortak, birak });
       k.group.rotation.y = o.aci ?? UC_DORTTE_ON;
+      if (o.kutla) for (const kol of k.arms) kol.rotation.x = -2.4;
       k.golge.visible = false;
       scene.add(k.group);
       c.renderer.render(scene, camera);
