@@ -6,7 +6,8 @@ import { EmojiView } from "@/components/EmojiView";
 import { RouteHead } from "@/components/RouteHead";
 import { konuMetni } from "@/lib/aramaMetni";
 import { playItem, playFeedback, preloadItems } from "@/lib/audio";
-import { Volume2, Layers, Zap, Lock, Gamepad2 } from "lucide-react";
+import { Volume2, Layers, Zap, Lock, Gamepad2, ExternalLink } from "lucide-react";
+import { ParentGate } from "@/components/ParentGate";
 import type { ContentItem, SubjectId } from "@/data/types";
 import {
   pickNextLetter,
@@ -101,6 +102,7 @@ const Topic = () => {
   const navigate = useNavigate();
   const [showSkip, setShowSkip] = useState(false);
   const [sifirlaAcik, setSifirlaAcik] = useState(false);
+  const [videoKapisi, setVideoKapisi] = useState(false);
   const questionStartRef = useRef<number>(0);
   // Yanlış cevaplanan harf bir sonraki soruda tekrar sorulsun (anlık düzeltici
   // tekrar). AMA en fazla BİR kez: tekrar da yanlışsa harf bırakılır, yoksa
@@ -473,12 +475,32 @@ const Topic = () => {
                   src={videoEmbed}
                   title={`${topic.title} videosu`}
                   className="h-full w-full"
+                  // ⚠️ `allow-popups` YOK: oynatıcının içindeki "YouTube'da izle" / başlık / logo bağlantıları yeni pencere
+                  // açamaz (içeriden kapı koyamayız). YouTube'a çıkış yalnız aşağıdaki, veli kapılı düğmeyle olur.
+                  sandbox="allow-scripts allow-same-origin allow-presentation"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setVideoKapisi(true)}
+                className="flex w-full items-center justify-center gap-2 bg-card py-2 text-sm font-bold text-foreground"
+              >
+                <ExternalLink className="h-4 w-4" aria-hidden="true" /> YouTube'da izle
+              </button>
             </div>
           )}
+          <ParentGate
+            open={videoKapisi}
+            onPass={() => {
+              setVideoKapisi(false);
+              if (topic.video) window.open(topic.video, "_blank", "noopener,noreferrer");
+            }}
+            onCancel={() => setVideoKapisi(false)}
+            title="Veli misin?"
+            aciklama="Video YouTube'da açılacak."
+          />
 
           {/* Arapça sağdan sola okunur — grid sağdan başlar */}
           {baseItems.length > 0 && (

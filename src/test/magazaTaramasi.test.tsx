@@ -3,7 +3,7 @@
 //  · kilitli konunun kart adresi olmayan bir sayfaya (404) gidiyordu,
 //  · test ve araştırma araçlarının düğmeleri mağaza paketinde de görünüyordu.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 vi.mock("@/components/RouteHead", () => ({ RouteHead: () => null }));
@@ -97,4 +97,47 @@ describe("Ayarlar'da test ve araştırma araçları", () => {
     "%s üçü de görünür", async (_ad, paket) => {
       expect(await ayarlar(paket)).toEqual({ veli: true, araclar: [true, true, true] });
     });
+});
+
+describe("videonun YouTube çıkışı veli kapısından geçer", () => {
+  const { ders, konu } = KONULAR.find(({ konu }) => konu.video)!;
+  let ac_: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { ac_ = vi.spyOn(window, "open").mockImplementation(() => null); });
+  afterEach(() => { ac_.mockRestore(); });
+  const sayfa = () => {
+    localStorage.setItem("elifba-test-panel-v1", "1");
+    localStorage.setItem("elifba-test-unlock-v1", "1");
+    ac(`/konu/${ders}/${konu.id}`);
+  };
+
+  it("oynatıcı yeni pencere açamaz (allow-popups yok)", () => {
+    sayfa();
+    const iframe = screen.getByTitle<HTMLIFrameElement>(`${konu.title} videosu`);
+    expect(iframe.getAttribute("sandbox")).toBeTruthy();
+    expect(iframe.getAttribute("sandbox")).not.toMatch(/allow-popups|allow-top-navigation/);
+  });
+
+  it("kapı geçilmeden pencere açılmaz, geçilince asıl adres açılır", () => {
+    sayfa();
+    fireEvent.click(screen.getByRole("button", { name: /YouTube'da izle/ }));
+    expect(ac_).not.toHaveBeenCalled();
+    const soru = screen.getByText(/^\d+ \+ \d+ = \?$/).textContent!;
+    const [a, b] = soru.match(/\d+/g)!.map(Number);
+    fireEvent.change(screen.getByLabelText("Cevap"), { target: { value: String(a + b + 1) } }); // yanlış
+    fireEvent.click(screen.getByRole("button", { name: "Doğrula" }));
+    expect(ac_).not.toHaveBeenCalled();
+    const yeni = screen.getByText(/^\d+ \+ \d+ = \?$/).textContent!;
+    const [c, d] = yeni.match(/\d+/g)!.map(Number);
+    fireEvent.change(screen.getByLabelText("Cevap"), { target: { value: String(c + d) } });
+    fireEvent.click(screen.getByRole("button", { name: "Doğrula" }));
+    expect(ac_).toHaveBeenCalledTimes(1);
+    expect(ac_.mock.calls[0][0]).toBe(konu.video);
+  });
+
+  it("kapı kapatılırsa (Kapat) pencere açılmaz", () => {
+    sayfa();
+    fireEvent.click(screen.getByRole("button", { name: /YouTube'da izle/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Kapat" }));
+    expect(ac_).not.toHaveBeenCalled();
+  });
 });
