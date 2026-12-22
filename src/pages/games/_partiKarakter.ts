@@ -26,6 +26,9 @@
 //   ve çene altını sarar, yüzü açık bırakır ve omza, sırta iner. Örtüyle çakışan bant/fiyonk/kulaklık da çizilmez.
 // · `etek` verilen karakterde bol, A kesim etek bileğe iner; bacak etek renginde kalır ve koşarken az salınır
 //   (`bacakSalinim`, ElifBa Koşusu'ndaki `ETEK_SALINIM` ile aynı fikir): ayak eteği delmez, ayakkabı ucu görünür.
+// · `tunik` verilen karakterde (22 Aralık 2026, kullanıcı görünüşü beğendi) `ust` renginde uzun tunik dizin altına iner,
+//   altından `alt` renginde BOL ŞALVAR bileğe kadar iner (ayakkabıya girer); örtü DOLAMADIR: bir ucu öne düşer.
+//   Bekçi `ortunme.test.ts` (her duruşta, her yönden görünen ten yalnız yüz ve el).
 import * as THREE from "three";
 import { BlokYigin, blokMalzeme, ton } from "./_partiBlok";
 
@@ -55,6 +58,8 @@ export interface PartiKarakterTanim {
   basortu?: number;
   /** Bileğe inen bol A kesim etek (`alt` renginde). */
   etek?: boolean;
+  /** Dizin altına inen uzun tunik (`ust`) + bileğe kadar bol şalvar (`alt`); başörtüsü dolama biçiminde çizilir. */
+  tunik?: boolean;
   /** Gövdeyi saran yelek; önü açık, altındaki `ust` görünür. */
   yelek?: number;
   /** Hayvan kulağı (başın üstünde iki blok). */
@@ -100,15 +105,29 @@ type Birak = <T extends { dispose(): void }>(x: T) => T;
 export interface PartiKarakterOrtak {
   blokMat: THREE.MeshLambertMaterial;
   bacakGeo: THREE.BufferGeometry;
+  /** Tunikli karakterin bacağı: aşağı doğru bollaşan, bilekte toplanan şalvar. */
+  salvarGeo: THREE.BufferGeometry;
   ayakGeo: THREE.BufferGeometry;
   golgeGeo: THREE.BufferGeometry;
   golgeMat: THREE.MeshBasicMaterial;
+}
+/** Şalvar bacağı (eklem = yerel sıfır). Rengi malzemeden gelir (çamur bulaşsın): köşe rengi taşımaz. */
+function salvarGeo(): THREE.BufferGeometry {
+  const O = OLCEK;
+  const g = new BlokYigin()
+    .kutu(0.36 * O, 0.36 * O, 0.38 * O, 0, -0.18 * O, 0, 0)
+    .kutu(0.41 * O, 0.22 * O, 0.46 * O, 0, -0.4 * O, 0, 0)      // bol paça
+    .kutu(0.37 * O, 0.09 * O, 0.4 * O, 0, -0.525 * O, 0, 0)     // bilek: altı ayakkabının (üstü −0.54) içinde
+    .bitir();
+  g.deleteAttribute("color");
+  return g;
 }
 export function partiKarakterOrtak(birak: Birak): PartiKarakterOrtak {
   return {
     blokMat: birak(blokMalzeme()),
     // Bacak eklemden AŞAĞI sarkar (eklem = yerel sıfır).
     bacakGeo: birak(new THREE.BoxGeometry(0.34, 0.56, 0.38).translate(0, -0.28, 0).scale(OLCEK, OLCEK, OLCEK)),
+    salvarGeo: birak(salvarGeo()),
     // Ayakkabı: burnu ileri (−Z) taşar.
     ayakGeo: birak(new THREE.BoxGeometry(0.4, 0.22, 0.56).translate(0, -0.65, -0.07).scale(OLCEK, OLCEK, OLCEK)),
     golgeGeo: birak(new THREE.PlaneGeometry(1.5 * OLCEK, 1.3 * OLCEK).rotateX(-Math.PI / 2)),
@@ -133,13 +152,16 @@ export interface PartiKarakter {
   bacakSalinim: number;
 }
 
-/** Etekli karakterde bacak salınımı (ElifBa Koşusu'ndaki `ETEK_SALINIM` ile aynı değer). */
+/** Etekli (ve tunikli) karakterde bacak salınımı (ElifBa Koşusu'ndaki `ETEK_SALINIM` ile aynı değer). */
 export const ETEK_BACAK_SALINIM = 0.45;
 /** Görünüşten bacak salınım çarpanı (saf işlev; oyun ve test aynısını kullanır). */
-export const bacakSalinimi = (t: PartiKarakterTanim): number => (t.etek ? ETEK_BACAK_SALINIM : 1);
+export const bacakSalinimi = (t: PartiKarakterTanim): number => (t.etek || t.tunik ? ETEK_BACAK_SALINIM : 1);
 
-/** Gövde geometrisi: karakter uzayında kurulur, sonra gövde düğümüne göre kaydırılır. */
-function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
+/**
+ * Gövde geometrisi: karakter uzayında kurulur, sonra gövde düğümüne göre kaydırılır.
+ * @param oturan ayakta duran etek/tunik eteği çizilmez (oturan, kucağa göre kendisi ekler: `_kartSurucu.ts`).
+ */
+function govdeGeo(t: PartiKarakterTanim, oturan = false): THREE.BufferGeometry {
   const Y = new BlokYigin();
   const O = OLCEK;
   const K = (w: number, h: number, d: number, x: number, y: number, z: number, renk: number, rx = 0, ry = 0, rz = 0) =>
@@ -151,17 +173,23 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
   // Elif Ba'da beli bir tık genişletmek yanları kurtarmıştı ama ALT yüzler yine aynı düzlemdeydi (takla atınca görünür).
   K(0.86, 0.74, 0.52, 0, 1.21, 0, t.ust);
   // bel: alt giysinin üst kenarı. Gövdeden bir tık geniş: aynı ölçüde yüzleri çakışıp titriyordu (z-fighting).
-  K(0.87, 0.1, 0.53, 0, 0.79, 0, t.alt);
+  K(0.87, 0.1, 0.53, 0, 0.79, 0, t.tunik ? t.ust : t.alt);
   if (t.kemer !== undefined) K(0.92, 0.14, 0.58, 0, 0.9, 0, t.kemer);
   if (t.yelek !== undefined) {
     K(0.9, 0.74, 0.56, 0, 1.2, 0, t.yelek);
     K(0.18, 0.7, 0.04, 0, 1.2, -0.29, t.ust);                    // önü açık: gömlek görünür (ön = −Z)
   }
-  if (t.etek) {
+  if (t.etek && !oturan) {
     // Bol A kesim, üç kat genişleyerek bileğe iner (vücut hattı belli olmaz). Ayakkabının üstü 0.22'dedir.
     K(0.92, 0.32, 0.62, 0, 0.66, 0, t.alt);
     K(1.04, 0.26, 0.74, 0, 0.39, 0, t.alt);
     K(1.14, 0.12, 0.84, 0, 0.22, 0, t.alt);
+  }
+  if (t.tunik && !oturan) {
+    // Uzun tunik: dizin altına kadar genişler. Şalvarın bol paçası (0.2-0.4) eteğin altından görünür.
+    K(0.93, 0.28, 0.62, 0, 0.7, 0, t.ust);
+    K(1.0, 0.14, 0.72, 0, 0.53, 0, t.ust);
+    K(1.08, 0.08, 0.8, 0, 0.44, 0, ton(t.ust, 0.86));             // etek ucu (koyu kenar)
   }
 
   // ---- baş ----
@@ -247,7 +275,17 @@ function govdeGeo(t: PartiKarakterTanim): THREE.BufferGeometry {
     K(1.14, 0.12, 1.06, 0, 1.55, 0.02, B);                       // boyun
     K(1.02, 0.14, 0.66, 0, 1.52, 0, B);                          // omuzlar
     K(0.98, 0.52, 0.08, 0, 1.3, 0.31, B);                        // sırta inen örtü
-    K(0.62, 0.3, 0.06, 0, 1.42, -0.29, B);                       // göğüs
+    if (t.tunik) {
+      // DOLAMA: örtü boynu sarar, bir ucu öne (karakterin soluna), kısa ucu sırta düşer. Ucun önü çanta askısından dışarıda.
+      K(0.8, 0.2, 0.07, 0, 1.45, -0.285, B);                     // göğse oturan kıvrım
+      // Oturanda (Yarış) uç ortaya yakın ve biraz dar: direksiyonu tutan el dönerken içine girmesin.
+      const ux = oturan ? -0.08 : -0.2, ue = oturan ? 0.18 : 0.28;
+      K(ue, 0.52, 0.12, ux, 1.22, -0.29, B);                     // öne düşen uç
+      K(ue + 0.02, 0.07, 0.14, ux, 0.95, -0.29, B2);             // ucun kenarı
+      K(0.28, 0.26, 0.1, 0.2, 0.95, 0.29, B);                    // sırttaki kısa uç
+    } else {
+      K(0.62, 0.3, 0.06, 0, 1.42, -0.29, B);                     // göğüs
+    }
   }
 
   // ---- başlık (başörtülü karakterde çizilmez: örtünün üstüne bant, fiyonk binmez) ----
@@ -338,6 +376,8 @@ export function partiKarakterKur(t: PartiKarakterTanim, o: {
   ortak: PartiKarakterOrtak;
   birak: Birak;
   kendiMalzemesi?: boolean;
+  /** Oturacak karakter: ayakta duran etek ve tunik eteği çizilmez. */
+  oturan?: boolean;
 }): PartiKarakter {
   const { ortak, birak } = o;
   const group = new THREE.Group();
@@ -345,7 +385,7 @@ export function partiKarakterKur(t: PartiKarakterTanim, o: {
 
   const body = new THREE.Group();
   body.position.y = KARAKTER_GOVDE_Y;
-  body.add(new THREE.Mesh(birak(govdeGeo(t)), bodyMat));
+  body.add(new THREE.Mesh(birak(govdeGeo(t, o.oturan)), bodyMat));
   group.add(body);
 
   const kol = birak(kolGeo(t));
@@ -366,7 +406,7 @@ export function partiKarakterKur(t: PartiKarakterTanim, o: {
   for (const s of [-1, 1]) {
     const l = new THREE.Group();
     l.position.set(s * 0.21 * OLCEK, KALCA_Y * OLCEK, 0);
-    l.add(new THREE.Mesh(ortak.bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
+    l.add(new THREE.Mesh(t.tunik ? ortak.salvarGeo : ortak.bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
     group.add(l);
     legs.push(l);
   }

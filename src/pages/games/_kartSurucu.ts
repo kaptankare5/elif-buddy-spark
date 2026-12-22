@@ -28,17 +28,21 @@ export const KOLTUK = { y: 1.0, z: -0.3 } as const;
  * (karakterin yerelinde, bacaklar oturuş pozuna çevrildikten SONRA ölçülür). Ayakta duran bileğe inen etek oturunca
  * koltuğun içinden aşağı sarkıyor, öne uzanan bacaklar onu deliyordu; iki ayrı bacak da pantolon gibi okunur
  * (tesettür: "vücut hatları belli olmaz", `src/pages/games/CLAUDE.md`). Ayakkabılar eteğin ucundan görünür.
+ * Tunikte etek ucu ayaktaki gibi dizin altında biter (`geri`): ötesinde şalvarın bol paçaları bileğe kadar görünür.
  */
-function kucakEtegi(legs: readonly THREE.Object3D[], renk: number): THREE.BufferGeometry {
+function kucakEtegi(legs: readonly THREE.Object3D[], renk: number, geri = 0.04, ust = 0.04): THREE.BufferGeometry {
   const b = new THREE.Box3();
   for (const l of legs) b.union(new THREE.Box3().setFromObject(l.children[0]));   // yalnız bacak (ayakkabı değil)
   // Yanlar gövdenin (0.86) ve belin (0.87) yanından dışarıda: aynı düzlemde iki renk titrerdi.
   const x0 = b.min.x - 0.09, x1 = b.max.x + 0.09;
-  const y0 = b.min.y - 0.02, y1 = b.max.y + 0.04;
+  const y0 = b.min.y - 0.02, y1 = b.max.y + ust;
   // Önü bileğin hemen gerisinde biter (ayakkabı görünsün); arkası gövdenin (0.31) ve belin arkasından geçer.
-  const z0 = b.min.z + 0.04, z1 = 0.36;
+  const z0 = b.min.z + geri, z1 = 0.36;
   return new BlokYigin().kutu(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, renk).bitir();
 }
+
+/** Oturan tunik: `geri` = ucu ile bilek arası (buradan ayakkabıya şalvar görünür); `ust` = bol şalvarın üstündeki pay (fazlası direksiyona girer). */
+const TUNIK_KUCAK = { geri: 0.16, ust: 0.015 } as const;
 
 /**
  * Oturan sürücünün geometrisi, KARTIN yerel uzayında (+Z ön): köşe renkli, dizinsiz; konum, normal, renk ve
@@ -49,14 +53,14 @@ function kucakEtegi(legs: readonly THREE.Object3D[], renk: number): THREE.Buffer
 export function surucuGeometrisi(t: PartiKarakterTanim): { geo: THREE.BufferGeometry; eller: THREE.Vector3[] } {
   const atilacak: Array<{ dispose(): void }> = [];
   const birak = <T extends { dispose(): void }>(x: T): T => { atilacak.push(x); return x; };
-  // Etekli çocuk ayakta duran eteksiz kurulur; oturuşa göre eteği aşağıda `kucakEtegi` ekler.
-  const k = partiKarakterKur(t.etek ? { ...t, etek: false } : t, { ortak: partiKarakterOrtak(birak), birak });
+  // Etekli (tunikli) çocuk ayakta duran eteği olmadan kurulur; oturuşa göre eteği aşağıda `kucakEtegi` ekler.
+  const k = partiKarakterKur(t, { ortak: partiKarakterOrtak(birak), birak, oturan: true });
   // Oturuş: bacaklar öne uzanır (karakterin önü −Z).
   for (const l of k.legs) l.rotation.x = Math.PI / 2;
   k.group.remove(k.golge);
-  if (t.etek) {
+  if (t.etek || t.tunik) {
     k.group.updateMatrixWorld(true);
-    k.group.add(new THREE.Mesh(birak(kucakEtegi(k.legs, t.alt)), k.bodyMat));
+    k.group.add(new THREE.Mesh(birak(t.tunik ? kucakEtegi(k.legs, t.ust, TUNIK_KUCAK.geri, TUNIK_KUCAK.ust) : kucakEtegi(k.legs, t.alt)), k.bodyMat));
   }
   const kalcaY = k.legs[0].position.y;
   const kartaGec = new THREE.Matrix4().makeTranslation(0, KOLTUK.y - kalcaY, KOLTUK.z)

@@ -34,11 +34,11 @@ describe("dolap renkleri", () => {
     }
   });
 
-  it("Elif hangi parçayı seçerse seçsin başörtülü ve etekli, saçsız ve şapkasız", () => {
+  it("Elif hangi parçayı seçerse seçsin başörtülü ve etekli (ya da uzun tunik + şalvarlı), saçsız ve şapkasız", () => {
     for (const p of karakterParcalari("kiz")) {
       const t = gorunusTanimi({ [p.tur]: p.id }, "kiz");
       expect(t.basortu, p.id).toBeTypeOf("number");
-      expect(t.etek, p.id).toBe(true);
+      expect(p.kiyafet?.tunik ? t.tunik : t.etek, p.id).toBe(true);
       expect(t.sac, p.id).toBeUndefined();
       expect(t.baslik, p.id).toBeUndefined();
     }

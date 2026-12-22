@@ -7,7 +7,7 @@
 // · "Elif Ba'da zaten parasız, onda sıkıntı yok" → açılan parçayı HERKES giyer; Pro kilidi, teklif penceresi yok.
 //
 // 🧕 DİNÎ HASSASİYET (`src/pages/games/CLAUDE.md`):
-// · ELİF HER ZAMAN BAŞÖRTÜLÜ ve etekli: görünüşünde `sac` ve `baslik` HİÇ olmaz (seçimde yazılı olsa bile
+// · ELİF HER ZAMAN BAŞÖRTÜLÜ; giysisi etekli elbise ya da (22 Aralık 2026) uzun tunik + bileğe kadar bol şalvar: görünüşünde `sac` ve `baslik` HİÇ olmaz (seçimde yazılı olsa bile
 //   `gorunusTanimi` almaz). Saç / saç rengi / şapka sekmesi yerine BAŞÖRTÜSÜ rengi seçilir. Elbiseler uzun kollu ve
 //   bileğe inen bol eteklidir (kurucu kol ve bacağı hep giysi rengiyle çizer; `_partiKarakter.ts`).
 // · MİM: yalnız KISA saç biçimleri (uzun, topuz, örgü, at kuyruğu yok), doğal saç renkleri, takke renkleri, kasket.
@@ -42,8 +42,8 @@ export interface DolapParca {
   ornek: number;
   sac?: SacBicim;
   sacRengi?: number;
-  /** Üst (gövde + kollar), alt (Elif'te etek, Mim'de pantolon), Mim'de isteğe bağlı yelek. */
-  kiyafet?: { ust: number; alt: number; yelek?: number };
+  /** Üst (gövde + kollar), alt (Elif'te etek, Mim'de pantolon), Mim'de isteğe bağlı yelek. `tunik`: Elif'te uzun tunik (üst) + bol şalvar (alt). */
+  kiyafet?: { ust: number; alt: number; yelek?: number; tunik?: boolean };
   basortu?: number;
   baslik?: Baslik | null;
   sirt?: Sirt | null;
@@ -79,6 +79,9 @@ const HAM: ReadonlyArray<DolapParca> = [
   // ---- Elif: elbise (açık renk üst + bileğe inen bol etek; kollar bileğe kadar) ----
   P({ id: "elif-yesil", tur: "kiyafet", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: hex(KIZ_RENK.elbise), kiyafet: { ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise) } }),
   P({ id: "elif-lacivert", tur: "kiyafet", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x2c3e7a, kiyafet: { ust: 0x2c3e7a, alt: 0x2c3e7a } }),
+  // Uzun tunik + bileğe kadar bol şalvar, örtü dolama biçiminde (`_partiKarakter.ts` → `tunik`); kullanıcı görünüşü 22 Aralık 2026'da beğendi.
+  P({ id: "elif-tunik-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Lila tunik", en: "Lilac tunic" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0, tunik: true } }),
+  P({ id: "elif-tunik-turkuaz", tur: "kiyafet", kim: "kiz", ad: { tr: "Turkuaz tunik", en: "Teal tunic" }, ornek: 0x4fa9a3, kiyafet: { ust: 0x4fa9a3, alt: 0x285a6e, tunik: true } }),
   P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Mor", en: "Purple" }, ornek: 0x7c5cbf, kiyafet: { ust: 0xb8a3e0, alt: 0x7c5cbf } }),
   P({ id: "elif-gok", tur: "kiyafet", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x3a7ca5, kiyafet: { ust: 0x9cc4ec, alt: 0x3a7ca5 } }),
   P({ id: "elif-bordo", tur: "kiyafet", kim: "kiz", ad: { tr: "Bordo", en: "Maroon" }, ornek: 0x8a2d3b, kiyafet: { ust: 0x8a2d3b, alt: 0x8a2d3b } }),
@@ -123,9 +126,9 @@ const HAM: ReadonlyArray<DolapParca> = [
   P({ id: "canta-turuncu", tur: "sirt", kim: "ikisi", ad: { tr: "Turuncu çanta", en: "Orange bag" }, ornek: 0xfb923c, sirt: { tur: "canta", renk: 0xfb923c } }),
 ];
 
-/** Baştan açık olanlar: varsayılan görünüş + bir elbise ve bir renk daha (ilk gün dolap boş olmasın). */
+/** Baştan açık olanlar: varsayılan görünüş + bir elbise, iki tunik ve bir renk daha (ilk gün dolap boş olmasın). */
 const BASTAN_ACIK: Record<Karakter, ReadonlySet<string>> = {
-  kiz: new Set(["elif-yesil", "elif-lacivert", "ortu-gul", "ortu-mint", "sirt-yok"]),
+  kiz: new Set(["elif-yesil", "elif-lacivert", "elif-tunik-lila", "elif-tunik-turkuaz", "ortu-gul", "ortu-mint", "sirt-yok"]),
   mim: new Set(["mim-yesil", "mim-gok", "sac-kisa", "renk-kahve", "renk-siyah", "takke-yesil", "baslik-yok", "sirt-yok"]),
 };
 
@@ -268,10 +271,10 @@ export function gorunusTanimi(secim: DolapSecim, k: Karakter): PartiKarakterTani
   };
   const kiy = al("kiyafet").kiyafet!, sirt = al("sirt").sirt;
   if (c === "kiz") {
-    // 🧕 Elif: başörtüsü + bileğe inen etek; saç ve başlık alanı HİÇ yok.
+    // 🧕 Elif: başörtüsü + bileğe inen etek (ya da uzun tunik + şalvar); saç ve başlık alanı HİÇ yok.
     const t: PartiKarakterTanim = {
       ten: hex(KIZ_RENK.ten), ust: kiy.ust, alt: kiy.alt, ayakkabi: AYAKKABI,
-      basortu: al("basortu").basortu!, etek: true, yuz: { yanak: 0xffa3b5 },
+      basortu: al("basortu").basortu!, ...(kiy.tunik ? { tunik: true } : { etek: true }), yuz: { yanak: 0xffa3b5 },
     };
     if (sirt) t.sirt = sirt;
     return t;

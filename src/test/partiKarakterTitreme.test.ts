@@ -61,14 +61,14 @@ function* tanimlar(): Generator<[string, PartiKarakterTanim]> {
       ...(sac ? { sac: { renk: SAC, bicim: sac } } : {}),
     }];
   }
-  // 🧕 Elif Ba gövdesi: (saç ya da başörtüsü) × yelek × etek × sırt × kemer. Sırtta yalnız Elif Ba'da olanlar (çanta,
+  // 🧕 Elif Ba gövdesi: (saç ya da başörtüsü) × yelek × (etek, tunik) × sırt × kemer. Sırtta yalnız Elif Ba'da olanlar (çanta,
   // kadronun numarası); pelerin ve boyun parçası (fular, papyon) Elif Ba'da hiç yok (dolap kuralı, `lib/dolap.ts`).
-  for (const bas of BASLAR) for (const yelek of [false, true]) for (const etek of [false, true]) for (const sirt of ELIFBA_SIRT) for (const kemer of [false, true]) {
-    yield [`baş ${bas} · yelek ${yelek} · etek ${etek} · sırt ${sirt?.tur}${sirt?.tur === "numara" ? sirt.sayi : ""} · kemer ${kemer}`, {
+  for (const bas of BASLAR) for (const yelek of [false, true]) for (const alt of ["", "etek", "tunik"] as const) for (const sirt of ELIFBA_SIRT) for (const kemer of [false, true]) {
+    yield [`baş ${bas} · yelek ${yelek} · ${alt || "eteksiz"} · sırt ${sirt?.tur}${sirt?.tur === "numara" ? sirt.sayi : ""} · kemer ${kemer}`, {
       ...TEMEL,
       ...(bas === "ortu" ? { basortu: ORTU } : bas ? { sac: { renk: SAC, bicim: bas } } : {}),
       ...(yelek ? { yelek: 0x7a5230 } : {}),
-      ...(etek ? { etek: true } : {}),
+      ...(alt ? { [alt]: true } : {}),
       ...(sirt ? { sirt } : {}),
       ...(kemer ? { kemer: 0xfacc15 } : {}),
     }];

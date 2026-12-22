@@ -1,5 +1,5 @@
 // Dolap: parçalar öğrendikçe açılır, herkes giyer (Elif Ba'da kıyafet bedava). Davranış sınanır (işlev çağrılır,
-// sonuca bakılır). 🧕 Hassasiyet bekçileri: Elif hep başörtülü ve etekli, saçı ve şapkası yok; yasak parça yok.
+// sonuca bakılır). 🧕 Hassasiyet bekçileri: Elif hep başörtülü, etekli ya da uzun tunik + şalvarlı, saçı ve şapkası yok; yasak parça yok.
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   DOLAP, DOLAP_TURLERI, ACILMA_ESIKLERI, acikParcalar, dolapEksikleri, dolapKaydiCoz, dolapGiy, dolapKaydiOku,
@@ -138,8 +138,42 @@ describe("dolap", () => {
   });
 });
 
+describe("🧕 tunik + şalvar takımları (22 Aralık 2026)", () => {
+  const tunikler = karakterParcalari("kiz").filter((p) => p.kiyafet?.tunik);
+
+  it("iki takım, iki ayrı renk düzeni; hiç harf öğrenmemiş çocuğa da açık, giyilince görünür", () => {
+    expect(tunikler.map((p) => p.id)).toEqual(["elif-tunik-lila", "elif-tunik-turkuaz"]);
+    expect(new Set(tunikler.flatMap((p) => [p.kiyafet!.ust, p.kiyafet!.alt])).size).toBe(4);
+    for (const p of tunikler) {
+      expect(parcaEsigi(p, "kiz"), p.id).toBe(0);
+      dolapGiy({ kiyafet: p.id, basortu: "ortu-mint" }, "kiz");
+      const t = oyuncuGorunusu("kiz");
+      expect(t).toMatchObject({ tunik: true, ust: p.kiyafet!.ust, alt: p.kiyafet!.alt, basortu: 0x9ad4bb });
+      expect(t.etek).toBeUndefined();
+      expect(gecerliSecim({ kiyafet: p.id }, SON, "mim")).toEqual({}); // Mim'e geçmez
+    }
+  });
+
+  it("eski kayıt (tuniklerden önce yazılmış) aynen okunur ve aynı görünür; öbür parçaların eşikleri değişmedi", () => {
+    const eski = { secim: { kiz: { kiyafet: "elif-mor", basortu: "ortu-lila", sirt: "canta-sari" }, mim: { baslik: "kasket" } }, enCok: 12, gorulen: { kiz: 11, mim: 14 } };
+    localStorage.setItem("elifba-dolap-v1-ben", JSON.stringify(eski));
+    expect(dolapKaydiOku()).toEqual(eski);
+    expect(oyuncuGorunusu("kiz")).toEqual({
+      ten: 0xfcd9b8, ust: 0xb8a3e0, alt: 0x7c5cbf, ayakkabi: 0x5a3a24, basortu: 0xb39ddb, etek: true, yuz: { yanak: 0xffa3b5 },
+      sirt: { tur: "canta", renk: 0xfbbf24 },
+    });
+    // Tunik giyilir: çanta, örtü ve Mim'in seçimi kalır; eski elbiseye dönülür.
+    dolapGiy({ ...eski.secim.kiz, kiyafet: "elif-tunik-lila" }, "kiz");
+    expect(dolapKaydiOku().secim).toEqual({ kiz: { ...eski.secim.kiz, kiyafet: "elif-tunik-lila" }, mim: { baslik: "kasket" } });
+    dolapGiy(eski.secim.kiz, "kiz");
+    expect(dolapKaydiOku().secim).toEqual(eski.secim);
+    const esikler = Object.fromEntries(karakterParcalari("kiz").filter((p) => p.tur === "kiyafet" && !p.kiyafet!.tunik).map((p) => [p.id, parcaEsigi(p, "kiz")]));
+    expect(esikler).toEqual({ "elif-yesil": 0, "elif-lacivert": 0, "elif-mor": 1, "elif-gok": 6, "elif-bordo": 16, "elif-kahve": 30, "elif-gri": 50 });
+  });
+});
+
 describe("🧕 dolap hassasiyet bekçileri", () => {
-  it("Elif'in HİÇBİR seçimiyle üretilen görünüşte saç ve başlık yok; başörtüsü ve etek var", () => {
+  it("Elif'in HİÇBİR seçimiyle üretilen görünüşte saç ve başlık yok; başörtüsü ve (etek ya da uzun tunik) var", () => {
     const secimler = butunSecimler("kiz");
     // Elif'in seçimine Mim'in saçı ve şapkası zorla yazılsa da alınmaz.
     const zorla: DolapSecim = { sac: "sac-kabarik", sacRengi: "renk-sari", baslik: "kasket" };
@@ -148,7 +182,7 @@ describe("🧕 dolap hassasiyet bekçileri", () => {
       expect(t.sac, JSON.stringify(s)).toBeUndefined();
       expect(t.baslik, JSON.stringify(s)).toBeUndefined();
       expect(t.basortu, JSON.stringify(s)).toBeDefined();
-      expect(t.etek, JSON.stringify(s)).toBe(true);
+      expect(!!t.etek !== !!t.tunik, JSON.stringify(s)).toBe(true); // tam biri
     }
   });
 
@@ -163,6 +197,7 @@ describe("🧕 dolap hassasiyet bekçileri", () => {
     for (const s of butunSecimler("mim")) {
       const t = gorunusTanimi(s, "mim");
       expect(t.etek).toBeFalsy();
+      expect(t.tunik).toBeFalsy();
       expect(t.basortu).toBeUndefined();
       expect(["kisa", "kabarik"]).toContain(t.sac?.bicim);
     }

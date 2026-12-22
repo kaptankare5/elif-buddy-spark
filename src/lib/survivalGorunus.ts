@@ -21,7 +21,7 @@ export interface SurvivalGorunusKaydi {
   ev: "elifba";
   /** Tişört ve kol. */
   ust: string;
-  /** Pantolon (Elif'te eteğin rengi). */
+  /** Pantolon (Elif'te eteğin ya da şalvarın rengi). */
   alt: string;
   /** Yalnız Elif'te: başörtüsünün rengi ve giysinin biçimi ("omuz" = etekli elbise, "dolama" = uzun tunik ve şalvar). */
   karakter?: { kim: "elif"; ortu: string; bicim: "omuz" | "dolama" };
@@ -32,8 +32,8 @@ const renk = (n: number) => "#" + (Math.max(0, Math.min(0xffffff, Math.floor(n))
 /** Saf: oyunda görünen tanımdan Survival kaydı — iki kıyafet rengi, Elif'te (örtüsü olan tek karakter) bir de `karakter`. */
 export function survivalGorunusKaydi(t: PartiKarakterTanim): SurvivalGorunusKaydi {
   const k: SurvivalGorunusKaydi = { v: 1, ev: "elifba", ust: renk(t.ust), alt: renk(t.alt) };
-  // Dolapta Elif'in her kıyafeti etekli elbisedir (tunik/şalvar türü yok): biçim hep "omuz".
-  if (t.basortu !== undefined) k.karakter = { kim: "elif", ortu: renk(t.basortu), bicim: "omuz" };
+  // Tunikli takım "dolama", etekli elbiseler "omuz".
+  if (t.basortu !== undefined) k.karakter = { kim: "elif", ortu: renk(t.basortu), bicim: t.tunik ? "dolama" : "omuz" };
   return k;
 }
 

@@ -30,7 +30,7 @@ const TANIMLAR: Array<[string, PartiKarakterTanim]> = KARAKTERLER.flatMap((c) =>
 ]);
 /**
  * Çarpışma taraması için giyimler: TANIMLAR + biçimi değiştiren parçaların bütün birleşimleri. Mim: her saç × başlık
- * (takke, yok, kasket) × her sırt × yelekli/yeleksiz; Elif (başörtüsü + kucak eteği): her sırt (göğüsteki çanta askısı).
+ * (takke, yok, kasket) × her sırt × yelekli/yeleksiz; Elif (başörtüsü + kucak eteği; etekli ve tunikli): her sırt (göğüsteki çanta askısı).
  * Renk değiştiren parçalar (örtü ve saç rengi, öteki kıyafetler) biçimi değiştirmez, TANIMLAR'da birer kez var.
  */
 const SIRTLAR = DOLAP.filter((p) => p.tur === "sirt").map((p) => p.id);
@@ -41,7 +41,8 @@ const GIYIMLER: Array<[string, PartiKarakterTanim]> = [
       const s: DolapSecim = { sac: sac.id, baslik, sirt, kiyafet };
       return [`mim ${sac.id} ${baslik} ${sirt} ${kiyafet}`, gorunusTanimi(s, "mim")] as [string, PartiKarakterTanim];
     })))),
-  ...SIRTLAR.map((sirt) => [`kiz ${sirt}`, gorunusTanimi({ sirt }, "kiz")] as [string, PartiKarakterTanim]),
+  ...SIRTLAR.flatMap((sirt) => ["elif-yesil", "elif-tunik-lila"].map((kiyafet) =>
+    [`kiz ${kiyafet} ${sirt}`, gorunusTanimi({ sirt, kiyafet }, "kiz")] as [string, PartiKarakterTanim])),
 ];
 
 const V = (a: number[]) => new THREE.Vector3(...a);
@@ -212,7 +213,7 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
       }
       geo.dispose();
     }
-  });
+  }, 30_000); // her giyim × her açı: yük altında vitest'in 5 sn'lik sınırını aşabiliyor
 
   it("direksiyonun mili kartın kabuğunda, direksiyonla dönmez: ortasından öne-aşağı uzanır, ucu burnun içinde biter, sürücüye girmez", () => {
     // Denetçi, 21 Aralık 2026: simidin ekseni boyunca inen eski mil iki ayakkabının iç üst köşesine ~0.03 giriyordu.
@@ -280,7 +281,7 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
     const hatalar: string[] = [];
     for (const [ad, t] of TANIMLAR) for (const b of titreyenler(geoSekli(oyuncuKabugu(PLAYER_COLOR, 0, t).geo, { doku: true }))) hatalar.push(`${ad}: ${b}`);
     // Direksiyon ayrı ağdır ama aynı malzemeyle kartın içinde durur: kabukla birlikte, her açıda taranır (Mim ve Elif).
-    const ikisi = [TANIMLAR.find(([ad]) => ad === "varsayılan mim")!, TANIMLAR.find(([ad]) => ad === "varsayılan kiz")!];
+    const ikisi = ["varsayılan mim", "varsayılan kiz", "kiz giyili elif-tunik-lila"].map((x) => TANIMLAR.find(([ad]) => ad === x)!);
     for (const [ad, t] of ikisi) for (const steer of [0, MAX_LOCK / 2, MAX_LOCK, -MAX_LOCK]) {
       const d = direksiyonDugumu(new THREE.MeshBasicMaterial(), t.ten);
       direksiyonCevir(d, steer);
@@ -333,12 +334,13 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
   });
 
   it("🧕 etekli Elif oturunca etek kucağı örter: iki bacağın arası açık değil, etek koltuğun altına sarkmaz", () => {
-    for (const [ad, t] of TANIMLAR.filter(([, x]) => x.etek)) {
+    for (const [ad, t] of TANIMLAR.filter(([, x]) => x.etek || x.tunik)) {
       const { geo } = surucuGeometrisi(t);
       const kutular = geoSekli(geo).kutular.filter(hizaliMi);
       // Kucak boyunca (kalçanın önünden dizlere) ortadaki dikey çizgi: üstünde bir blok olmalı (yoksa iki bacak
       // pantolon gibi ayrı görünür). Bacakların arasında 0.1 birimlik boşluk var.
-      for (const z of [KOLTUK.z + 0.2, KOLTUK.z + 0.4, KOLTUK.z + 0.6]) {
+      // Tunik dizin altında biter (ötesi iki bol şalvar paçası): son ölçü onda biraz geride.
+      for (const z of [KOLTUK.z + 0.2, KOLTUK.z + 0.4, KOLTUK.z + (t.tunik ? 0.5 : 0.6)]) {
         const ust = kutular.filter((k) => k.min[0] < 0 && k.max[0] > 0 && k.min[2] < z && k.max[2] > z && k.max[1] < KOLTUK.y + 0.6);
         expect(ust.length, `${ad}: z ${z.toFixed(2)}'de bacakların arası açık`).toBeGreaterThan(0);
       }

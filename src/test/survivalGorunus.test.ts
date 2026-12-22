@@ -13,9 +13,9 @@ const karakterSec = (k: Karakter) => oyuncuGorunumYaz(k);
 const giy = (k: Karakter, secim: Record<string, string>) =>
   localStorage.setItem(dolapAnahtari(), JSON.stringify({ secim: { [k]: secim }, enCok: SON, gorulen: { kiz: 0, mim: 0 } }));
 /** Sözleşme (Survival `docs/bulut-ilerleme.md`): Mim'de dört alan, Elif'te bir de `karakter`; başka hiçbir alan yok. */
-const beklenen = (k: Karakter) => {
+const beklenen = (k: Karakter, bicim: "omuz" | "dolama" = "omuz") => {
   const t = oyuncuGorunusu(k);
-  return { v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt), ...(k === "kiz" ? { karakter: { kim: "elif", ortu: hex(t.basortu!), bicim: "omuz" } } : {}) };
+  return { v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt), ...(k === "kiz" ? { karakter: { kim: "elif", ortu: hex(t.basortu!), bicim } } : {}) };
 };
 
 beforeEach(() => localStorage.clear());
@@ -29,7 +29,8 @@ describe("🧱 Survival'a görünüş (Elif Ba)", () => {
         giy(k, { [p.tur]: p.id });
         survivalGorunusunuYaz();
         const r = kayit();
-        expect(r).toEqual(beklenen(k));
+        // Uzun tunik + şalvar takımı Survival'da da "dolama"dır; öbür her parça etekli elbise ("omuz").
+        expect(r).toEqual(beklenen(k, p.id.startsWith("elif-tunik-") ? "dolama" : "omuz"));
         expect("karakter" in r).toBe(k === "kiz");
         // giyilen örtünün rengi (varsayılan değil)
         if (p.tur === "basortu") expect(r.karakter.ortu).toBe(hex(p.basortu!));
