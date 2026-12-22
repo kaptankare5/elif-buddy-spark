@@ -120,5 +120,3 @@ Denenecekler:
 - **Survival'ın hazır paketi** (`public/games/survival-academy`) kodunda Endless Mum'un Google Play adresini taşıyor, ama
   onu açan düğmeler sakin pakette gizli; ekranda görünmüyor. Paket yenilenince düğmelerin gizli kaldığı denetlenmeli.
 - **Apple giriş penceresinde** Elif Ba yerine Endless Mum'un Services ID adı görünebilir (kimlik ortak). Denenmedi.
-- **Giriş penceresi vazgeçilip kapatılırsa** düğme, sayfa yeniden açılana kadar basılamaz kalabilir (Android'de ve Endless
-  Mum'da da aynı).

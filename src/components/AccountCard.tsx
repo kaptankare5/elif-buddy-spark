@@ -8,7 +8,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { ParentGate } from "@/components/ParentGate";
 import { bulutDinle, bulutDurumu, esitle, silmeSuruyor, tempoHataTuru } from "@/lib/bulutIlerleme";
 import { appleIleGiris, cikisOncesiGonder, googleIleGiris } from "@/lib/hesap";
-import { NATIVE_AUTH_EVENT, SAGLAYICI_ADI, girisHataMetni, type GirisSaglayici, type GirisSonucu } from "@/lib/nativeAuth";
+import { NATIVE_AUTH_EVENT } from "@/lib/nativeAuth";
+import { SAGLAYICI_ADI, girisHatasiniBildir, type GirisSaglayici, type GirisSonucu } from "@/lib/girisMesaji";
 import { appleGirisAcik } from "@/lib/platformMagaza";
 import { AppleGirisDugmesi } from "@/components/AppleGirisDugmesi";
 import { bekleyenKarar, kararDinle } from "@/lib/yerelSahip";
@@ -88,12 +89,11 @@ export function AccountCard() {
   useEffect(() => bulutDinle(() => tazele((n) => n + 1)), []);
   const siliniyor = silmeSuruyor();
 
-  // Uygulamada giriş (Google ya da Apple) tarayıcı sekmesinde biter; sonuç gelince (ya da hata olursa) düğme yeniden açılsın.
+  // Uygulamada giriş (Google ya da Apple) tarayıcı sekmesinde biter; sonuç, hata ya da vazgeçme gelince düğme yeniden açılsın.
   useEffect(() => {
     const g = (e: Event) => {
-      const d = (e as CustomEvent<GirisSonucu>).detail;
       setMesgul(false);
-      if (d && !d.ok) toast.error(girisHataMetni(d));
+      girisHatasiniBildir((e as CustomEvent<GirisSonucu>).detail);
     };
     window.addEventListener(NATIVE_AUTH_EVENT, g);
     return () => window.removeEventListener(NATIVE_AUTH_EVENT, g);

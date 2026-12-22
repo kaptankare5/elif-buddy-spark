@@ -7,9 +7,9 @@
 // Apple girişinden sonra jeton sunucuya, yalnız hesap sahibinin yazabildiği tabloya yazılır
 // (Endless Mum deposu, `supabase/apple-jetonlari.sql` → `apple_jetonu_kaydet`); `hesap-sil` silmeden önce okur ve Apple'a geri aldırır.
 //
-// Yalnız Apple girişinde: giriş başlarken cihaza işaret konur (`appleGirisiBasladi`); Google girişinin jetonu
-// SAKLANMAZ. Uygulamada (Capacitor) giriş dönüşü `setSession` ile kurulur ve oturum sağlayıcı jetonunu taşımaz:
-// jeton dönüş adresinden okunup doğrudan verilir (`nativeAuth.ts`).
+// Yalnız Apple girişinde; Google girişinin jetonu SAKLANMAZ. Web'de giriş başlarken cihaza işaret konur
+// (`appleGirisiBasladi`), jeton SIGNED_IN oturumundan okunur. Uygulamada (PKCE) jeton `exchangeCodeForSession`
+// cevabından okunur ve sağlayıcı bekleyen giriş işaretinde durur (`nativeAuth.ts`); dönüş adresinden jeton okunmaz.
 // Kayıt düşerse giriş YİNE olur; yalnız silmede Apple yetkisi geri alınamaz (işlev günlüğe yazar).
 import type { Session } from "@supabase/supabase-js";
 

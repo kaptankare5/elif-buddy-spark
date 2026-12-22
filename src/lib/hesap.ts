@@ -6,7 +6,7 @@
 import { Capacitor } from "@capacitor/core";
 import { bulutDurumu, esitle } from "@/lib/bulutIlerleme";
 import { appleGirisiBasladi, appleGirisiBirakildi } from "@/lib/appleJeton";
-import type { GirisSaglayici } from "@/lib/nativeAuth";
+import type { GirisSaglayici } from "@/lib/girisMesaji";
 
 /** Elif Ba'nın yayın adresi. Supabase → Authentication → URL Configuration izin listesinde olmalı. */
 export const SITE = "https://elifmim.com";
@@ -61,14 +61,14 @@ export function girisDonusYolu(simdi = Date.now()): string | null {
  */
 async function saglayiciIleGiris(saglayici: GirisSaglayici, istemci?: OAuthIstemci, donusYolu?: string): Promise<string | null> {
   try {
-    // Hesap silinince Apple yetkisi geri alınsın: yalnız Apple dönüşündeki yenileme jetonu saklanır (`appleJeton.ts`).
-    if (saglayici === "apple") appleGirisiBasladi(); else appleGirisiBirakildi();
     girisDonusunuNotEt(donusYolu ?? `${window.location.pathname}${window.location.search}`);
     // Uygulama (Android, iOS): sistem tarayıcısında açılır, dönüşü `nativeAuth.ts` kurar (web yolu değişmez).
     if (!istemci && Capacitor.isNativePlatform()) {
       await (await import("@/lib/nativeAuth")).startNativeOAuth(saglayici);
       return null;
     }
+    // Web: yalnız Apple dönüşündeki yenileme jetonu saklanır (`appleJeton.ts`). Uygulamada sağlayıcı bekleyen giriş işaretindedir.
+    if (saglayici === "apple") appleGirisiBasladi(); else appleGirisiBirakildi();
     const sb = istemci ?? ((await import("@/integrations/supabase/client")).supabase as unknown as OAuthIstemci);
     const { error } = await sb.auth.signInWithOAuth({ provider: saglayici, options: { redirectTo: girisDonusAdresi() } });
     return error ? error.message : null;

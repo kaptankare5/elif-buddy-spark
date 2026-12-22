@@ -131,8 +131,8 @@ describe("Apple açıkken (iOS)", () => {
 
       // Dönüş metinsiz hata verirse ekran Apple'ı anar; düğme yeniden açılır.
       const { NATIVE_AUTH_EVENT } = await import("@/lib/nativeAuth");
-      act(() => { window.dispatchEvent(new CustomEvent(NATIVE_AUTH_EVENT, { detail: { ok: false } })); });
-      expect(bildirim.hatalar).toEqual(["Apple girişi tamamlanamadı."]);
+      act(() => { window.dispatchEvent(new CustomEvent(NATIVE_AUTH_EVENT, { detail: { ok: false, saglayici: "apple" } })); });
+      expect(bildirim.hatalar).toEqual(["Apple girişi tamamlanamadı. Lütfen yeniden deneyin."]);
       expect(apple()!.disabled).toBe(false);
     });
   }
@@ -149,7 +149,7 @@ describe("Apple açıkken (iOS)", () => {
     sb.giris.mockResolvedValueOnce({ data: { url: "" }, error: new Error("sağlayıcı kapalı") });
     fireEvent.click(apple()!);
     kapiyiGec();
-    await waitFor(() => expect(bildirim.hatalar).toEqual(["Apple ile giriş açılamadı: sağlayıcı kapalı"]));
+    await waitFor(() => expect(bildirim.hatalar).toEqual(["Apple ile giriş açılamadı: Giriş sayfası açılamadı. Lütfen yeniden deneyin."]));
   });
 
   it("gizlilik metni Apple girişini ve saklanan anahtarı söyler", async () => {

@@ -1,60 +1,42 @@
-import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { Capacitor } from "@capacitor/core";
 
 /**
  * Capacitor (Android) donanım geri tuşunu yönetir.
  * - Ana sayfadaysa uygulamadan çıkar.
- * - Başka bir sayfadaysa tarayıcı geçmişinde bir adım geri gider,
- *   geçmiş yoksa ana sayfaya yönlendirir.
+ * - Başka bir sayfadaysa (oyun dahil, pencere açık olsa da) geçmişte bir adım geri gider: tarayıcının geri
+ *   tuşuyla aynı davranış; oyun sökülürken sonucunu kendisi yazar (`oyunSonucu.ts` → `cikistaYaz`).
+ * - Geri gidilecek geçmiş yoksa ana sayfaya götürür.
  *
- * @capacitor/app yüklü değilse sessizce devre dışı kalır (web modu).
+ * Dinleyici BİR KEZ kurulur: her sayfa değişiminde söküp takmak arada geri tuşunu Capacitor'un varsayılanına
+ * bırakıyordu. Web'de hiçbir şey yapmaz.
  */
 export const CapacitorBackHandler = () => {
   const navigate = useNavigate();
-  const location = useLocation();
+  const gitRef = useRef(navigate);
+  useEffect(() => { gitRef.current = navigate; }, [navigate]);
 
   useEffect(() => {
-    let cleanup: (() => void) | undefined;
-    let cancelled = false;
+    if (!Capacitor.isNativePlatform()) return;
+    let sokuldu = false;
+    let sok: (() => void) | undefined;
 
-    (async () => {
-      try {
-        // Sadece native (Capacitor) ortamda çalışsın
-        const w = window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } };
-        if (!w.Capacitor?.isNativePlatform?.()) return;
+    void (async () => {
+      const { App } = await import("@capacitor/app");
+      if (sokuldu) return;
+      const tutamac = await App.addListener("backButton", ({ canGoBack }) => {
+        const yol = window.location.pathname;
+        if (yol === "/" || yol === "") { void App.exitApp(); return; }
+        if (canGoBack) gitRef.current(-1);
+        else gitRef.current("/", { replace: true });
+      });
+      sok = () => { void tutamac.remove(); };
+      if (sokuldu) sok(); // kurulurken söküldü
+    })().catch((e) => console.warn("[Geri tuşu] dinleyici kurulamadı", e));
 
-        const pkg = ["@capacitor", "app"].join("/");
-        const dynImport = new Function("p", "return import(p)") as (p: string) => Promise<any>;
-        const mod: any = await dynImport(pkg).catch(() => null);
-        const App = mod?.App;
-        if (cancelled || !App) return;
-
-        const handle = await App.addListener("backButton", () => {
-          const path = window.location.pathname;
-          if (path === "/" || path === "") {
-            App.exitApp();
-            return;
-          }
-          if (window.history.length > 1) {
-            navigate(-1);
-          } else {
-            navigate("/", { replace: true });
-          }
-        });
-
-        cleanup = () => {
-          try { handle?.remove?.(); } catch { /* ignore */ }
-        };
-      } catch {
-        /* capacitor yok — yoksay */
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      cleanup?.();
-    };
-  }, [navigate, location.pathname]);
+    return () => { sokuldu = true; sok?.(); };
+  }, []);
 
   return null;
 };
