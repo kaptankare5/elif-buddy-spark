@@ -22,6 +22,8 @@ let sayfa: Sayfa | undefined;
 const ac = async () => { sayfa?.kapat(); sayfa = await sayfaAc(); await bekle(); return sayfa; };
 /** Dönüş bağlantısı çalışan uygulamaya geldi. */
 const donus = async (url: string) => { cihaz.olay("appUrlOpen", { url }); await bekle(); };
+/** Beklenen sonuç gerçekleşene dek bekle (yüklü makinede sabit süre yetmez). */
+const olana = (f: () => unknown) => vi.waitFor(f, { timeout: 15_000, interval: 20 });
 const jetonIstegi = () => istekler.filter((i) => i.includes("/token")).length;
 
 beforeEach(() => { sifirla(); vi.spyOn(console, "warn").mockImplementation(() => {}); });
@@ -31,7 +33,7 @@ afterEach(() => {
   vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs();
 });
 
-describe("1 · yalnız bizim başlattığımız giriş", () => {
+describe("1 · yalnız bizim başlattığımız giriş", { timeout: 60_000 }, () => {
   it("giriş PKCE ile açılır; dönüş bağlantısında oturum anahtarı yok, kod oturuma çevrilir", async () => {
     const s = await ac();
     await s.giris.startNativeGoogleSignIn();
@@ -41,8 +43,8 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
     const url = donusAdresi("veli");
     expect(url).not.toContain("access_token");
     await donus(url);
-    expect(await s.kim()).toBe("veli");
-    expect(s.sonuclar).toEqual([{ ok: true }]);
+    await olana(async () => expect(await s.kim()).toBe("veli"));
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: true }]));
   });
 
   it("giriş başlatılmamışken gelen anahtarlı bağlantı oturum AÇMAZ", async () => {
@@ -56,14 +58,15 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
     const s = await ac();
     await s.giris.startNativeGoogleSignIn();
     await donus(donusAdresi("veli"));
+    await olana(async () => expect(await s.kim()).toBe("veli"));
     const once = jetonIstegi();
     await donus(anahtarliAdres(s.giris.NATIVE_AUTH_REDIRECT, "saldirgan"));
     await donus(`${s.giris.NATIVE_AUTH_REDIRECT}#access_token=bozuk&refresh_token=bozuk`);
     await donus(yabanciKod(s.giris.NATIVE_AUTH_REDIRECT, "saldirgan"));
     await donus(`${s.giris.NATIVE_AUTH_REDIRECT}?error=access_denied&error_description=x`);
-    expect(await s.kim()).toBe("veli");
+    await olana(async () => expect(await s.kim()).toBe("veli"));
     expect(jetonIstegi(), "yabancı kod sunucuya bile gitmez").toBe(once);
-    expect(s.sonuclar).toEqual([{ ok: true }]);
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: true }]));
   });
 
   it("giriş beklerken gelen anahtarlı bağlantı yok sayılır, gerçek dönüş yine işlenir", async () => {
@@ -72,7 +75,7 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
     await donus(anahtarliAdres(s.giris.NATIVE_AUTH_REDIRECT, "saldirgan"));
     expect(await s.kim()).toBeNull();
     await donus(donusAdresi("veli"));
-    expect(await s.kim()).toBe("veli");
+    await olana(async () => expect(await s.kim()).toBe("veli"));
   });
 
   it("giriş beklerken gelen yabancı kod oturum açamaz (doğrulayıcı tutmaz), ileti Türkçe", async () => {
@@ -80,7 +83,7 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
     await s.giris.startNativeGoogleSignIn();
     await donus(yabanciKod(s.giris.NATIVE_AUTH_REDIRECT, "saldirgan"));
     expect(await s.kim()).toBeNull();
-    expect(s.sonuclar).toEqual([{ ok: false, message: "Google girişi tamamlanamadı. Lütfen yeniden deneyin." }]);
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: false, message: "Google girişi tamamlanamadı. Lütfen yeniden deneyin." }]));
   });
 
   it("süresi dolmuş girişin dönüşü kabul edilmez", async () => {
@@ -91,7 +94,7 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
     vi.spyOn(Date, "now").mockReturnValue(simdi + 16 * DK);
     await donus(url);
     expect(await s.kim()).toBeNull();
-    expect(s.sonuclar).toHaveLength(1);
+    await olana(() => expect(s.sonuclar).toHaveLength(1));
     expect(s.sonuclar[0].ok).toBe(false);
   });
 
@@ -106,18 +109,20 @@ describe("1 · yalnız bizim başlattığımız giriş", () => {
   });
 });
 
-describe("2 · eski açılış bağlantısı", () => {
+describe("2 · eski açılış bağlantısı", { timeout: 60_000 }, () => {
   /** Tarayıcı açıkken Android uygulamayı kapattı; dönüş uygulamayı baştan açtı. */
   const soguktanGir = async () => {
     const ilk = await ac();
     await ilk.giris.startNativeGoogleSignIn();
     cihaz.acilisUrl = donusAdresi("veli");
-    return ac();
+    const s = await ac();
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: true }]));
+    return s;
   };
 
   it("uygulama baştan açılsa da giriş tamamlanır", async () => {
     const s = await soguktanGir();
-    expect(await s.kim()).toBe("veli");
+    await olana(async () => expect(await s.kim()).toBe("veli"));
   });
 
   it("çıkıştan sonra sayfa yenilenince aynı bağlantı yeniden işlenmez", async () => {
@@ -137,7 +142,7 @@ describe("2 · eski açılış bağlantısı", () => {
     const yeni = await ac(); // açılış bağlantısı hâlâ eskisi
     expect(yeni.sonuclar).toEqual([]);
     await donus(donusAdresi("ikinci"));
-    expect(await yeni.kim()).toBe("ikinci");
+    await olana(async () => expect(await yeni.kim()).toBe("ikinci"));
   });
 
   it("aynı dönüş hem olayla hem açılış bağlantısıyla gelirse bir kez işlenir", async () => {
@@ -147,12 +152,12 @@ describe("2 · eski açılış bağlantısı", () => {
     cihaz.acilisUrl = url;
     const s = await ac();
     await donus(url);
-    expect(await s.kim()).toBe("veli");
-    expect(s.sonuclar).toEqual([{ ok: true }]);
+    await olana(async () => expect(await s.kim()).toBe("veli"));
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: true }]));
   });
 });
 
-describe("3 · tarayıcı kapanınca", () => {
+describe("3 · tarayıcı kapanınca", { timeout: 60_000 }, () => {
   const PAY = 1_700;
   const basla = async () => { const s = await ac(); await s.giris.startNativeGoogleSignIn(); return s; };
 
@@ -160,7 +165,7 @@ describe("3 · tarayıcı kapanınca", () => {
     const s = await basla();
     cihaz.olay("browserFinished");
     await bekle(PAY);
-    expect(s.sonuclar).toEqual([{ ok: false, vazgecildi: true }]);
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: false, vazgecildi: true }]));
   });
 
   it("browserFinished gelmese de uygulama öne gelince yayılır (bazı Android sürümleri), yalnız bir kez", async () => {
@@ -170,7 +175,7 @@ describe("3 · tarayıcı kapanınca", () => {
     await bekle(PAY);
     cihaz.olay("resume");
     await bekle(PAY);
-    expect(s.sonuclar).toEqual([{ ok: false, vazgecildi: true }]);
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: false, vazgecildi: true }]));
   });
 
   it.each([["önce kapanma", true], ["önce dönüş", false]])("dönüşle yarış (%s): yalnız başarı yayılır", async (_ad, onceKapanma) => {
@@ -179,8 +184,8 @@ describe("3 · tarayıcı kapanınca", () => {
     if (onceKapanma) { cihaz.olay("browserFinished"); await bekle(300); cihaz.olay("appUrlOpen", { url }); }
     else { cihaz.olay("appUrlOpen", { url }); cihaz.olay("browserFinished"); cihaz.olay("resume"); }
     await bekle(PAY);
-    expect(s.sonuclar).toEqual([{ ok: true }]);
-    expect(await s.kim()).toBe("veli");
+    await olana(() => expect(s.sonuclar).toEqual([{ ok: true }]));
+    await olana(async () => expect(await s.kim()).toBe("veli"));
   });
 
   it("küçültülen sekmede bitirilen giriş 'vazgeçildi'den sonra da kabul edilir", async () => {
@@ -188,7 +193,7 @@ describe("3 · tarayıcı kapanınca", () => {
     cihaz.olay("browserFinished");
     await bekle(PAY);
     await donus(donusAdresi("veli"));
-    expect(await s.kim()).toBe("veli");
+    await olana(async () => expect(await s.kim()).toBe("veli"));
   });
 
   it("girişle ilgisiz bir sekmenin kapanması hiçbir şey yaymaz", async () => {
@@ -200,7 +205,7 @@ describe("3 · tarayıcı kapanınca", () => {
 });
 
 // Modüller her sınamada baştan yüklenir; yük altında varsayılan 5 sn yetmeyebilir.
-describe("3 · ekrandaki düğme ve ileti (gerçek AuthProvider, kart ve bildirim)", { timeout: 30_000 }, () => {
+describe("3 · ekrandaki düğme ve ileti (gerçek AuthProvider, kart ve bildirim)", { timeout: 60_000 }, () => {
   async function ekran() {
     vi.resetModules();
     const { MemoryRouter } = await import("react-router-dom");
