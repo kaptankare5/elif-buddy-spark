@@ -487,3 +487,8 @@
   .buddy-arm-l, .buddy-arm-r, .alev-dis, .alev-orta, .alev-ic { animation: none; }
   .animate-sayi-cik, .animate-tik-gel { animation-duration: 0.01s; }
 }
+
+/* iPhone: resme uzun basınca "Fotoğraflara kaydet" menüsü çıkmasın (uygulamada fotoğraf izni yok) */
+img {
+  -webkit-touch-callout: none;
+}

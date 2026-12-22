@@ -34,6 +34,9 @@ workflows:
     scripts:
       - name: Paketleri kur
         script: npm ci --progress=false
+      - name: Apple girişi açık mı
+        script: |
+          if [ -z "$VITE_APPLE_GIRIS" ]; then echo "UYARI: VITE_APPLE_GIRIS boş, Apple ile giriş düğmesi görünmeyecek. TestFlight denemesi olur, App Store incelemesine GÖNDERME (Apple 4.8)."; fi
       - name: Web derlemesi ve iOS projesine kopyalama
         # vite build + npx cap sync ios (package.json → cap:ios)
         script: npm run cap:ios
