@@ -22,7 +22,7 @@ import { bekleyenKarar } from "@/lib/yerelSahip";
 import { ConfirmDestructive } from "@/components/ConfirmDestructive";
 import { ParentGate } from "@/components/ParentGate";
 import { toast } from "sonner";
-import { useTestUnlock, useDebugMode, useTestPanel, tryUnlockWithCode, closeTestPanel } from "@/lib/testUnlock";
+import { useTestUnlock, useDebugMode, useTestPanel, tryUnlockWithCode, closeTestPanel, testToolsEnabled } from "@/lib/testUnlock";
 import { KeyRound, Users, Ruler, Layers } from "lucide-react";
 import { useStudents, addStudent, removeStudent, switchStudent } from "@/lib/students";
 import { KarakterKartlari } from "@/components/KarakterSecimi";
@@ -134,6 +134,10 @@ const Settings = () => {
             </div>
           </Link>
 
+          {/* Ölçüm Modu ve Aktarım Deneyi araştırma araçlarıdır: mağaza paketinde görünmez, yalnız geliştirmede ve
+              `--mode internal` paketinde (Endless Mum'daki gibi; rotalar yine açılır, yalnız düğme yok). */}
+          {testToolsEnabled() && (
+            <>
           {/* Ölçüm Modu — çocuk hangi harf hallerini önceden biliyor? */}
           <Link
             to="/olcum"
@@ -163,6 +167,8 @@ const Settings = () => {
               </div>
             </div>
           </Link>
+            </>
+          )}
 
           {/* 🧒 KARAKTER — Mim ya da başörtülü Elif (lib/karakter.ts). İlk girişte ana sayfada sorulur,
               burada değişir. Harf Çiftliği ve ElifBa Koşusu bu seçimi kullanır; seviyeye dokunmaz. */}
@@ -445,8 +451,10 @@ const Settings = () => {
 
           {/* Test paneli — ⚠️ KİLİT ve DEBUG AYRI ANAHTARLAR (kullanıcı şartı):
               ikisi birlikteyken HUD'ı açmak isteyen veli bütün konuları da
-              açmış oluyor ve uygulamayı normal oyuncu gibi test edemiyordu. */}
-          <div className="rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
+              açmış oluyor ve uygulamayı normal oyuncu gibi test edemiyordu.
+              ⚠️ Mağaza paketinde GÖRÜNMEZ (`testToolsEnabled`, Endless Mum'da da böyle): orada kod hiç çalışmıyor,
+              kart yalnız "Kod yanlış" diyen ölü bir alan ve incelemeciye "test sürümü" izlenimi veriyordu. */}
+          {testToolsEnabled() && <div className="rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">
             <div className="flex items-center gap-3 mb-3">
               <KeyRound className="h-7 w-7 text-primary" />
               <div className="flex-1">
@@ -507,7 +515,7 @@ const Settings = () => {
                 </button>
               </div>
             )}
-          </div>
+          </div>}
 
           {/* Hoca Modu — cihazda öğrenci profilleri */}
           <div className="rounded-2xl bg-card p-4 shadow-card border-2 border-border/40">

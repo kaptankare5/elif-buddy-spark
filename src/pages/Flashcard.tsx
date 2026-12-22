@@ -279,7 +279,8 @@ const Flashcard = () => {
    */
   const ders = topic ? subjectOfTopic(topic.id) : undefined;
   if (!topic || !ders) return <Navigate to="/" replace />;
-  if (!isTopicUnlocked(topic.id)) return <Navigate to={`/ders/${ders.id}`} replace />;
+  // Elif Ba'da `/ders/...` rotası yok (Endless Mum'dan kalma): kilitli konu 404'e düşüyordu. Konu sayfası gibi ana sayfaya.
+  if (!isTopicUnlocked(topic.id)) return <Navigate to="/" replace />;
   /**
    * ⚠️ PRO KAPISI BURADA DA — konu sayfasıyla aynı kural. Konu sayfası kilitli
    * konuyu "büyüğüne göster"e çeviriyordu ama Flashcard adresi kilidi
@@ -289,7 +290,7 @@ const Flashcard = () => {
    */
   if (!isTopicFree(ders.id, topic.id)) {
     if (aboneYukleniyor && !isPremium) return <SayfaYukleniyor />;
-    if (!isPremium) return <Navigate to={`/ders/${ders.id}?kilitli=${topic.id}`} replace />;
+    if (!isPremium) return <Navigate to="/" replace />;
   }
   if (topic.noPractice) return <Navigate to={`/konu/${subjectId}/${topic.id}`} replace />;
 

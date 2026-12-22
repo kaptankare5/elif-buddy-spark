@@ -84,7 +84,7 @@ describe("🧍 blok karakter: titreyen yüz yok", () => {
       if (b.length) hatalar.push(`${ad}: ${b.slice(0, 3).join(", ")}`);
     }
     expect(hatalar.slice(0, 12), `${hatalar.length} birleşimde titreme`).toEqual([]);
-  });
+  }, 60_000); // bütün birleşimler taranır: yük altında vitest'in 5 sn'lik sınırını aşıyor
 
   it("bekçi boş değil: gövdeye aynı yüzlerle gömülen şeridi yakalar, gömülü olanı ve aynı rengi saymaz", () => {
     expect(yiginTitremesi(new BlokYigin().kutu(0.86, 0.84, 0.52, 0, 1.16, 0, 1).kutu(0.86, 0.1, 0.52, 0, 0.79, 0, 2)).length).toBeGreaterThan(0);

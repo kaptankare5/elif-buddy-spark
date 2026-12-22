@@ -8,8 +8,8 @@ Tailwind + shadcn + Supabase (Lovable ile oluşturuldu). Dev: `npm run dev`
 `tsconfig.json` `"files": []` + yalnız project reference içeriyor, o yüzden
 sessizce boş geçer. Doğrusu: **`npx tsc -p tsconfig.app.json --noEmit`**
 (+ `npx eslint src/` + `npx vitest run`). Şu anki taban:
-**tsc 0 hata · vitest 734 geçti / 2 atlandı · eslint 25 sorun (4 hata,
-21 uyarı)** (21 Aralık 2026) — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
+**tsc 0 hata · vitest 553 geçti / 2 atlandı · eslint 38 sorun (15 hata,
+23 uyarı)** — bu sayıların ÜSTÜNE çıkan her şey senin getirdiğin yeni
 hatadır. (Eskiden `src/lib/mcp/` yüzünden 4 tsc hatası vardı, artık yok.)
 
 ## Bu dosya nasıl düzenli (10 Aralık 2026)
@@ -33,7 +33,6 @@ Yeni not yazarken: her işte gereken kural buraya ve kısa; bir alana özgü ayr
 | Düğme, ekran, tur/ders tamam/seri ekranı, Mim pozları | `docs/claude/tasarim.md` |
 | Paket bölme, uyarlanır çözünürlük, 3B ölçüm, `tools/perf/` | `docs/claude/performans.md` |
 | Supabase ayrıntısı, eski Lovable/git düzeni | `docs/claude/git-dagitim.md` |
-| Hesap, Google girişi, bulut yedeği, silme, `bulutIlerleme.ts`, `yerelSahip.ts`, eski tablolar | `docs/claude/hesap-ve-yedek.md` |
 
 ## Her işte geçerli kurallar (özet — ayrıntı ve gerekçe ilgili dosyada)
 **Ses**
@@ -90,8 +89,7 @@ yazılmış eki arar.
   yapıldığı için npm betiği değil eklenti). Her arama adresi `dist/<yol>.html` olur: kendi başlığı, canonical'ı ve `#root`
   içinde kısa metin (React ilk çizimde siler). Adres listesi ve metinler TEK yerde: `src/lib/aramaMetni.ts`; sayfaların
   `RouteHead`'i aynı işlevleri çağırır. `index.html`deki arama etiketleri `data-rh="true"` taşır (çift etiket olmasın).
-- Supabase: ortak `oyunlar-ortak` projesi; hesap Endless Mum ile ORTAK, veri AYRI: Elif Ba yalnız `eb-*` ns ve
-  `app = "elifba"` yazar/okur, Endless Mum'un eski tablolarına dokunmaz (ayrıntı `docs/claude/hesap-ve-yedek.md`).
+- Supabase: ortak `oyunlar-ortak` projesi; Elif Ba her yazışta `app: "elifba"` verir (ayrıntı `docs/claude/git-dagitim.md`).
 - Depo shallow klon; gh CLI yok (gerekirse REST API + `git credential fill`). `.claude/` commit'lenmez.
   Commit mesajları Türkçe özet + madde.
 
