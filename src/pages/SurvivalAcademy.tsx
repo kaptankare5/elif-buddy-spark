@@ -52,8 +52,8 @@ export default function SurvivalAcademy() {
   const [tam, setTam] = useState(false);
   const [tamDestek, setTamDestek] = useState(yerelMi);
 
-  // 🧱 Elif Ba dolabındaki kıyafetin rengi Survival'ın karakterine geçer (`lib/survivalGorunus.ts`; yalnız renk, saç ve
-  // başlık asla): oyun açılırken ve dolap, karakter ya da öğrenci değişince yazılır; oyun `storage` olayıyla hemen giyer.
+  // 🧱 Elif Ba dolabındaki kıyafetin rengi Survival'ın karakterine geçer (`lib/survivalGorunus.ts`; Elif'te başörtüsü de,
+  // saç ve başlık asla): oyun açılırken ve dolap, karakter ya da öğrenci değişince yazılır; oyun `storage` olayıyla hemen giyer.
   useEffect(() => {
     survivalGorunusunuYaz();
     const olaylar = [DOLAP_OLAY, KARAKTER_OLAY, STUDENT_EVENT];

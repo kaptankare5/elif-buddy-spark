@@ -3,9 +3,10 @@
 // sözleşme: bu uygulama küçük bir JSON'u localStorage'a yazar, Survival açılışta ve `storage` olayıyla okur. Biçimin tek
 // tanımı Survival deposunda: `blok-dunyasi/docs/bulut-ilerleme.md` → "Ev sahibinin görünüşü".
 //
-// 🧕 HASSASİYET: Survival'ın karakter kurucusu başörtüsü çizemez. Bu yüzden Elif Ba YALNIZ kıyafet rengini yazar (üst →
-// tişört ve kol, alt → pantolon); saç, saç rengi, başlık ve sırt HİÇ yazılmaz. Survival da "elifba" kaydından yalnız bu iki
-// rengi alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
+// 🧕 HASSASİYET: çocuğun karakteri Elif ise kayda `karakter` yazılır ve Survival onu başörtülü, uzun kollu ve etekli çizer
+// (22 Aralık 2026; örtünün rengi dolapta giyilen örtüdür). Mim'de `karakter` YAZILMAZ: yalnız kıyafet rengi geçer (üst →
+// tişört ve kol, alt → pantolon). Saç, saç rengi, başlık ve sırt HİÇ yazılmaz. `karakter`i tanımayan eski Survival paketi alanı
+// görmezden gelir, iki renkli kısa saçlı kâşifi çizer. Survival "elifba" kaydından yalnız bunları alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
 // dolabı bu dosyaya hiç girmez (kullanıcının kesin kuralı: Elif Ba'da Endless Mum'un elbiseleri giyilmez).
 // İkinci kilit: kabuk oyunu `index.html?ev=elifba` ile açar; Survival bu işaretle "elifba" olmayan kaydı (aynı kökende
 // kalmış bir Endless Mum kaydı, ör. geliştirmede ikisi de localhost:8080) hiç okumaz, varsayılan karakterle açılır.
@@ -22,13 +23,18 @@ export interface SurvivalGorunusKaydi {
   ust: string;
   /** Pantolon (Elif'te eteğin rengi). */
   alt: string;
+  /** Yalnız Elif'te: başörtüsünün rengi ve giysinin biçimi ("omuz" = etekli elbise, "dolama" = uzun tunik ve şalvar). */
+  karakter?: { kim: "elif"; ortu: string; bicim: "omuz" | "dolama" };
 }
 
 const renk = (n: number) => "#" + (Math.max(0, Math.min(0xffffff, Math.floor(n))) >>> 0).toString(16).padStart(6, "0");
 
-/** Saf: oyunda görünen tanımdan Survival kaydı — yalnız iki kıyafet rengi. */
+/** Saf: oyunda görünen tanımdan Survival kaydı — iki kıyafet rengi, Elif'te (örtüsü olan tek karakter) bir de `karakter`. */
 export function survivalGorunusKaydi(t: PartiKarakterTanim): SurvivalGorunusKaydi {
-  return { v: 1, ev: "elifba", ust: renk(t.ust), alt: renk(t.alt) };
+  const k: SurvivalGorunusKaydi = { v: 1, ev: "elifba", ust: renk(t.ust), alt: renk(t.alt) };
+  // Dolapta Elif'in her kıyafeti etekli elbisedir (tunik/şalvar türü yok): biçim hep "omuz".
+  if (t.basortu !== undefined) k.karakter = { kim: "elif", ortu: renk(t.basortu), bicim: "omuz" };
+  return k;
 }
 
 /** Bu çocuğun Elif Ba dolabındaki kıyafetini Survival için yazar. Yazılamazsa sessiz geçer (Survival varsayılanla açılır). */

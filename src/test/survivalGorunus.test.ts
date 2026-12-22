@@ -1,5 +1,5 @@
 // 🧱 Survival'a görünüş ("Doğada Elifbâ") — davranış bekçisi. Elif Ba Survival için YALNIZ kendi dolabındaki kıyafetin iki
-// rengini yazar; saç, başlık, sırt hiçbir seçimde yazılmaz (Survival başörtüsü çizemez, açık saçlı kız çıkmasın) ve
+// rengini, Elif'te bir de başörtüsünü (`karakter`) yazar; Mim'de `karakter` yoktur. Saç, başlık, sırt hiçbir seçimde yazılmaz ve
 // Endless Mum'un dolap kaydı (aynı kökende dursa bile) hiçbir yoldan geçmez. Oyunun çağırdığı işlev çağrılır.
 import { describe, it, expect, beforeEach } from "vitest";
 import { ACILMA_ESIKLERI, dolapAnahtari, karakterParcalari, oyuncuGorunusu, type Karakter } from "@/lib/dolap";
@@ -12,11 +12,16 @@ const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 const karakterSec = (k: Karakter) => oyuncuGorunumYaz(k);
 const giy = (k: Karakter, secim: Record<string, string>) =>
   localStorage.setItem(dolapAnahtari(), JSON.stringify({ secim: { [k]: secim }, enCok: SON, gorulen: { kiz: 0, mim: 0 } }));
+/** Sözleşme (Survival `docs/bulut-ilerleme.md`): Mim'de dört alan, Elif'te bir de `karakter`; başka hiçbir alan yok. */
+const beklenen = (k: Karakter) => {
+  const t = oyuncuGorunusu(k);
+  return { v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt), ...(k === "kiz" ? { karakter: { kim: "elif", ortu: hex(t.basortu!), bicim: "omuz" } } : {}) };
+};
 
 beforeEach(() => localStorage.clear());
 
 describe("🧱 Survival'a görünüş (Elif Ba)", () => {
-  it("her karakterde, dolabın HER parçasıyla: yalnız v, ev, üst ve alt rengi yazılır", () => {
+  it("her karakterde, dolabın HER parçasıyla: yalnız v, ev, üst, alt; Elif'te başörtülü karakter, Mim'de yok", () => {
     for (const k of ["kiz", "mim"] as Karakter[]) {
       for (const p of karakterParcalari(k)) {
         localStorage.clear();
@@ -24,13 +29,25 @@ describe("🧱 Survival'a görünüş (Elif Ba)", () => {
         giy(k, { [p.tur]: p.id });
         survivalGorunusunuYaz();
         const r = kayit();
-        expect(Object.keys(r).sort()).toEqual(["alt", "ev", "ust", "v"]);
-        expect(r.ev).toBe("elifba");
-        const t = oyuncuGorunusu(k);
-        expect(r.ust).toBe(hex(t.ust));
-        expect(r.alt).toBe(hex(t.alt));
+        expect(r).toEqual(beklenen(k));
+        expect("karakter" in r).toBe(k === "kiz");
+        // giyilen örtünün rengi (varsayılan değil)
+        if (p.tur === "basortu") expect(r.karakter.ortu).toBe(hex(p.basortu!));
       }
     }
+  });
+
+  it("karakter Elif'ten Mim'e dönünce başörtüsü kayıttan silinir, Elif'e dönünce giydiği örtüyle gelir", () => {
+    giy("kiz", { basortu: "ortu-lacivert" });
+    karakterSec("kiz");
+    survivalGorunusunuYaz();
+    expect(kayit().karakter).toEqual({ kim: "elif", ortu: "#30479a", bicim: "omuz" });
+    karakterSec("mim");
+    survivalGorunusunuYaz();
+    expect(kayit()).not.toHaveProperty("karakter");
+    karakterSec("kiz");
+    survivalGorunusunuYaz();
+    expect(kayit().karakter.ortu).toBe("#30479a");
   });
 
   it("Endless Mum'un dolap kaydı aynı kökende dursa da hiçbir şey geçmez", () => {
@@ -39,8 +56,7 @@ describe("🧱 Survival'a görünüş (Elif Ba)", () => {
     for (const k of ["kiz", "mim"] as Karakter[]) {
       karakterSec(k);
       survivalGorunusunuYaz();
-      const t = oyuncuGorunusu(k);
-      expect(kayit()).toEqual({ v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt) });
+      expect(kayit()).toEqual(beklenen(k));
     }
   });
 
