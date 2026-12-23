@@ -34,7 +34,7 @@ import { gorevIlerlet, useGorevler, gorevMetni } from "@/lib/gorevler";
 import type { ContentItem } from "@/data/types";
 import { cn } from "@/lib/utils";
 import { oyuncuGorunumu, MIM_RENK, KIZ_RENK } from "@/lib/karakter";
-import { oyuncuGorunusu } from "@/lib/dolap";
+import { giyilenSecim, oyuncuGorunusu } from "@/lib/dolap";
 import { Volume2, Heart, Pause, Play } from "lucide-react";
 import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
@@ -507,14 +507,20 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
    * Zıplarken etek HAVALANMAZ (gövdeye bağlı, bacaklara değil).
    */
   const kiz = useMemo(() => oyuncuGorunumu() === "kiz", []);
-  /** 🧕 Dolapta tunikli takım giyiliyse o çizilir (uzun tunik + bol şalvar + dolama örtü); öbür elbiselerde görünüş sabittir. */
-  const tunik = useMemo(() => {
+  /**
+   * 🧕 Dolapta Elif'in üç hâlinden biri (ya da turkuaz tunik) giyiliyse o çizilir: `tunik` (şalvarlı ya da `uzun`: bileğe iner,
+   * şalvar yok; örtü dolama) ya da `etek` (lila üst + uzun etek). Öbür elbiselerde görünüş sabittir.
+   */
+  const { tunik, etek } = useMemo(() => {
     const t = kiz ? oyuncuGorunusu("kiz") : null;
     const css = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-    return t?.tunik ? { ust: css(t.ust), alt: css(t.alt), ortu: css(t.basortu!) } : null;
+    const r = t && { ust: css(t.ust), alt: css(t.alt), ortu: css(t.basortu!), uzun: !!t.uzunTunik };
+    return { tunik: t?.tunik ? r : null, etek: t && giyilenSecim("kiz").kiyafet === "elif-etek-lila" ? r : null };
   }, [kiz]);
-  const ortuRengi = tunik?.ortu ?? KIZ_RENK.basortu;
-  const kolRengi = tunik?.ust ?? MIM_RENK.gomlek;
+  const giysi = tunik ?? etek;
+  const ortuRengi = giysi?.ortu ?? KIZ_RENK.basortu;
+  const kolRengi = giysi?.ust ?? MIM_RENK.gomlek;
+  const salvar = !!tunik && !tunik.uzun;
   const salinim = kiz ? ETEK_SALINIM : 1;
 
   /**
@@ -605,7 +611,7 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
           {/* Gövde: Mim'de sırtı zümrüt yelek, Elif'te krem üst (etek ve örtü aşağıda) */}
           <mesh position={[0, 1.0, 0]}>
             <capsuleGeometry args={[0.3, 0.5, 4, 12]} />
-            <meshLambertMaterial color={kiz ? tunik?.ust ?? KIZ_RENK.gomlek : MIM_RENK.yelek} />
+            <meshLambertMaterial color={kiz ? giysi?.ust ?? KIZ_RENK.gomlek : MIM_RENK.yelek} />
           </mesh>
           <mesh position={[0, 1.72, 0]}>
             <sphereGeometry args={[0.26, 14, 12]} />
@@ -622,23 +628,24 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
                 <cylinderGeometry args={[0.22, 0.43, 0.42, 16, 1, true]} />
                 <meshLambertMaterial color={ortuRengi} side={THREE.DoubleSide} />
               </mesh>
-              {tunik ? (
-                <>
-                  {/* Dizin altına inen tunik (altından bol şalvar görünür) + örtünün öne düşen ucu */}
-                  <mesh position={[0, 0.62, 0]}>
-                    <cylinderGeometry args={[0.31, 0.46, 0.52, 18, 1, true]} />
-                    <meshLambertMaterial color={tunik.ust} side={THREE.DoubleSide} />
-                  </mesh>
-                  <mesh position={[-0.13, 1.15, -0.33]} rotation-x={-0.08}>
-                    <boxGeometry args={[0.18, 0.46, 0.1]} />
-                    <meshLambertMaterial color={tunik.ortu} />
-                  </mesh>
-                </>
+              {tunik && (
+                /* Dolama örtünün öne düşen ucu */
+                <mesh position={[-0.13, 1.15, -0.33]} rotation-x={-0.08}>
+                  <boxGeometry args={[0.18, 0.46, 0.1]} />
+                  <meshLambertMaterial color={tunik.ortu} />
+                </mesh>
+              )}
+              {tunik && salvar ? (
+                /* Dizin altına inen tunik (altından bol şalvar görünür) */
+                <mesh position={[0, 0.62, 0]}>
+                  <cylinderGeometry args={[0.31, 0.46, 0.52, 18, 1, true]} />
+                  <meshLambertMaterial color={tunik.ust} side={THREE.DoubleSide} />
+                </mesh>
               ) : (
-                /* Bol, bileğe inen çan etek — bacaklar içinde kalır */
+                /* Bol, bileğe inen çan etek (uzun tunikte tuniğin renginde) — bacaklar içinde kalır */
                 <mesh position={[0, 0.49, 0]}>
                   <cylinderGeometry args={[0.31, 0.5, 0.74, 18, 1, true]} />
-                  <meshLambertMaterial color={KIZ_RENK.elbise} side={THREE.DoubleSide} />
+                  <meshLambertMaterial color={tunik?.ust ?? etek?.alt ?? KIZ_RENK.elbise} side={THREE.DoubleSide} />
                 </mesh>
               )}
             </>
@@ -687,8 +694,8 @@ function Player({ sim }: { sim: React.MutableRefObject<Sim> }) {
           {[legL, legR].map((ref, i) => (
             <group key={i} ref={ref} position={[i === 0 ? -0.15 : 0.15, 0.62, 0]}>
               <mesh position={[0, -0.26, 0]}>
-                <boxGeometry args={tunik ? [0.27, 0.5, 0.28] : [kiz ? 0.14 : 0.17, 0.5, kiz ? 0.15 : 0.2]} />
-                <meshLambertMaterial color={kiz ? tunik?.alt ?? KIZ_RENK.elbise : MIM_RENK.pantolon} />
+                <boxGeometry args={salvar ? [0.27, 0.5, 0.28] : [kiz ? 0.14 : 0.17, 0.5, kiz ? 0.15 : 0.2]} />
+                <meshLambertMaterial color={kiz ? giysi?.alt ?? KIZ_RENK.elbise : MIM_RENK.pantolon} />
               </mesh>
               <mesh position={[0, -0.54, -0.03]}>
                 <boxGeometry args={[0.18, 0.08, 0.26]} />

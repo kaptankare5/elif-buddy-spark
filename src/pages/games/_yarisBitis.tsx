@@ -22,7 +22,7 @@ export function YarisBitis({ sira, baslik, altBaslik, dogru, yanlis, kahraman, n
   altBaslik: string;
   dogru: number;
   yanlis: number;
-  /** Maskotun (Mim) yerine çizilecek kahraman (Parti'de oyuncu Elif'i seçtiyse Elif). */
+  /** Maskotun (Mim) yerine çizilecek kahraman (oyuncu Elif'i seçtiyse Elif, `_bitisElifi.tsx`). */
   kahraman?: ReactNode;
   /** Bahçe/yarın teşviki satırı. */
   not?: ReactNode;

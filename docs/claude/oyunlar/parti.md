@@ -84,10 +84,14 @@
     anı yazılmış YA DA seviye 3+; yanlışla seviyesi inen kart sayılmaya devam eder, Veli Paneli'nin "Öğrenilen"
     kutusundan farkı bu); giymek BEDAVA, dokununca giyilir. Kıyafet ve örtü renkleri tenden (ve örtü saçtan) uzak. 🧕 Elif'te saç/saç rengi/şapka sekmesi yok, başörtüsü rengi
     var; Mim'de yalnız kısa saç, doğal renk, takke ve kasket. Kulaklık, pelerin, forma numarası yok. Dolaba girmemiş
-    çocuk dolaptan önceki görünüşün aynısıyla koşar. Oyuncu bir bota iki bölgeden (baş, gövde, alt) benzerse o botun
+    Mim dolaptan önceki görünüşüyle, Elif uzun tunikle koşar. Oyuncu bir bota iki bölgeden (baş, gövde, alt) benzerse o botun
     o bölgeleri boyanır; Elif varsayılandan farklı bir örtüyü bir rakip kızın örtüsüne yakın seçerse o kızın örtüsü
     (yalnız rengi) değişir (`partiBotlariAyir`; varsayılanda kadro aynı). Bekçi `dolap.test.ts`. DEV: `?karakter=mim|kiz`,
     `?ogrenilen=N`, `?dokum=1` (bütün parçalar).
+  - 🧕 **ELİF'İN ÜÇ HÂLİ (kullanıcı, 23 Aralık 2026: *"İstersen 3 de olsun … İstediğini seçsin"*)**: uzun tunik (açılış, bileğe
+    iner, pantolon yok), şalvarlı tunik, uzun etek; hepsi baştan açık. Eski kayıtta (sürümsüz) kıyafeti yazmayan ama dolabını
+    açmış Elif yeşil elbisede kalır (`dolapKaydiCoz`). Küp Macerası paketi dolabın KOPYASIYLA derlenir (`macera-yeni`,
+    `src/blok/elifba/`): kıyafet değişince orada da yenile ve paketi derle. Bekçiler `dolap.test.ts`, `ortunme.test.ts`.
   - Diğer tuzaklar: kamera oyuncunun ~17 birim gerisinde → geçilen kapı
     gizlenmeli, kameraya yakın yarışmacı `visible=false`; çekiç direği pivotun
     çocuğu OLMAYACAK (yoksa çekiçle döner); yüz düzlemi kapsülün DIŞINDA ve

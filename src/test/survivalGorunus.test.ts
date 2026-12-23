@@ -11,11 +11,15 @@ const kayit = () => JSON.parse(localStorage.getItem(SURVIVAL_GORUNUS_ANAHTARI) ?
 const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
 const karakterSec = (k: Karakter) => oyuncuGorunumYaz(k);
 const giy = (k: Karakter, secim: Record<string, string>) =>
-  localStorage.setItem(dolapAnahtari(), JSON.stringify({ secim: { [k]: secim }, enCok: SON, gorulen: { kiz: 0, mim: 0 } }));
+  localStorage.setItem(dolapAnahtari(), JSON.stringify({ secim: { [k]: secim }, enCok: SON, gorulen: { kiz: 0, mim: 0 }, surum: 2 }));
 /** Sözleşme (Survival `docs/bulut-ilerleme.md`): Mim'de dört alan, Elif'te bir de `karakter`; başka hiçbir alan yok. */
-const beklenen = (k: Karakter, bicim: "omuz" | "dolama" = "omuz") => {
+const HAL: Record<string, [string, string]> = {
+  "elif-uzun-tunik": ["dolama", "uzunTunik"], "elif-tunik-lila": ["dolama", "salvar"], "elif-tunik-turkuaz": ["dolama", "salvar"],
+};
+const beklenen = (k: Karakter, kiyafet = "elif-uzun-tunik") => {
+  const [bicim, giysi] = HAL[kiyafet] ?? ["omuz", "etek"];
   const t = oyuncuGorunusu(k);
-  return { v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt), ...(k === "kiz" ? { karakter: { kim: "elif", ortu: hex(t.basortu!), bicim } } : {}) };
+  return { v: 1, ev: "elifba", ust: hex(t.ust), alt: hex(t.alt), ...(k === "kiz" ? { karakter: { kim: "elif", ortu: hex(t.basortu!), bicim, giysi } } : {}) };
 };
 
 beforeEach(() => localStorage.clear());
@@ -29,8 +33,8 @@ describe("🧱 Survival'a görünüş (Elif Ba)", () => {
         giy(k, { [p.tur]: p.id });
         survivalGorunusunuYaz();
         const r = kayit();
-        // Uzun tunik + şalvar takımı Survival'da da "dolama"dır; öbür her parça etekli elbise ("omuz").
-        expect(r).toEqual(beklenen(k, p.id.startsWith("elif-tunik-") ? "dolama" : "omuz"));
+        // Üç hâl ayrı ayrı taşınır: uzun tunik, şalvarlı tunik, etek (öbür elbiseler de etekli).
+        expect(r).toEqual(beklenen(k, p.tur === "kiyafet" ? p.id : undefined));
         expect("karakter" in r).toBe(k === "kiz");
         // giyilen örtünün rengi (varsayılan değil)
         if (p.tur === "basortu") expect(r.karakter.ortu).toBe(hex(p.basortu!));
@@ -39,10 +43,10 @@ describe("🧱 Survival'a görünüş (Elif Ba)", () => {
   });
 
   it("karakter Elif'ten Mim'e dönünce başörtüsü kayıttan silinir, Elif'e dönünce giydiği örtüyle gelir", () => {
-    giy("kiz", { basortu: "ortu-lacivert" });
+    giy("kiz", { basortu: "ortu-lacivert", kiyafet: "elif-etek-lila" });
     karakterSec("kiz");
     survivalGorunusunuYaz();
-    expect(kayit().karakter).toEqual({ kim: "elif", ortu: "#30479a", bicim: "omuz" });
+    expect(kayit().karakter).toEqual({ kim: "elif", ortu: "#30479a", bicim: "omuz", giysi: "etek" });
     karakterSec("mim");
     survivalGorunusunuYaz();
     expect(kayit()).not.toHaveProperty("karakter");

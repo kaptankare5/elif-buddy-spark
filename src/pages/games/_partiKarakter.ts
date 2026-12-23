@@ -28,6 +28,7 @@
 //   (`bacakSalinim`, ElifBa Koşusu'ndaki `ETEK_SALINIM` ile aynı fikir): ayak eteği delmez, ayakkabı ucu görünür.
 // · `tunik` verilen karakterde (22 Aralık 2026, kullanıcı görünüşü beğendi) `ust` renginde uzun tunik dizin altına iner,
 //   altından `alt` renginde BOL ŞALVAR bileğe kadar iner (ayakkabıya girer); örtü DOLAMADIR: bir ucu öne düşer.
+//   `uzunTunik` ile tunik bileğe iner, şalvar yoktur (Elif'in açılış kıyafeti, 23 Aralık 2026).
 //   Bekçi `ortunme.test.ts` (her duruşta, her yönden görünen ten yalnız yüz ve el).
 import * as THREE from "three";
 import { BlokYigin, blokMalzeme, ton } from "./_partiBlok";
@@ -60,7 +61,7 @@ export interface PartiKarakterTanim {
   etek?: boolean;
   /** Dizin altına inen uzun tunik (`ust`) + bileğe kadar bol şalvar (`alt`); başörtüsü dolama biçiminde çizilir. */
   tunik?: boolean;
-  /** SEÇENEK (22 Aralık 2026, kullanıcı resimden seçecek): `tunik` ile birlikte tunik bileğe iner, şalvar görünmez; `alt` = `ust` verilir. */
+  /** `tunik` ile birlikte: tunik bileğe iner, şalvar çizilmez; `alt` (bacak) etek ucunun koyu tonunda verilir. */
   uzunTunik?: boolean;
   /** Gövdeyi saran yelek; önü açık, altındaki `ust` görünür. */
   yelek?: number;
@@ -107,7 +108,9 @@ type Birak = <T extends { dispose(): void }>(x: T) => T;
 export interface PartiKarakterOrtak {
   blokMat: THREE.MeshLambertMaterial;
   bacakGeo: THREE.BufferGeometry;
-  /** Tunikli karakterin bacağı: aşağı doğru bollaşan, bilekte toplanan şalvar. */
+  /** Bileğe inen eteğin (ya da uzun tuniğin) içindeki bacak: ince, en geniş adımda ve frende bile eteği delmez. */
+  etekBacakGeo: THREE.BufferGeometry;
+  /** Şalvarlı tuniğin bacağı: aşağı doğru bollaşan, bilekte toplanan şalvar. */
   salvarGeo: THREE.BufferGeometry;
   ayakGeo: THREE.BufferGeometry;
   golgeGeo: THREE.BufferGeometry;
@@ -129,6 +132,7 @@ export function partiKarakterOrtak(birak: Birak): PartiKarakterOrtak {
     blokMat: birak(blokMalzeme()),
     // Bacak eklemden AŞAĞI sarkar (eklem = yerel sıfır).
     bacakGeo: birak(new THREE.BoxGeometry(0.34, 0.56, 0.38).translate(0, -0.28, 0).scale(OLCEK, OLCEK, OLCEK)),
+    etekBacakGeo: birak(new THREE.BoxGeometry(0.34, 0.56, 0.24).translate(0, -0.28, 0).scale(OLCEK, OLCEK, OLCEK)),
     salvarGeo: birak(salvarGeo()),
     // Ayakkabı: burnu ileri (−Z) taşar.
     ayakGeo: birak(new THREE.BoxGeometry(0.4, 0.22, 0.56).translate(0, -0.65, -0.07).scale(OLCEK, OLCEK, OLCEK)),
@@ -188,7 +192,7 @@ function govdeGeo(t: PartiKarakterTanim, oturan = false): THREE.BufferGeometry {
     K(1.14, 0.12, 0.84, 0, 0.22, 0, t.alt);
   }
   if (t.tunik && t.uzunTunik && !oturan) {
-    // Bileğe inen uzun tunik (seçenek): etekle aynı üç kat, pantolon ve şalvar hiç görünmez; bacak aynı renkte, eteğin içinde kalır.
+    // Bileğe inen uzun tunik: etekle aynı üç kat, pantolon ve şalvar hiç görünmez; bacak aynı renkte, eteğin içinde kalır.
     K(0.92, 0.32, 0.62, 0, 0.66, 0, t.ust);
     K(1.04, 0.26, 0.74, 0, 0.39, 0, t.ust);
     K(1.14, 0.12, 0.84, 0, 0.22, 0, ton(t.ust, 0.86));             // etek ucu (koyu kenar)
@@ -275,7 +279,7 @@ function govdeGeo(t: PartiKarakterTanim, oturan = false): THREE.BufferGeometry {
     K(1.14, 1.08, 0.12, 0, 2.06, BAS_DER + 0.06, B);              // ense (kameranın gördüğü yüz)
     for (const s of [-1, 1]) {
       K(0.1, 1.08, 1.02, s * (BAS_YARI + 0.05), 2.06, 0.02, B);   // yanlar
-      K(0.1, 0.9, 0.08, s * (cy - 0.05), 2.02, onO, B2);           // yüzün yan çerçevesi
+      K(0.1, 0.692, 0.08, s * (cy - 0.05), 2.035, onO, B2);        // yüzün yan çerçevesi: alınla çene arası (üst üste binince önden silik çizgi)
     }
     K(cy * 2, 0.16, 0.08, 0, 2.46, onO, B2);                     // alın (saç çizgisini örter)
     K(cy * 2, 0.14, 0.08, 0, 1.62, onO, B2);                     // çene altı
@@ -407,13 +411,18 @@ export function partiKarakterKur(t: PartiKarakterTanim, o: {
 
   // ⚠️ AYAKLARA AYRI MALZEME: çamur yalnız ayakkabıya ve paçaya bulaşır;
   // gövdenin köşe renkli malzemesi karartılırsa bütün karakter kararırdı.
-  const ayakMat = birak(new THREE.MeshLambertMaterial({ color: t.ayakkabi }));
-  const ayakDeriMat = birak(new THREE.MeshLambertMaterial({ color: t.alt }));
+  // ⚠️ `polygonOffset`: bacağın kameraya dik yan yüzü, önündeki eteğin/tuniğin içinden silik dikey çizgi olarak sızıyordu
+  // (kullanıcının resminde göründü, 23 Aralık 2026); eğimi kadar geri itilir.
+  const geride = { polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 1 };
+  const ayakMat = birak(new THREE.MeshLambertMaterial({ color: t.ayakkabi, ...geride }));
+  const ayakDeriMat = birak(new THREE.MeshLambertMaterial({ color: t.alt, ...geride }));
+  const uzunEtek = t.etek || t.uzunTunik;           // oturanda kucak eteği bacağa göre ölçülür: dolgun bacak kalır
+  const bacakGeo = t.tunik && !t.uzunTunik ? ortak.salvarGeo : uzunEtek && !o.oturan ? ortak.etekBacakGeo : ortak.bacakGeo;
   const legs: THREE.Object3D[] = [];
   for (const s of [-1, 1]) {
     const l = new THREE.Group();
     l.position.set(s * 0.21 * OLCEK, KALCA_Y * OLCEK, 0);
-    l.add(new THREE.Mesh(t.tunik && !t.uzunTunik ? ortak.salvarGeo : ortak.bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
+    l.add(new THREE.Mesh(bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
     group.add(l);
     legs.push(l);
   }

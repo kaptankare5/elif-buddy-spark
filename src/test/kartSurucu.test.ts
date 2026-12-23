@@ -30,7 +30,7 @@ const TANIMLAR: Array<[string, PartiKarakterTanim]> = KARAKTERLER.flatMap((c) =>
 ]);
 /**
  * Çarpışma taraması için giyimler: TANIMLAR + biçimi değiştiren parçaların bütün birleşimleri. Mim: her saç × başlık
- * (takke, yok, kasket) × her sırt × yelekli/yeleksiz; Elif (başörtüsü + kucak eteği; etekli ve tunikli): her sırt (göğüsteki çanta askısı).
+ * (takke, yok, kasket) × her sırt × yelekli/yeleksiz; Elif (başörtüsü + kucak eteği; etekli, uzun tunikli, şalvarlı): her sırt (göğüsteki çanta askısı).
  * Renk değiştiren parçalar (örtü ve saç rengi, öteki kıyafetler) biçimi değiştirmez, TANIMLAR'da birer kez var.
  */
 const SIRTLAR = DOLAP.filter((p) => p.tur === "sirt").map((p) => p.id);
@@ -41,7 +41,7 @@ const GIYIMLER: Array<[string, PartiKarakterTanim]> = [
       const s: DolapSecim = { sac: sac.id, baslik, sirt, kiyafet };
       return [`mim ${sac.id} ${baslik} ${sirt} ${kiyafet}`, gorunusTanimi(s, "mim")] as [string, PartiKarakterTanim];
     })))),
-  ...SIRTLAR.flatMap((sirt) => ["elif-yesil", "elif-tunik-lila"].map((kiyafet) =>
+  ...SIRTLAR.flatMap((sirt) => ["elif-yesil", "elif-uzun-tunik", "elif-tunik-lila"].map((kiyafet) =>
     [`kiz ${kiyafet} ${sirt}`, gorunusTanimi({ sirt, kiyafet }, "kiz")] as [string, PartiKarakterTanim])),
 ];
 
@@ -322,7 +322,7 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
       expect(oyuncuKarakteri()).toEqual(oyuncuGorunusu("kiz"));
       expect(oyuncuKarakteri().basortu).toBe(DOLAP.find((p) => p.id === "ortu-mint")!.basortu);
       expect(oyuncuKarakteri().sac, "Elif'in saçı çizilmez").toBeUndefined();
-      expect(oyuncuKarakteri().etek).toBe(true);
+      expect(oyuncuKarakteri().uzunTunik).toBe(true);
       oyuncuGorunumYaz("mim");
       dolapGiy({ baslik: "baslik-yok" }, "mim");
       expect(oyuncuKarakteri()).toEqual(oyuncuGorunusu("mim"));
@@ -339,8 +339,8 @@ describe("🏎️ oyuncunun sürücüsü dolaptaki çocuk", () => {
       const kutular = geoSekli(geo).kutular.filter(hizaliMi);
       // Kucak boyunca (kalçanın önünden dizlere) ortadaki dikey çizgi: üstünde bir blok olmalı (yoksa iki bacak
       // pantolon gibi ayrı görünür). Bacakların arasında 0.1 birimlik boşluk var.
-      // Tunik dizin altında biter (ötesi iki bol şalvar paçası): son ölçü onda biraz geride.
-      for (const z of [KOLTUK.z + 0.2, KOLTUK.z + 0.4, KOLTUK.z + (t.tunik ? 0.5 : 0.6)]) {
+      // Şalvarlı tunik dizin altında biter (ötesi iki bol şalvar paçası): son ölçü onda biraz geride.
+      for (const z of [KOLTUK.z + 0.2, KOLTUK.z + 0.4, KOLTUK.z + (t.tunik && !t.uzunTunik ? 0.5 : 0.6)]) {
         const ust = kutular.filter((k) => k.min[0] < 0 && k.max[0] > 0 && k.min[2] < z && k.max[2] > z && k.max[1] < KOLTUK.y + 0.6);
         expect(ust.length, `${ad}: z ${z.toFixed(2)}'de bacakların arası açık`).toBeGreaterThan(0);
       }

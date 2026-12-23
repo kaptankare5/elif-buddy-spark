@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { gorunusTanimi, karakterParcalari } from "@/lib/dolap";
-import { ciftlikElifi } from "@/pages/games/_ciftlikSahne";
+import { ciftlikElifi, kucakAyarla } from "@/pages/games/_ciftlikSahne";
 import { partiKarakterKur, partiKarakterOrtak, KARAKTER_GOVDE_Y, type PartiKarakter, type PartiKarakterTanim } from "@/pages/games/_partiKarakter";
 import { surucuGeometrisi } from "@/pages/games/_kartSurucu";
 import { PARTI_BOTLAR } from "@/pages/games/_partiKadro";
@@ -149,6 +149,7 @@ function ciftlikIhlalleri(tanim: PartiKarakterTanim, bacak: number, boz?: (m: Re
   const m = ciftlikElifi(tanim, yuz);
   boz?.(m);
   m.bacaklar[0].rotation.x = bacak; m.bacaklar[1].rotation.x = bacak < -1 ? bacak : -bacak;   // < −1: oturuyor / atta
+  kucakAyarla(m, bacak < -1);
   m.kolSol!.rotation.x = -bacak * 0.85; m.kolSag!.rotation.x = bacak * 0.85;
   m.govde.updateMatrixWorld(true);
   const tenRengi = new THREE.Color("#fcd9b8").getHex();
@@ -180,7 +181,7 @@ function ciftlikIhlalleri(tanim: PartiKarakterTanim, bacak: number, boz?: (m: Re
 
 describe("🧕 örtünme: her duruşta, her yönden", () => {
   it("görünen ten yalnız yüz ve el (duran, koşan, zıplayan, takla atan)", () => {
-    expect(KIZLAR.filter(([, t]) => t.tunik).length, "tunikli takımlar taranmıyor").toBe(4);
+    expect(KIZLAR.filter(([, t]) => t.tunik).length, "tunikli takımlar taranmıyor").toBe(6);
     const hatalar = KIZLAR.flatMap(([ad, t]) => Object.entries(DURUSLAR).flatMap(([d, f]) => ihlaller(t, f).map((x) => `${ad} · ${d}: ${x}`)));
     expect(hatalar.slice(0, 12)).toEqual([]);
   }, 240_000);
@@ -200,15 +201,15 @@ describe("🧕 örtünme: her duruşta, her yönden", () => {
   }, 120_000);
 
   it("Küp Macerası'nın duruşları: görünen ten yalnız yüz ve el; paketteki dolap Elif'in bütün kıyafetlerini tanır", () => {
-    // Biçim ikidir (etekli, tunikli), çantalı ve çantasız; renk örtünmeyi değiştirmez.
-    const hatalar = KIZLAR.filter(([ad]) => /^elif-(yesil|tunik-lila) /.test(ad)).flatMap(([ad, t]) =>
+    // Biçim üçtür (uzun tunik, şalvarlı tunik, etek), çantalı ve çantasız; renk örtünmeyi değiştirmez.
+    const hatalar = KIZLAR.filter(([ad]) => /^elif-(uzun-tunik|tunik-lila|etek-lila) /.test(ad)).flatMap(([ad, t]) =>
       Object.entries(MACERA_POZ).flatMap(([d, h]) => ihlaller(t, maceraDurusu(h)).map((x) => `${ad} · ${d}: ${x}`)));
     expect(hatalar.slice(0, 12)).toEqual([]);
     // Paket ayrı depoda dolabın KOPYASIYLA derlenir: yeni kıyafet orada yoksa Elif varsayılan elbiseye döner.
     const dir = join(__dirname, "../../public/games/macera/assets");
     const paket = readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
     for (const p of karakterParcalari("kiz").filter((x) => x.tur === "kiyafet" || x.tur === "basortu")) expect(paket.includes(p.id), `${p.id} pakette yok`).toBe(true);
-    expect(paket).toMatch(/\.tunik\?\w+\.salvarGeo:\w+\.bacakGeo/);
+    expect(paket).toMatch(/\.tunik&&!\w+\.uzunTunik\?\w+\.salvarGeo:/);
   }, 240_000);
 
   it("Harf Çiftliği: dolaptaki her kıyafette (yürürken, koşarken, otururken, atta) görünen ten yalnız yüz ve el; örtü ve kıyafet renkleri dolaptan", () => {
@@ -224,10 +225,48 @@ describe("🧕 örtünme: her duruşta, her yönden", () => {
     // Koşunun en geniş adımında (0.8 rad × çarpan) şalvarın önü tuniğin ucundan içeride kalır.
     const aci = 0.8 * m.bacakSalinim!;
     expect(0.2 * Math.tan(aci) + 0.12 / Math.cos(aci)).toBeLessThan(0.22);
+    // Otururken (masada, atta) kucak eteği iki bacağın arasını kapatır; ayaktayken gizli.
+    for (const id of ["elif-uzun-tunik", "elif-tunik-lila", "elif-etek-lila"]) {
+      const e = ciftlikElifi(gorunusTanimi({ kiyafet: id }, "kiz"), new THREE.MeshLambertMaterial());
+      expect(e.kucak!.visible, id).toBe(false);
+      for (const aci of [-1.2, -1.45]) {
+        for (const b of e.bacaklar) b.rotation.x = aci;
+        kucakAyarla(e, true);
+        expect(e.kucak!.visible).toBe(true);
+        const k = new THREE.Box3().setFromObject(e.kucak!), B = new THREE.Box3();
+        for (const b of e.bacaklar) B.union(new THREE.Box3().setFromObject(b.children[0]));
+        expect(k.min.x < B.min.x && k.max.x > B.max.x && k.max.y >= B.max.y, `${id} ${aci}`).toBe(true);
+      }
+    }
     // Bozunca düşer: örtüsüz baş, kısa paça.
     expect(ciftlikIhlalleri(tunikli, 0, (x) => { for (const c of x.kafa!.children.slice(1)) c.visible = false; }).join()).toContain("ten görünüyor");
     expect(ciftlikIhlalleri(tunikli, 0, (x) => { const b = x.bacaklar[0]; b.remove(b.children[1]); }).join()).toContain("paça ile ayakkabı arası açık");
   }, 120_000);
+
+  it("uzun tunik ve uzun etek: koşarken, zıplarken bacak eteğin içinde; otururken kucaktan bileğe tek parça örtülü", () => {
+    for (const id of ["elif-uzun-tunik", "elif-etek-lila"]) {
+      const t = gorunusTanimi({ kiyafet: id }, "kiz");
+      const duruslar = { ...Object.fromEntries(Object.entries(DURUSLAR).filter(([d]) => !d.startsWith("takla"))), ...Object.fromEntries(Object.entries(MACERA_POZ).map(([d, h]) => [d, maceraDurusu(h)])) };
+      for (const [d, f] of Object.entries(duruslar)) {
+        const k = partiKarakterKur(t, { ortak, birak });
+        k.golge.visible = false;
+        k.ayakDeriMat.color.setHex(TEN);            // bacak ayrı renk: görünen her noktası bulunur
+        f(k);
+        const U = ucgenler(k.group, (o) => (o.parent === k.body ? "govde" : "uzuv"));
+        // Eteğin ucu (gövdenin yerelinde 0.16): bacak yalnız bunun altından görünebilir.
+        const ust = gorunenTen(U).map(({ p }) => (k.body.worldToLocal(p.clone()).y + KARAKTER_GOVDE_Y) / O).filter((y) => y > 0.17);
+        expect(ust, `${id} · ${d}`).toEqual([]);
+      }
+      // Oturan: bacak renginden görünen her nokta bileğin son payında (kucak eteğinin ucu ile ayakkabı arası).
+      const { geo } = surucuGeometrisi({ ...t, alt: TEN, ust: 0x00ff00 });
+      const U = ucgenler(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })), () => "surucu");
+      if (t.tunik) {
+        const z = U.filter((u) => u.renk === TEN).flatMap((u) => [u.a.z, u.b.z, u.c.z]);
+        for (const { p } of gorunenTen(U)) expect(p.z, id).toBeGreaterThan(Math.max(...z) - 0.05);
+      }
+      geo.dispose();
+    }
+  }, 240_000);
 
   it("tunik diz altına iner, şalvar tuniğin ucundan ayakkabıya kadar kesintisiz; koşarken de arası açılmaz", () => {
     for (const durus of [DURUSLAR.duran, DURUSLAR["koşan 1"], DURUSLAR["koşan -1"], DURUSLAR.zıplayan]) {

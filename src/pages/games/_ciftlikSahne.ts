@@ -342,6 +342,13 @@ function renkMat(hex: string): THREE.MeshLambertMaterial {
   if (!m) { m = new THREE.MeshLambertMaterial({ color: hex }); _matOnbellek.set(hex, m); }
   return m;
 }
+/** Eteğin içindeki bacak ve ayakkabı: kameraya dik yan yüzü eteğin içinden silik çizgi olarak sızmasın (`_partiKarakter.ts` → `polygonOffset`). */
+function bacakMat(hex: string): THREE.MeshLambertMaterial {
+  const ad = `${hex}|bacak`;
+  let m = _matOnbellek.get(ad);
+  if (!m) { m = new THREE.MeshLambertMaterial({ color: hex, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 1 }); _matOnbellek.set(ad, m); }
+  return m;
+}
 function pikselDoku(c: HTMLCanvasElement): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
@@ -517,8 +524,10 @@ export interface Karakter {
   // ---- yürüyüş durumu (`karakterAnim` yazar) ----
   /** Bacak boyu (blok, yerel): adım uzunluğu bundan türer. */
   bacakBoy?: number;
-  /** Bacak salınımının çarpanı (yalnız görüntü, yoksa 1): tunikli Elif'te küçük, şalvar tuniğin önünü delmesin. */
+  /** Bacak salınımının çarpanı (yalnız görüntü, yoksa 1): Elif'te küçük, bacak eteğin ya da tuniğin önünü delmesin. */
   bacakSalinim?: number;
+  /** 🧕 Elif otururken (masada, atta) iki bacağı birlikte örten kucak eteği; ayaktayken gizli (`kucakAyarla`). */
+  kucak?: THREE.Object3D;
   /** Dört ayaklı: bacak sırası ön-sol, ön-sağ, arka-sol, arka-sağ → ÇAPRAZ çiftler birlikte (tırıs). */
   dortAyak?: boolean;
   sonX?: number; sonZ?: number;
@@ -598,7 +607,7 @@ function uzunEtekEkle(govde: THREE.Object3D, renk: string) {
   govde.add(kutu(0.5, 0.28, 0.38, renkMat(renk), 0, 0.48, 0), kutu(0.6, 0.31, 0.42, renkMat(renk), 0, 0.225, 0));
 }
 
-/** 🧕 Uzun tunik: bol, diz altına iner; altından bol şalvar bileğe kadar görünür (yalnız oyuncu Elif, dolaptaki takım). */
+/** 🧕 Şalvarlı tunik: bol, diz altına iner; altından bol şalvar bileğe kadar görünür (yalnız oyuncu Elif, dolaptaki takım). */
 function tunikEkle(govde: THREE.Object3D, renk: string, kenar: string) {
   govde.add(kutu(0.5, 0.27, 0.38, renkMat(renk), 0, 0.49, 0), kutu(0.55, 0.12, 0.42, renkMat(renk), 0, 0.31, 0), kutu(0.57, 0.04, 0.44, renkMat(kenar), 0, 0.24, 0));
 }
@@ -696,30 +705,41 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
  * 🧒 Oyuncu ve eski dükkâncı. Oyuncunun iki görünümü var (`lib/karakter.ts`, kullanıcı 8 Aralık 2026):
  *  · **mim**: ana sayfadaki Mim — krem gömlek, zümrüt yelek, lacivert pantolon, altın şeritli yeşil takke.
  *  · **kiz**: başörtülü Elif — kıyafeti ve örtü rengi DOLAPTAN (`giysi`, Parti ile aynı `oyuncuGorunusu`): uzun kollu, bileğe inen
- *    bol etekli elbise ya da uzun tunik + bol şalvar (saç yok). Dolaba girmemiş çocukta krem gömlek, zümrüt etek, gül örtü.
+ *    bol etekli elbise, bileğe inen uzun tunik ya da tunik + bol şalvar (saç yok). Dolaba girmemiş çocukta lila uzun tunik, gül örtü.
  * İskelet (bacak/kol pivotları, kafa, alet yuvaları) ikisinde de AYNI: yürüyüş, eylem ve aletler değişmez.
  */
 function insanKur(tur: "oyuncu" | "dukkanci", yuz: THREE.Material, gorunum: OyuncuGorunum = "mim", giysi: PartiKarakterTanim = gorunusTanimi({}, "kiz")): Omit<Karakter, "grup" | "golge" | "tur" | "evre"> {
   const govde = new THREE.Group();
   const oy = tur === "oyuncu", kiz = oy && gorunum === "kiz";
   const css = (n: number) => `#${n.toString(16).padStart(6, "0")}`;
-  const tunik = kiz && !!giysi.tunik;
+  const tunik = kiz && !!giysi.tunik, salvar = tunik && !giysi.uzunTunik;
   const alt = oy ? (kiz ? css(giysi.alt) : MIM_RENK.pantolon) : "#6b5a48";
   const gomlek = oy ? (kiz ? css(giysi.ust) : MIM_RENK.gomlek) : "#5aa86a";
   const ten = oy ? MIM_RENK.ten : "#f7cfa8";
+  const bMat = kiz ? bacakMat : renkMat;
   const bacaklar = [-0.1, 0.1].map((x) => pivot(x, 0.42, 0,
-    ...(tunik // bol şalvar, bilekte toplanır (altı ayakkabının içinde)
-      ? [kutu(0.19, 0.3, 0.24, renkMat(alt), 0, -0.15, 0), kutu(0.16, 0.1, 0.18, renkMat(alt), 0, -0.32, 0.01)]
-      : [kutu(kiz ? 0.15 : 0.17, 0.42, kiz ? 0.17 : 0.2, renkMat(alt), 0, -0.21, 0)]),
-    kutu(0.19, 0.09, 0.25, renkMat("#5a3a24"), 0, -0.38, 0.02)));
+    ...(salvar // bol şalvar, bilekte toplanır (altı ayakkabının içinde)
+      ? [kutu(0.19, 0.3, 0.24, bMat(alt), 0, -0.15, 0), kutu(0.16, 0.1, 0.18, bMat(alt), 0, -0.32, 0.01)]
+      : [kutu(kiz ? 0.15 : 0.17, 0.42, kiz ? 0.17 : 0.2, bMat(alt), 0, -0.21, 0)]),
+    kutu(0.19, 0.09, 0.25, bMat("#5a3a24"), 0, -0.38, 0.02)));
   const kollar = [-0.29, 0.29].map((x) => pivot(x, 0.82, 0,
     kutu(0.13, 0.36, 0.15, renkMat(gomlek), 0, -0.16, 0),
     kutu(0.13, 0.1, 0.15, renkMat(ten), 0, -0.38, 0)));
   govde.add(...bacaklar, ...kollar);
   govde.add(kutu(0.44, 0.44, 0.27, renkMat(gomlek), 0, 0.64, 0));
   const kafa = pivot(0, 0.86, 0, yuzluKutu(0.56, 0.52, 0.5, ten, yuz, 0, 0.26, 0));
+  let kucak: THREE.Object3D | undefined;
   if (kiz) {
-    if (tunik) tunikEkle(govde, gomlek, css(ton(giysi.ust, 0.86)));
+    // Oturunca iki bacak ayrı ayrı okunmasın: etek (şalvarlı tunikte dize kadar) kucağı tek parça örter.
+    const boy = salvar ? 0.24 : 0.33;
+    kucak = pivot(0, 0.42, 0, kutu(0.46, boy, 0.27, renkMat(tunik ? gomlek : alt), 0, -boy / 2, 0));
+    kucak.visible = false;
+    govde.add(kucak);
+    if (salvar) tunikEkle(govde, gomlek, css(ton(giysi.ust, 0.86)));
+    else if (tunik) { // bileğe inen uzun tunik: etekle aynı kesim, koyu etek ucu
+      uzunEtekEkle(govde, gomlek);
+      govde.add(kutu(0.62, 0.06, 0.44, renkMat(css(ton(giysi.ust, 0.86))), 0, 0.095, 0));
+    }
     else uzunEtekEkle(govde, alt);
     basortuEkle(kafa, govde, css(giysi.basortu!), tunik);
   } else if (oy) {
@@ -744,7 +764,14 @@ function insanKur(tur: "oyuncu" | "dukkanci", yuz: THREE.Material, gorunum: Oyun
     for (const a of [capa, kova, kese, sepet]) { a.visible = false; el.add(a); }
     aletler = { capa, kova, kese, sepet };
   }
-  return { govde, kafa, kolSol: kollar[0], kolSag: kollar[1], bacaklar, ekstra: [], aletler, boy: 1.6, bacakSalinim: tunik ? bacakSalinimi(giysi) : 1 };
+  return { govde, kafa, kolSol: kollar[0], kolSag: kollar[1], bacaklar, ekstra: [], aletler, boy: 1.6, kucak, bacakSalinim: kiz ? bacakSalinimi(giysi) : 1 };
+}
+
+/** Kucak eteği yalnız otururken görünür ve bacaklarla aynı açıdadır. */
+export function kucakAyarla(k: Pick<Karakter, "kucak" | "bacaklar">, oturan: boolean) {
+  if (!k.kucak) return;
+  k.kucak.visible = oturan;
+  k.kucak.rotation.x = k.bacaklar[0].rotation.x;
 }
 
 /** Elif'in çiftlikteki modeli (bekçi `ortunme.test.ts` aynı kurucuyu çağırır). */
@@ -9093,6 +9120,7 @@ export class CiftlikSahne {
     this.cekPozUygula();
     const binY = this.binis && this.atKar ? 0.78 : this.oturuyor ? 0.06 : 0;
     if (this.binis || this.oturuyor) this.oyuncu.bacaklar.forEach((b) => { b.rotation.x = this.oturuyor ? -1.45 : -1.2; });
+    kucakAyarla(this.oyuncu, !!this.binis || this.oturuyor);
     // ♨️ Hamam havuzunda çocuk suyun İÇİNDE durur (beline kadar batar), üstünde yürümez.
     const batma = this.hamamHavuzda() ? HAMAM_BATMA : 0;
     this.oyuncu.grup.position.set(this.oyuncuX, ZEMIN_Y + this.oyuncuY + binY - batma, this.oyuncuZ);

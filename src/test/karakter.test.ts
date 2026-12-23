@@ -79,18 +79,22 @@ describe("oyuncu karakteri (Mim / Elif)", () => {
     const kosu = oku("pages/games/SubwayGame.tsx");
     const oyuncu = kosu.slice(kosu.indexOf("function Player("), kosu.indexOf("// ================= dünya varlıkları"));
     expect(oyuncu).toContain('const t = kiz ? oyuncuGorunusu("kiz") : null;');
-    expect(oyuncu).toContain("kiz ? tunik?.ust ?? KIZ_RENK.gomlek : MIM_RENK.yelek");
-    expect(oyuncu).toContain("kiz ? tunik?.alt ?? KIZ_RENK.elbise : MIM_RENK.pantolon");
+    expect(oyuncu).toContain("kiz ? giysi?.ust ?? KIZ_RENK.gomlek : MIM_RENK.yelek");
+    expect(oyuncu).toContain("kiz ? giysi?.alt ?? KIZ_RENK.elbise : MIM_RENK.pantolon");
     expect(oyuncu.match(/color=\{kolRengi\}/g)).toHaveLength(2);
     expect(oyuncu.match(/color=\{ortuRengi\}/g)).toHaveLength(2);
     // Tunik: orta 0.62, boy 0.52 → ucu 0.36; şalvar: kalça 0.62, orta −0.26, boy 0.5 → altı 0.11, ayakkabının üstü 0.12.
     expect(oyuncu).toMatch(/position=\{\[0, 0\.62, 0\]\}>\s*<cylinderGeometry args=\{\[0\.31, 0\.46, 0\.52, 18, 1, true\]\} \/>\s*<meshLambertMaterial color=\{tunik\.ust\}/);
-    expect(oyuncu).toMatch(/position=\{\[0, -0\.26, 0\]\}>\s*<boxGeometry args=\{tunik \? \[0\.27, 0\.5, 0\.28\]/);
+    expect(oyuncu).toMatch(/position=\{\[0, -0\.26, 0\]\}>\s*<boxGeometry args=\{salvar \? \[0\.27, 0\.5, 0\.28\]/);
+    // Uzun tunik ve lila etek, bileğe inen çan etekle çizilir (ince bacak içinde kalır); renk dolaptan.
+    expect(oyuncu).toContain("const salvar = !!tunik && !tunik.uzun;");
+    expect(oyuncu).toContain("color={tunik?.ust ?? etek?.alt ?? KIZ_RENK.elbise}");
   });
 
   it("kız tesettürlü: başörtüsü + bileğe inen etek, saç ve pantolon yok", () => {
     expect(kizDali).toContain("basortuEkle(kafa, govde, css(giysi.basortu!), tunik)");
     expect(kizDali).toContain("else uzunEtekEkle(govde, alt)");
+    expect(kizDali).toContain("uzunEtekEkle(govde, gomlek)"); // uzun tunik
     expect(kizDali).not.toContain("MIM_RENK.sac");
     expect(kizDali).not.toContain("pantolon");
     // bacak eteğin (tunikte şalvarın) renginde, ten renginde değil; çizilen modelin kendisi `ortunme.test.ts`te ölçülür

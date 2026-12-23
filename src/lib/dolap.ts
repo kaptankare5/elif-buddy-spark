@@ -7,7 +7,7 @@
 // · "Elif Ba'da zaten parasız, onda sıkıntı yok" → açılan parçayı HERKES giyer; Pro kilidi, teklif penceresi yok.
 //
 // 🧕 DİNÎ HASSASİYET (`src/pages/games/CLAUDE.md`):
-// · ELİF HER ZAMAN BAŞÖRTÜLÜ; giysisi etekli elbise ya da (22 Aralık 2026) uzun tunik + bileğe kadar bol şalvar: görünüşünde `sac` ve `baslik` HİÇ olmaz (seçimde yazılı olsa bile
+// · ELİF HER ZAMAN BAŞÖRTÜLÜ; giysisi üst + bileğe inen etek, bileğe inen uzun tunik ya da tunik + bileğe kadar bol şalvar: görünüşünde `sac` ve `baslik` HİÇ olmaz (seçimde yazılı olsa bile
 //   `gorunusTanimi` almaz). Saç / saç rengi / şapka sekmesi yerine BAŞÖRTÜSÜ rengi seçilir. Elbiseler uzun kollu ve
 //   bileğe inen bol eteklidir (kurucu kol ve bacağı hep giysi rengiyle çizer; `_partiKarakter.ts`).
 // · MİM: yalnız KISA saç biçimleri (uzun, topuz, örgü, at kuyruğu yok), doğal saç renkleri, takke renkleri, kasket.
@@ -42,8 +42,8 @@ export interface DolapParca {
   ornek: number;
   sac?: SacBicim;
   sacRengi?: number;
-  /** Üst (gövde + kollar), alt (Elif'te etek, Mim'de pantolon), Mim'de isteğe bağlı yelek. `tunik`: Elif'te uzun tunik (üst) + bol şalvar (alt). */
-  kiyafet?: { ust: number; alt: number; yelek?: number; tunik?: boolean };
+  /** Üst (gövde + kollar), alt (Elif'te etek, Mim'de pantolon), Mim'de isteğe bağlı yelek. `tunik`: Elif'te tunik (üst) + bol şalvar (alt); `uzunTunik`: tunik bileğe iner, şalvar yok (alt = etek ucunun koyu tonu). */
+  kiyafet?: { ust: number; alt: number; yelek?: number; tunik?: boolean; uzunTunik?: boolean };
   basortu?: number;
   baslik?: Baslik | null;
   sirt?: Sirt | null;
@@ -76,11 +76,14 @@ export const ACILMA_ESIKLERI: readonly number[] = [1, 2, 4, 6, 9, 12, 16, 20, 25
 const P = (p: DolapParca): DolapParca => p;
 
 const HAM: ReadonlyArray<DolapParca> = [
+  // ---- Elif: üç hâl (kullanıcı, 23 Aralık 2026: "İstersen 3 de olsun … İstediğini seçsin"); dolabın ilk sırası, hepsi baştan açık ----
+  // Uzun tunik (varsayılan, en örtülü): bileğe iner, pantolon görünmez. Bacak etek ucunun tonunda (`ton(ust, 0.86)`): yürürken pantolon gibi okunmasın.
+  P({ id: "elif-uzun-tunik", tur: "kiyafet", kim: "kiz", ad: { tr: "Uzun tunik", en: "Long tunic" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x9a84c1, tunik: true, uzunTunik: true } }),
+  P({ id: "elif-tunik-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Şalvarlı tunik", en: "Tunic and trousers" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0, tunik: true } }),
+  P({ id: "elif-etek-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Uzun etek", en: "Long skirt" }, ornek: 0x6a48b0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0 } }),
   // ---- Elif: elbise (açık renk üst + bileğe inen bol etek; kollar bileğe kadar) ----
   P({ id: "elif-yesil", tur: "kiyafet", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: hex(KIZ_RENK.elbise), kiyafet: { ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise) } }),
   P({ id: "elif-lacivert", tur: "kiyafet", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x2c3e7a, kiyafet: { ust: 0x2c3e7a, alt: 0x2c3e7a } }),
-  // Uzun tunik + bileğe kadar bol şalvar, örtü dolama biçiminde (`_partiKarakter.ts` → `tunik`); kullanıcı görünüşü 22 Aralık 2026'da beğendi.
-  P({ id: "elif-tunik-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Lila tunik", en: "Lilac tunic" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0, tunik: true } }),
   P({ id: "elif-tunik-turkuaz", tur: "kiyafet", kim: "kiz", ad: { tr: "Turkuaz tunik", en: "Teal tunic" }, ornek: 0x4fa9a3, kiyafet: { ust: 0x4fa9a3, alt: 0x285a6e, tunik: true } }),
   P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Mor", en: "Purple" }, ornek: 0x7c5cbf, kiyafet: { ust: 0xb8a3e0, alt: 0x7c5cbf } }),
   P({ id: "elif-gok", tur: "kiyafet", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x3a7ca5, kiyafet: { ust: 0x9cc4ec, alt: 0x3a7ca5 } }),
@@ -126,9 +129,9 @@ const HAM: ReadonlyArray<DolapParca> = [
   P({ id: "canta-turuncu", tur: "sirt", kim: "ikisi", ad: { tr: "Turuncu çanta", en: "Orange bag" }, ornek: 0xfb923c, sirt: { tur: "canta", renk: 0xfb923c } }),
 ];
 
-/** Baştan açık olanlar: varsayılan görünüş + bir elbise, iki tunik ve bir renk daha (ilk gün dolap boş olmasın). */
+/** Baştan açık olanlar: Elif'in üç hâli, turkuaz tunik, iki elbise ve bir örtü rengi daha; Mim'in varsayılanı ve birkaç parça (ilk gün dolap boş olmasın). */
 const BASTAN_ACIK: Record<Karakter, ReadonlySet<string>> = {
-  kiz: new Set(["elif-yesil", "elif-lacivert", "elif-tunik-lila", "elif-tunik-turkuaz", "ortu-gul", "ortu-mint", "sirt-yok"]),
+  kiz: new Set(["elif-uzun-tunik", "elif-tunik-lila", "elif-etek-lila", "elif-yesil", "elif-lacivert", "elif-tunik-turkuaz", "ortu-gul", "ortu-mint", "sirt-yok"]),
   mim: new Set(["mim-yesil", "mim-gok", "sac-kisa", "renk-kahve", "renk-siyah", "takke-yesil", "baslik-yok", "sirt-yok"]),
 };
 
@@ -195,9 +198,9 @@ export function dolapEksikleri(): { acilmayan: string[]; bilinmeyen: string[]; i
 /** Seçim: her tür için bir parça kimliği; verilmeyen tür karakterin varsayılanıdır. */
 export type DolapSecim = Partial<Record<DolapTur, string>>;
 
-/** Varsayılan görünüş: dolaptan önceki `partiOyuncuTanimi` görünüşleri, değişmeden (bekçi `dolap.test.ts`). */
+/** Varsayılan görünüş (bekçi `dolap.test.ts`): Mim dolaptan önceki gibi; Elif uzun tunikle açılır (kullanıcı, 23 Aralık 2026; önce `ESKI_ELIF_KIYAFET`ti). */
 const VARSAYILAN: Record<Karakter, DolapSecim> = {
-  kiz: { kiyafet: "elif-yesil", basortu: "ortu-gul", sirt: "sirt-yok" },
+  kiz: { kiyafet: "elif-uzun-tunik", basortu: "ortu-gul", sirt: "sirt-yok" },
   mim: { kiyafet: "mim-yesil", sac: "sac-kisa", sacRengi: "renk-kahve", baslik: "takke-yesil", sirt: "sirt-yok" },
 };
 
@@ -271,10 +274,10 @@ export function gorunusTanimi(secim: DolapSecim, k: Karakter): PartiKarakterTani
   };
   const kiy = al("kiyafet").kiyafet!, sirt = al("sirt").sirt;
   if (c === "kiz") {
-    // 🧕 Elif: başörtüsü + bileğe inen etek (ya da uzun tunik + şalvar); saç ve başlık alanı HİÇ yok.
+    // 🧕 Elif: başörtüsü + bileğe inen etek ya da tunik (uzun ya da şalvarlı); saç ve başlık alanı HİÇ yok.
     const t: PartiKarakterTanim = {
       ten: hex(KIZ_RENK.ten), ust: kiy.ust, alt: kiy.alt, ayakkabi: AYAKKABI,
-      basortu: al("basortu").basortu!, ...(kiy.tunik ? { tunik: true } : { etek: true }), yuz: { yanak: 0xffa3b5 },
+      basortu: al("basortu").basortu!, ...(kiy.tunik ? { tunik: true, ...(kiy.uzunTunik && { uzunTunik: true }) } : { etek: true }), yuz: { yanak: 0xffa3b5 },
     };
     if (sirt) t.sirt = sirt;
     return t;
@@ -312,6 +315,13 @@ export function dolapAnahtari(kapsam: string | null = getActiveStudentScope()): 
   return ANAHTAR_ON + (kapsam ?? "ben");
 }
 
+/**
+ * ⚠️ VARSAYILAN DEĞİŞTİ (23 Aralık 2026): kayda yalnız varsayılandan farklı tür yazılır; o günden önceki kayıtta Elif'in kıyafeti
+ * YOKSA çocuk yeşil elbiseyle oynuyordu. Elif'in dolabını açmış çocukta (sürümsüz kayıt) yeşil elbise olduğu gibi kalır.
+ */
+const KAYIT_SURUMU = 2;
+const ESKI_ELIF_KIYAFET = "elif-yesil";
+
 const sayi = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0);
 const bosKayit = (): DolapKaydi => ({ secim: { kiz: {}, mim: {} }, enCok: 0, gorulen: { kiz: 0, mim: 0 } });
 
@@ -324,11 +334,9 @@ export function dolapKaydiCoz(ham: string | null): DolapKaydi {
     const s = (o.secim && typeof o.secim === "object" ? o.secim : {}) as Record<string, unknown>;
     // Eski kayıtta `gorulen` tek sayıydı: iki karaktere de o sayı verilir (nokta yanlışlıkla yanmasın).
     const g = o.gorulen && typeof o.gorulen === "object" ? (o.gorulen as Record<string, unknown>) : { kiz: o.gorulen, mim: o.gorulen };
-    return {
-      secim: { kiz: secimiTemizle(s.kiz), mim: secimiTemizle(s.mim) },
-      enCok: sayi(o.enCok),
-      gorulen: { kiz: sayi(g.kiz), mim: sayi(g.mim) },
-    };
+    const kiz = secimiTemizle(s.kiz), gorulen = { kiz: sayi(g.kiz), mim: sayi(g.mim) };
+    if (sayi(o.surum) < KAYIT_SURUMU && !kiz.kiyafet && (gorulen.kiz > 0 || Object.keys(kiz).length > 0)) kiz.kiyafet = ESKI_ELIF_KIYAFET;
+    return { secim: { kiz, mim: secimiTemizle(s.mim) }, enCok: sayi(o.enCok), gorulen };
   } catch {
     return bosKayit();
   }
@@ -368,7 +376,7 @@ export function dolapKaydiOku(): DolapKaydi {
 function dolapKaydiYaz(k: DolapKaydi): void {
   const anahtar = dolapAnahtari();
   try {
-    localStorage.setItem(anahtar, JSON.stringify(k));
+    localStorage.setItem(anahtar, JSON.stringify({ ...k, surum: KAYIT_SURUMU }));
     bellek.delete(anahtar);                       // yazılabildi: tek doğru kaynak yine localStorage
   } catch {
     bellek.set(anahtar, kopya(k));                // kota / gizli pencere: bu oturum bellekten sürer
@@ -419,7 +427,7 @@ export function oyuncuGorunusu(c: Karakter): PartiKarakterTanim {
 
 /**
  * Oyuncunun görünüşü: Mim ya da başörtülü Elif (`lib/karakter.ts`), kıyafeti DOLAPTAN (hiç dolaba girmemiş çocukta
- * dolaptan önceki görünüşün aynısı). Parti'de koşan, Parti'nin başlangıç ekranındaki resim ve Yarış'ta kartı süren çocuk
+ * varsayılan görünüş). Parti'de koşan, Parti'nin başlangıç ekranındaki resim ve Yarış'ta kartı süren çocuk
  * BU işlevden çıkar (21 Aralık 2026'da `PartyGame.tsx`'ten taşındı: iki oyunun çocuğu aynı olsun, kopya mantık olmasın).
  * 🧪 YALNIZ GELİŞTİRMEDE: `?karakter=mim|kiz` seçimi zorlar.
  */
@@ -449,14 +457,3 @@ export const DOLAP_TUR_ADI: Record<DolapTur, Metin> = {
   baslik: { tr: "Başlık", en: "Hat" },
   sirt: { tr: "Çanta", en: "Bag" },
 };
-
-/**
- * SEÇENEK (varsayılan değil, dolap listesinde yok): Elif'in uzun tunik takımı bileğe kadar iner, şalvar görünmez.
- * Kullanıcı resimden seçecek (22 Aralık 2026); seçilirse parça olarak dolaba eklenir. Bacak tuniğin etek ucu tonunda kalır.
- */
-export function uzunTunikSecenegi(secim: DolapSecim = {}): PartiKarakterTanim {
-  const t = gorunusTanimi({ ...secim, kiyafet: "elif-tunik-lila" }, "kiz");
-  // Bacak, etek ucunun koyu tonunda (`ton(ust, 0.86)`): yürürken eteğin altından görünen kısım pantolon gibi okunmasın.
-  const koyu = [16, 8, 0].reduce((a, k) => a | (Math.round(((t.ust >> k) & 255) * 0.86) << k), 0);
-  return { ...t, tunik: true, uzunTunik: true, alt: koyu };
-}

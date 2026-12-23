@@ -7,10 +7,10 @@ import { OYUNCU_GORUNUMLERI } from "@/lib/karakter";
 const KIZ_ADLARI = ["Zeynep", "Ayşe", "Fatma"];
 
 describe("🧕 parti kadrosu", () => {
-  it("oyuncu Elif: başörtülü, etekli, saçsız; Mim: takkeli, eteksiz", () => {
+  it("oyuncu Elif: başörtülü, uzun tunikli, saçsız; Mim: takkeli, eteksiz", () => {
     const elif = partiOyuncuTanimi("kiz"), mim = partiOyuncuTanimi("mim");
     expect(elif.basortu).toBeDefined();
-    expect(elif.etek).toBe(true);
+    expect(elif.uzunTunik).toBe(true);
     expect(elif.sac).toBeUndefined();
     expect(mim.etek).toBeFalsy();
     expect(mim.basortu).toBeUndefined();

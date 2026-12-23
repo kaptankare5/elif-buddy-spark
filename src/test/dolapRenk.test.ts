@@ -8,9 +8,10 @@ const HERKES: Karakter[] = ["kiz", "mim"];
 const UZAK = 90;
 
 describe("dolap renkleri", () => {
+  // Tek istisna: Elif'in dolaptan önceki krem gömlekli yeşil elbisesi (`dolap.ts` → RENK KURALI).
   it("varsayılan dışındaki her kıyafetin üstü ve altı ten renginden belirgin uzak", () => {
     for (const k of HERKES) {
-      const kiyafetler = karakterParcalari(k).filter((p) => p.tur === "kiyafet" && p.id !== varsayilanSecim(k).kiyafet);
+      const kiyafetler = karakterParcalari(k).filter((p) => p.tur === "kiyafet" && p.id !== varsayilanSecim(k).kiyafet && p.id !== "elif-yesil");
       expect(kiyafetler.length).toBeGreaterThan(0);
       for (const p of kiyafetler) {
         const t = gorunusTanimi({ kiyafet: p.id }, k);
@@ -34,11 +35,11 @@ describe("dolap renkleri", () => {
     }
   });
 
-  it("Elif hangi parçayı seçerse seçsin başörtülü ve etekli (ya da uzun tunik + şalvarlı), saçsız ve şapkasız", () => {
+  it("Elif hangi parçayı seçerse seçsin başörtülü ve etekli (ya da tunikli), saçsız ve şapkasız", () => {
     for (const p of karakterParcalari("kiz")) {
       const t = gorunusTanimi({ [p.tur]: p.id }, "kiz");
       expect(t.basortu, p.id).toBeTypeOf("number");
-      expect(p.kiyafet?.tunik ? t.tunik : t.etek, p.id).toBe(true);
+      expect(p.kiyafet && !p.kiyafet.tunik ? t.etek : t.tunik, p.id).toBe(true);
       expect(t.sac, p.id).toBeUndefined();
       expect(t.baslik, p.id).toBeUndefined();
     }

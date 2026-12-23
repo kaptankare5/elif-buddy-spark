@@ -1,5 +1,5 @@
 // Dolap: parçalar öğrendikçe açılır, herkes giyer (Elif Ba'da kıyafet bedava). Davranış sınanır (işlev çağrılır,
-// sonuca bakılır). 🧕 Hassasiyet bekçileri: Elif hep başörtülü, etekli ya da uzun tunik + şalvarlı, saçı ve şapkası yok; yasak parça yok.
+// sonuca bakılır). 🧕 Hassasiyet bekçileri: Elif hep başörtülü, etekli ya da tunikli (uzun / şalvarlı), saçı ve şapkası yok; yasak parça yok.
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   DOLAP, DOLAP_TURLERI, ACILMA_ESIKLERI, acikParcalar, dolapEksikleri, dolapKaydiCoz, dolapGiy, dolapKaydiOku,
@@ -9,11 +9,16 @@ import {
 import { toplamKartSayisi } from "@/lib/ogrenilenKart";
 import { PARTI_BOTLAR, partiBotlariAyir, partiOyuncuTanimi, yakinBolgeler } from "@/pages/games/_partiKadro";
 
-// Dolaptan ÖNCEKİ iki görünüş (`partiOyuncuTanimi`, 98c5482), elle sabitlenmiş: dolaba hiç girmemiş çocuk değişmemeli.
-const ESKI: Record<Karakter, unknown> = {
+// Dolaba hiç girmemiş çocuğun görünüşü, elle sabitlenmiş: Mim dolaptan önceki gibi (98c5482); Elif uzun tunikle açılır
+// (kullanıcı kararı, 23 Aralık 2026). `YESIL_ELIF` = Elif'in o güne kadarki varsayılanı.
+const YESIL_ELIF = {
+  ten: 0xfcd9b8, ust: 0xfdf6e8, alt: 0x1f7a58, ayakkabi: 0x5a3a24,
+  basortu: 0xef7aa1, etek: true, yuz: { yanak: 0xffa3b5 },
+};
+const ACILIS: Record<Karakter, unknown> = {
   kiz: {
-    ten: 0xfcd9b8, ust: 0xfdf6e8, alt: 0x1f7a58, ayakkabi: 0x5a3a24,
-    basortu: 0xef7aa1, etek: true, yuz: { yanak: 0xffa3b5 },
+    ten: 0xfcd9b8, ust: 0xb39ae0, alt: 0x9a84c1, ayakkabi: 0x5a3a24,
+    basortu: 0xef7aa1, tunik: true, uzunTunik: true, yuz: { yanak: 0xffa3b5 },
   },
   mim: {
     ten: 0xfcd9b8, ust: 0xfdf6e8, alt: 0x3f5b70, ayakkabi: 0x5a3a24, yelek: 0x1f7a58,
@@ -72,12 +77,12 @@ describe("dolap", () => {
     }
   });
 
-  it("dolaba hiç girmemiş çocuk Parti'de bugünkü görünüşle koşar (Mim ve Elif)", () => {
+  it("dolaba hiç girmemiş çocuk açılış görünüşüyle koşar (Mim bugünkü gibi, Elif uzun tunikle)", () => {
     for (const k of HERKES) {
-      expect(gorunusTanimi({}, k)).toEqual(ESKI[k]);
-      expect(gorunusTanimi(varsayilanSecim(k), k)).toEqual(ESKI[k]);
-      expect(partiOyuncuTanimi(k)).toEqual(ESKI[k]);
-      expect(oyuncuGorunusu(k)).toEqual(ESKI[k]);
+      expect(gorunusTanimi({}, k)).toEqual(ACILIS[k]);
+      expect(gorunusTanimi(varsayilanSecim(k), k)).toEqual(ACILIS[k]);
+      expect(partiOyuncuTanimi(k)).toEqual(ACILIS[k]);
+      expect(oyuncuGorunusu(k)).toEqual(ACILIS[k]);
     }
   });
 
@@ -87,7 +92,7 @@ describe("dolap", () => {
     expect(oyuncuGorunusu("kiz").alt).toBe(DOLAP.find((p) => p.id === "elif-lacivert")!.kiyafet!.alt);
     // Kilitli parça yazılamaz, görünmez.
     dolapGiy({ kiyafet: "elif-gri" }, "kiz");
-    expect(oyuncuGorunusu("kiz")).toEqual(ESKI.kiz);
+    expect(oyuncuGorunusu("kiz")).toEqual(ACILIS.kiz);
   });
 
   it("Elif'in ve Mim'in kaydı ayrı: karakter değişip dönünce Elif'in elbisesi kalır", () => {
@@ -106,7 +111,7 @@ describe("dolap", () => {
       expect(dolapKaydiCoz(ham)).toEqual(bos);
     }
     expect(secimiTemizle({ sac: "elif-mor", kiyafet: "yok-boyle-bir-sey", baslik: "kasket" })).toEqual({ baslik: "kasket" });
-    expect(gorunusTanimi({ sac: "elif-mor" }, "mim")).toEqual(ESKI.mim);
+    expect(gorunusTanimi({ sac: "elif-mor" }, "mim")).toEqual(ACILIS.mim);
   });
 
   it("yeni parça işareti: dolap açılınca söner, yeni parça açılınca yeniden yanar", () => {
@@ -138,8 +143,50 @@ describe("dolap", () => {
   });
 });
 
+describe("🧕 Elif'in üç hâli (23 Aralık 2026)", () => {
+  const UC_HAL = ["elif-uzun-tunik", "elif-tunik-lila", "elif-etek-lila"];
+
+  it("dolabın ilk üç kıyafeti, hepsi baştan açık, adları ve biçimleri ayrı; açılış uzun tunik", () => {
+    const parcalar = karakterParcalari("kiz").filter((p) => p.tur === "kiyafet").slice(0, 3);
+    expect(parcalar.map((p) => p.id)).toEqual(UC_HAL);
+    expect(varsayilanSecim("kiz").kiyafet).toBe(UC_HAL[0]);
+    expect(new Set(parcalar.map((p) => p.ad.tr)).size).toBe(3);
+    for (const p of parcalar) expect(parcaEsigi(p, "kiz"), p.id).toBe(0);
+    const bicim = UC_HAL.map((id) => { dolapGiy({ kiyafet: id }, "kiz"); const t = oyuncuGorunusu("kiz"); return [!!t.tunik, !!t.uzunTunik, !!t.etek]; });
+    expect(bicim).toEqual([[true, true, false], [true, false, false], [false, false, true]]);
+  });
+
+  it("eski kayıt: tunik, elbise ve dokunulmamış yeşil elbise olduğu gibi kalır; Elif'in dolabını hiç açmamış çocuk uzun tunikle açılır", () => {
+    const yaz = (kiz: DolapSecim, gorulenKiz: number) =>
+      localStorage.setItem("elifba-dolap-v1-ben", JSON.stringify({ secim: { kiz, mim: { baslik: "kasket" } }, enCok: 12, gorulen: { kiz: gorulenKiz, mim: 14 } }));
+    for (const id of ["elif-tunik-lila", "elif-tunik-turkuaz", "elif-mor"]) {
+      yaz({ kiyafet: id }, 11);
+      expect(dolapKaydiOku().secim.kiz.kiyafet).toBe(id);
+      expect(oyuncuGorunusu("kiz").ust).toBe(DOLAP.find((p) => p.id === id)!.kiyafet!.ust);
+    }
+    // Eski kayda varsayılan (yeşil) yazılmazdı: dolabı açmış ya da örtü seçmiş çocuğun yeşil elbisesi kalır.
+    yaz({}, 11);
+    expect(oyuncuGorunusu("kiz")).toEqual(YESIL_ELIF);
+    yaz({ basortu: "ortu-mint" }, 0);
+    expect(oyuncuGorunusu("kiz")).toEqual({ ...YESIL_ELIF, basortu: 0x9ad4bb });
+    // Mim'in kaydını yazmak Elif'in yeşilini, sonra seçtiği uzun tunik de bir sonraki açılışı bozmaz.
+    yaz({}, 11);
+    dolapGiy({ baslik: "takke-beyaz" }, "mim");
+    expect(oyuncuGorunusu("kiz")).toEqual(YESIL_ELIF);
+    dolapGiy({ kiyafet: "elif-uzun-tunik" }, "kiz");
+    expect(oyuncuGorunusu("kiz")).toEqual(ACILIS.kiz);
+    dolapGiy({ kiyafet: "elif-yesil" }, "kiz");
+    expect(oyuncuGorunusu("kiz")).toEqual(YESIL_ELIF);
+    // Yalnız Mim'in dolabı açılmış: Elif açılış kıyafetiyle.
+    yaz({}, 0);
+    expect(oyuncuGorunusu("kiz")).toEqual(ACILIS.kiz);
+    // Kazanılmış parça: eski kayıtta açık olan her parça yine açık.
+    for (const n of [0, 12, SON]) for (const id of ["elif-yesil", "elif-lacivert", "elif-tunik-lila", "elif-tunik-turkuaz", ...(n >= 12 ? ["elif-mor", "elif-gok"] : [])]) expect(acikParcalar(n, "kiz"), `${n} ${id}`).toContain(id);
+  });
+});
+
 describe("🧕 tunik + şalvar takımları (22 Aralık 2026)", () => {
-  const tunikler = karakterParcalari("kiz").filter((p) => p.kiyafet?.tunik);
+  const tunikler = karakterParcalari("kiz").filter((p) => p.kiyafet?.tunik && !p.kiyafet.uzunTunik);
 
   it("iki takım, iki ayrı renk düzeni; hiç harf öğrenmemiş çocuğa da açık, giyilince görünür", () => {
     expect(tunikler.map((p) => p.id)).toEqual(["elif-tunik-lila", "elif-tunik-turkuaz"]);
@@ -168,7 +215,7 @@ describe("🧕 tunik + şalvar takımları (22 Aralık 2026)", () => {
     dolapGiy(eski.secim.kiz, "kiz");
     expect(dolapKaydiOku().secim).toEqual(eski.secim);
     const esikler = Object.fromEntries(karakterParcalari("kiz").filter((p) => p.tur === "kiyafet" && !p.kiyafet!.tunik).map((p) => [p.id, parcaEsigi(p, "kiz")]));
-    expect(esikler).toEqual({ "elif-yesil": 0, "elif-lacivert": 0, "elif-mor": 1, "elif-gok": 6, "elif-bordo": 16, "elif-kahve": 30, "elif-gri": 50 });
+    expect(esikler).toEqual({ "elif-etek-lila": 0, "elif-yesil": 0, "elif-lacivert": 0, "elif-mor": 1, "elif-gok": 6, "elif-bordo": 16, "elif-kahve": 30, "elif-gri": 50 });
   });
 });
 
