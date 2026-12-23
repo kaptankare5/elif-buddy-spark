@@ -3,10 +3,10 @@
 // sözleşme: bu uygulama küçük bir JSON'u localStorage'a yazar, Survival açılışta ve `storage` olayıyla okur. Biçimin tek
 // tanımı Survival deposunda: `blok-dunyasi/docs/bulut-ilerleme.md` → "Ev sahibinin görünüşü".
 //
-// 🧕 HASSASİYET: çocuğun karakteri Elif ise kayda `karakter` yazılır ve Survival onu başörtülü, uzun kollu ve etekli çizer
-// (22 Aralık 2026; örtünün rengi dolapta giyilen örtüdür). Mim'de `karakter` YAZILMAZ: yalnız kıyafet rengi geçer (üst →
-// tişört ve kol, alt → pantolon). Saç, saç rengi, başlık ve sırt HİÇ yazılmaz. `karakter`i tanımayan eski Survival paketi alanı
-// görmezden gelir, iki renkli kısa saçlı kâşifi çizer. Survival "elifba" kaydından yalnız bunları alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
+// 🧕 HASSASİYET: çocuğun karakteri Elif ise kayda `karakter` yazılır; `karakter`i tanıyan Survival sürümü onu başörtülü, uzun kollu ve
+// etekli çizer (22 Aralık 2026; örtünün rengi dolapta giyilen örtüdür). Mim'de `karakter` YAZILMAZ: yalnız kıyafet rengi geçer (üst →
+// tişört ve kol, alt → pantolon). Saç, saç rengi, başlık ve sırt HİÇ yazılmaz. ⚠️ BU DEPODAKİ PAKET
+// (`public/games/survival-academy`, 23 Aralık 2026) `karakter`i henüz TANIMAZ: Elif seçiliyken de iki renkli, kısa saçlı kâşifi çizer (yeni paket gelince düzelir). Survival "elifba" kaydından yalnız bunları alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
 // dolabı bu dosyaya hiç girmez (kullanıcının kesin kuralı: Elif Ba'da Endless Mum'un elbiseleri giyilmez).
 // İkinci kilit: kabuk oyunu `index.html?ev=elifba` ile açar; Survival bu işaretle "elifba" olmayan kaydı (aynı kökende
 // kalmış bir Endless Mum kaydı, ör. geliştirmede ikisi de localhost:8080) hiç okumaz, varsayılan karakterle açılır.
@@ -25,8 +25,8 @@ export interface SurvivalGorunusKaydi {
   alt: string;
   /**
    * Yalnız Elif'te: başörtüsünün rengi, örtünün biçimi ("omuz" = etekli, "dolama" = tunikli) ve giysinin hâli (23 Aralık 2026):
-   * "uzunTunik" (bileğe iner, pantolon yok), "salvar" (tunik + bol şalvar), "etek" (üst + uzun etek). `giysi`yi tanımayan bugünkü
-   * Survival paketi alanı görmezden gelir, `bicim`e göre çizer.
+   * "uzunTunik" (bileğe iner, pantolon yok), "salvar" (tunik + bol şalvar), "etek" (üst + uzun etek). Alanı tanıyan ama
+   * `giysi`yi bilmeyen Survival sürümü `bicim`e göre çizer; bu depodaki bugünkü paket `karakter`in tamamını görmezden gelir.
    */
   karakter?: { kim: "elif"; ortu: string; bicim: "omuz" | "dolama"; giysi: "uzunTunik" | "salvar" | "etek" };
 }
