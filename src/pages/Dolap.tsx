@@ -96,7 +96,7 @@ export default function Dolap() {
     if (dokum) return;
     const d = giyilenRef.current;
     const urls = karakterResimleri(parcalar.map((p) => gorunusTanimi({ ...d, [sekme]: p.id }, karakter)), {
-      boy: 180, aci: sekme === "sac" || sekme === "sirt" ? UC_DORTTE_ARKA : UC_DORTTE_ON, tut: true,
+      boy: 180, aci: sekme === "sac" || sekme === "sirt" ? UC_DORTTE_ARKA : UC_DORTTE_ON, tut: true, alcak: sekme === "kiyafet" && karakter === "kiz",
     });
     setResimler(Object.fromEntries(parcalar.map((p, i) => [p.id, urls[i] ?? ""])));
   }, [parcalar, sekme, karakter, dokum, disSecim]);

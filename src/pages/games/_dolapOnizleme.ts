@@ -10,7 +10,7 @@ import { KARAKTER_BAS_UST, partiKarakterKur, partiKarakterOrtak, type PartiKarak
 type Birak = <T extends { dispose(): void }>(x: T) => T;
 
 /** @param uzaklik kameranın karaktere uzaklığı (döşemede daha yakın: küçük karede karakter büyük görünsün). */
-function sahneKur(uzaklik = 8.4): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } {
+function sahneKur(uzaklik = 8.4, alcak = false): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0xa9c98f, 1.5));
   const gunes = new THREE.DirectionalLight(0xfff3d0, 2.1);
@@ -23,6 +23,8 @@ function sahneKur(uzaklik = 8.4): { scene: THREE.Scene; camera: THREE.Perspectiv
   const ortaY = KARAKTER_BAS_UST * 0.6;
   camera.position.set(0, ortaY + uzaklik * 0.1, uzaklik);
   camera.lookAt(0, ortaY, 0);
+  // Alçak kamera: etek ucunun ALTI görünür (uzun tunik ↔ şalvar).
+  if (alcak) { camera.position.set(0, 0.35, uzaklik * 0.95); camera.lookAt(0, KARAKTER_BAS_UST * 0.55, 0); }
   return { scene, camera };
 }
 
@@ -118,16 +120,17 @@ export function resimCiziciniBirak(): void {
  * Bir dizi karakterin durağan resmi (PNG adresleri). WebGL yoksa boş dizi (döşeme renk örneği + adla kalır).
  * @param aci karakter yönü (bkz. `UC_DORTTE_ON`)
  * @param kutla kollar havada (sonuç ekranı; Parti'nin zıplama duruşundaki kol açısı)
+ * @param alcak alçak kamera (Elif'in kıyafet döşemeleri: giysinin boyu ayrışsın)
  * @param tut bağlamı açık tut (art arda çizen sayfa; sonunda `resimCiziciniBirak`). Verilmezse çizim bitince bırakılır.
  */
 export function karakterResimleri(
   tanimlar: readonly PartiKarakterTanim[],
-  o: { boy?: number; aci?: number; tut?: boolean; kutla?: boolean } = {},
+  o: { boy?: number; aci?: number; tut?: boolean; kutla?: boolean; alcak?: boolean } = {},
 ): string[] {
   if (tanimlar.length === 0) return [];
   let c: { renderer: THREE.WebGLRenderer; canvas: HTMLCanvasElement };
   try { c = ciziciAl(o.boy ?? 160); } catch { resimCiziciniBirak(); return []; }
-  const { scene, camera } = sahneKur(7.4);
+  const { scene, camera } = sahneKur(7.4, o.alcak);
   const at: { dispose(): void }[] = [];
   const birak: Birak = (x) => { at.push(x); return x; };
   const sonuc: string[] = [];

@@ -79,7 +79,7 @@ const HAM: ReadonlyArray<DolapParca> = [
   // ---- Elif: üç hâl (kullanıcı, 23 Aralık 2026: "İstersen 3 de olsun … İstediğini seçsin"); dolabın ilk sırası, hepsi baştan açık ----
   // Uzun tunik (varsayılan, en örtülü): bileğe iner, pantolon görünmez. Bacak etek ucunun tonunda (`ton(ust, 0.86)`): yürürken pantolon gibi okunmasın.
   P({ id: "elif-uzun-tunik", tur: "kiyafet", kim: "kiz", ad: { tr: "Uzun tunik", en: "Long tunic" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x9a84c1, tunik: true, uzunTunik: true } }),
-  P({ id: "elif-tunik-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Şalvarlı tunik", en: "Tunic and trousers" }, ornek: 0xb39ae0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0, tunik: true } }),
+  P({ id: "elif-tunik-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Şalvarlı tunik", en: "Tunic and trousers" }, ornek: 0x6a48b0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0, tunik: true } }),
   P({ id: "elif-etek-lila", tur: "kiyafet", kim: "kiz", ad: { tr: "Uzun etek", en: "Long skirt" }, ornek: 0x6a48b0, kiyafet: { ust: 0xb39ae0, alt: 0x6a48b0 } }),
   // ---- Elif: elbise (açık renk üst + bileğe inen bol etek; kollar bileğe kadar) ----
   P({ id: "elif-yesil", tur: "kiyafet", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: hex(KIZ_RENK.elbise), kiyafet: { ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise) } }),
