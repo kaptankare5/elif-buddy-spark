@@ -76,7 +76,6 @@ import { oyuncuKarakteri } from "@/lib/dolap";
 import { karakterResimleri } from "./_dolapOnizleme";
 import { DolapDugmesi } from "@/components/DolapDugmesi";
 import { YarisBitis } from "./_yarisBitis";
-import { useBitisElifi } from "./_bitisElifi";
 import {
   LEVELS, kapiZleri, PROMPT_LEAD, KAPI_CLEAR, KAPI_MIN, KAPI_MAX, TAMPON_R, TAMPON_ITIS, TRAMBOLIN_R, TRAMBOLIN_V,
 } from "./_partiBolum";
@@ -349,7 +348,6 @@ const PartyGame = () => {
   const askModeRef = useRef<AskMode>(oyunAskModu());
   const [flash, setFlash] = useState<{ k: number; text: string; good: boolean; kart?: ContentItem } | null>(null);
   const [result, setResult] = useState<{ place: number; correct: number; wrong: number } | null>(null);
-  const bitisElifi = useBitisElifi(phase === "finish" ? result?.place : undefined);
   const teaseRef = useRef(gardenTease(getGameLang()));
 
   useRemedyOnGameOver(phase === "finish");
@@ -2146,7 +2144,6 @@ const PartyGame = () => {
           altBaslik={partiBitisAlt(level, partiAdi(LEVELS[level - 1]?.name ?? ""))}
           dogru={result.correct}
           yanlis={result.wrong}
-          kahraman={bitisElifi}
           not={teaseRef.current}
           arkaPlan={PARTI_TEMA[LEVELS[level - 1]?.tema ?? "gunduz"].karo}
         >

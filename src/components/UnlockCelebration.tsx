@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Buddy } from "@/components/Buddy";
 import { Konfeti } from "@/components/Konfeti";
 import { sfx } from "@/lib/juice";
@@ -40,7 +40,7 @@ const KILIT_GECIKME = 650;
 const HALKA_R = 20;
 const HALKA_CEVRE = 2 * Math.PI * HALKA_R;
 
-export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", sure = SURE, action, kilitSesi }: {
+export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", sure = SURE, action, kilitSesi, kahraman }: {
   title: string;
   subtitle?: string;
   onDone: () => void;
@@ -54,6 +54,8 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
    * (kutlama melodik, kilit mekanik) — üst üste binseler bile ayırt edilir.
    */
   kilitSesi?: boolean;
+  /** Maskotun yerine çizilecek kahraman (oyunlarda çocuğun karakteri, `_bolumKutlama.tsx`); verilmezse Mim. */
+  kahraman?: ReactNode;
   /** Kendiliğinden kapanma süresi (ms). `action` varsa YOK SAYILIR. */
   sure?: number;
   /**
@@ -131,7 +133,7 @@ export function UnlockCelebration({ title, subtitle, onDone, sound = "kutlama", 
           <span className="relative">×</span>
         </button>
         <div className="mb-1 flex justify-center">
-          <Buddy pose={sound === "kutlama" ? "dance" : "celebrate"} size={84} bob={false} className={sound === "kutlama" ? "animate-buddy-dance" : "animate-buddy-hop"} />
+          {kahraman ?? <Buddy pose={sound === "kutlama" ? "dance" : "celebrate"} size={84} bob={false} className={sound === "kutlama" ? "animate-buddy-dance" : "animate-buddy-hop"} />}
         </div>
         <div className="text-xl font-extrabold text-foreground">{title}</div>
         {subtitle && <div className="text-sm font-bold text-muted-foreground mt-1">{subtitle}</div>}

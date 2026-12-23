@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { sfx } from "@/lib/juice";
 import type { SonucRaporu } from "@/lib/oyunSonucu";
-import { Buddy } from "@/components/Buddy";
+import { OyuncuKahraman } from "@/components/OyuncuKahraman";
 import { Konfeti } from "@/components/Konfeti";
 import { oyunYazisi } from "@/pages/games/_shared";
 
@@ -99,7 +99,7 @@ export function OyunSonuKarti({
         {/* Maskot kartın üst kenarına oturur — bitiş ekranı bir tabela değil
             bir an olsun; çocuk kendi arkadaşından sonucunu duyar. */}
         <div className="pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2">
-          <Buddy pose={poz} size={96} />
+          <OyuncuKahraman pose={poz} size={96} />
         </div>
         {rapor?.rekor && (
           <div className="mb-2 inline-block rounded-full bg-warning/20 px-3 py-1 text-xs font-extrabold text-warning animate-pop">

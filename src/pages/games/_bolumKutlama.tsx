@@ -17,6 +17,7 @@
 // saniye sürerdi — kullanıcı şartı "geçmek zorda olmasın".
 import { useCallback, useState } from "react";
 import { UnlockCelebration } from "@/components/UnlockCelebration";
+import { OyuncuKahraman } from "@/components/OyuncuKahraman";
 import { oyunYazisi } from "./_shared";
 
 export interface BolumKutlamaBilgi {
@@ -47,6 +48,7 @@ export function useBolumKutlama() {
             : undefined
       }
       kilitSesi={!!bilgi.yeniAcilan}
+      kahraman={<OyuncuKahraman pose="dance" size={84} bob={false} className="animate-buddy-dance" />}
       onDone={() => setBilgi(null)}
     />
   ) : null;

@@ -88,7 +88,6 @@ import { dioramaKur } from "./_kartDiorama";
 import { dokuSirasi, isitmaCizimi } from "./_sahneHazirlik";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { YarisBitis } from "./_yarisBitis";
-import { useBitisElifi } from "./_bitisElifi";
 import type { ContentItem } from "@/data/types";
 import { EmojiView } from "@/components/EmojiView";
 import { AyarDugmesi } from "@/components/AyarDugmesi";
@@ -436,7 +435,6 @@ const KartGame = () => {
   const [promptMode, setPromptMode] = useState<AskMode>("klasik");
   const [flash, setFlash] = useState<{ k: number; text: string; good: boolean; kart?: ContentItem } | null>(null);
   const [result, setResult] = useState<{ place: number; correct: number; wrong: number } | null>(null);
-  const bitisElifi = useBitisElifi(phase === "finish" ? result?.place : undefined);
   const [countdown, setCountdown] = useState<number | null>(null);
   /**
    * ARAYÜZ ISITMASI. Tarayıcı bir çizim türünü (renk geçişi, gölge, iç gölge, yuvarlak köşeli resim…) İLK
@@ -2919,7 +2917,6 @@ const KartGame = () => {
           altBaslik={kartBitisAlt(track, kartAdi(TRACKS[track - 1]?.name ?? ""))}
           dogru={result.correct}
           yanlis={result.wrong}
-          kahraman={bitisElifi}
           not={teaseRef.current}
           arkaPlan={TEMA_AYAR[TRACKS[track - 1]?.tema ?? "bahce"].karo}
         >
