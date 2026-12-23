@@ -60,6 +60,8 @@ export interface PartiKarakterTanim {
   etek?: boolean;
   /** Dizin altına inen uzun tunik (`ust`) + bileğe kadar bol şalvar (`alt`); başörtüsü dolama biçiminde çizilir. */
   tunik?: boolean;
+  /** SEÇENEK (22 Aralık 2026, kullanıcı resimden seçecek): `tunik` ile birlikte tunik bileğe iner, şalvar görünmez; `alt` = `ust` verilir. */
+  uzunTunik?: boolean;
   /** Gövdeyi saran yelek; önü açık, altındaki `ust` görünür. */
   yelek?: number;
   /** Hayvan kulağı (başın üstünde iki blok). */
@@ -185,7 +187,12 @@ function govdeGeo(t: PartiKarakterTanim, oturan = false): THREE.BufferGeometry {
     K(1.04, 0.26, 0.74, 0, 0.39, 0, t.alt);
     K(1.14, 0.12, 0.84, 0, 0.22, 0, t.alt);
   }
-  if (t.tunik && !oturan) {
+  if (t.tunik && t.uzunTunik && !oturan) {
+    // Bileğe inen uzun tunik (seçenek): etekle aynı üç kat, pantolon ve şalvar hiç görünmez; bacak aynı renkte, eteğin içinde kalır.
+    K(0.92, 0.32, 0.62, 0, 0.66, 0, t.ust);
+    K(1.04, 0.26, 0.74, 0, 0.39, 0, t.ust);
+    K(1.14, 0.12, 0.84, 0, 0.22, 0, ton(t.ust, 0.86));             // etek ucu (koyu kenar)
+  } else if (t.tunik && !oturan) {
     // Uzun tunik: dizin altına kadar genişler. Şalvarın bol paçası (0.2-0.4) eteğin altından görünür.
     K(0.93, 0.28, 0.62, 0, 0.7, 0, t.ust);
     K(1.0, 0.14, 0.72, 0, 0.53, 0, t.ust);
@@ -406,7 +413,7 @@ export function partiKarakterKur(t: PartiKarakterTanim, o: {
   for (const s of [-1, 1]) {
     const l = new THREE.Group();
     l.position.set(s * 0.21 * OLCEK, KALCA_Y * OLCEK, 0);
-    l.add(new THREE.Mesh(t.tunik ? ortak.salvarGeo : ortak.bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
+    l.add(new THREE.Mesh(t.tunik && !t.uzunTunik ? ortak.salvarGeo : ortak.bacakGeo, ayakDeriMat), new THREE.Mesh(ortak.ayakGeo, ayakMat));
     group.add(l);
     legs.push(l);
   }

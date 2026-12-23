@@ -449,3 +449,14 @@ export const DOLAP_TUR_ADI: Record<DolapTur, Metin> = {
   baslik: { tr: "Başlık", en: "Hat" },
   sirt: { tr: "Çanta", en: "Bag" },
 };
+
+/**
+ * SEÇENEK (varsayılan değil, dolap listesinde yok): Elif'in uzun tunik takımı bileğe kadar iner, şalvar görünmez.
+ * Kullanıcı resimden seçecek (22 Aralık 2026); seçilirse parça olarak dolaba eklenir. Bacak tuniğin etek ucu tonunda kalır.
+ */
+export function uzunTunikSecenegi(secim: DolapSecim = {}): PartiKarakterTanim {
+  const t = gorunusTanimi({ ...secim, kiyafet: "elif-tunik-lila" }, "kiz");
+  // Bacak, etek ucunun koyu tonunda (`ton(ust, 0.86)`): yürürken eteğin altından görünen kısım pantolon gibi okunmasın.
+  const koyu = [16, 8, 0].reduce((a, k) => a | (Math.round(((t.ust >> k) & 255) * 0.86) << k), 0);
+  return { ...t, tunik: true, uzunTunik: true, alt: koyu };
+}
