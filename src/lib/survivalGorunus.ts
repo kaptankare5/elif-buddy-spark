@@ -6,7 +6,7 @@
 // 🧕 HASSASİYET: çocuğun karakteri Elif ise kayda `karakter` yazılır; `karakter`i tanıyan Survival sürümü onu başörtülü, uzun kollu ve
 // etekli çizer (22 Aralık 2026; örtünün rengi dolapta giyilen örtüdür). Mim'de `karakter` YAZILMAZ: yalnız kıyafet rengi geçer (üst →
 // tişört ve kol, alt → pantolon). Saç, saç rengi, başlık ve sırt HİÇ yazılmaz. Bu depodaki paket
-// (`public/games/survival-academy`, Survival'ın 156. turu, 23 Aralık 2026) `karakter`i ve `giysi`yi tanır. Survival "elifba" kaydından yalnız bunları alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
+// (`public/games/survival-academy`, Survival'ın 163. turu, 23 Aralık 2026) `karakter`i ve `giysi`yi tanır. Survival "elifba" kaydından yalnız bunları alır ve kendi kayıtlı görünüşünü (uzun saç, kanat, pelerin olabilir) bu kipte hiç kullanmaz. Endless Mum'un
 // dolabı bu dosyaya hiç girmez (kullanıcının kesin kuralı: Elif Ba'da Endless Mum'un elbiseleri giyilmez).
 // İkinci kilit: kabuk oyunu `index.html?ev=elifba` ile açar; Survival bu işaretle "elifba" olmayan kaydı (aynı kökende
 // kalmış bir Endless Mum kaydı, ör. geliştirmede ikisi de localhost:8080) hiç okumaz, varsayılan karakterle açılır.
