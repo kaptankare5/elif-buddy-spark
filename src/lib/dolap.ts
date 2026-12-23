@@ -85,7 +85,8 @@ const HAM: ReadonlyArray<DolapParca> = [
   P({ id: "elif-yesil", tur: "kiyafet", kim: "kiz", ad: { tr: "Yeşil", en: "Green" }, ornek: hex(KIZ_RENK.elbise), kiyafet: { ust: hex(KIZ_RENK.gomlek), alt: hex(KIZ_RENK.elbise) } }),
   P({ id: "elif-lacivert", tur: "kiyafet", kim: "kiz", ad: { tr: "Lacivert", en: "Navy" }, ornek: 0x2c3e7a, kiyafet: { ust: 0x2c3e7a, alt: 0x2c3e7a } }),
   P({ id: "elif-tunik-turkuaz", tur: "kiyafet", kim: "kiz", ad: { tr: "Turkuaz tunik", en: "Teal tunic" }, ornek: 0x4fa9a3, kiyafet: { ust: 0x4fa9a3, alt: 0x285a6e, tunik: true } }),
-  P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Mor", en: "Purple" }, ornek: 0x7c5cbf, kiyafet: { ust: 0xb8a3e0, alt: 0x7c5cbf } }),
+  // Kimlik eski kayıtlar için "mor" kaldı; rengi 23 Aralık 2026'da fuşyaya çekildi ("Uzun etek" ile neredeyse aynıydı).
+  P({ id: "elif-mor", tur: "kiyafet", kim: "kiz", ad: { tr: "Fuşya", en: "Fuchsia" }, ornek: 0xb03a86, kiyafet: { ust: 0xd770b0, alt: 0xb03a86 } }),
   P({ id: "elif-gok", tur: "kiyafet", kim: "kiz", ad: { tr: "Mavi", en: "Blue" }, ornek: 0x3a7ca5, kiyafet: { ust: 0x9cc4ec, alt: 0x3a7ca5 } }),
   P({ id: "elif-bordo", tur: "kiyafet", kim: "kiz", ad: { tr: "Bordo", en: "Maroon" }, ornek: 0x8a2d3b, kiyafet: { ust: 0x8a2d3b, alt: 0x8a2d3b } }),
   P({ id: "elif-kahve", tur: "kiyafet", kim: "kiz", ad: { tr: "Kahve", en: "Brown" }, ornek: 0x7a5230, kiyafet: { ust: 0xb07d4f, alt: 0x7a5230 } }),

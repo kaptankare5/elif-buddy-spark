@@ -206,7 +206,7 @@ describe("🧕 tunik + şalvar takımları (22 Aralık 2026)", () => {
     localStorage.setItem("elifba-dolap-v1-ben", JSON.stringify(eski));
     expect(dolapKaydiOku()).toEqual(eski);
     expect(oyuncuGorunusu("kiz")).toEqual({
-      ten: 0xfcd9b8, ust: 0xb8a3e0, alt: 0x7c5cbf, ayakkabi: 0x5a3a24, basortu: 0xb39ddb, etek: true, yuz: { yanak: 0xffa3b5 },
+      ten: 0xfcd9b8, ust: 0xd770b0, alt: 0xb03a86, ayakkabi: 0x5a3a24, basortu: 0xb39ddb, etek: true, yuz: { yanak: 0xffa3b5 },
       sirt: { tur: "canta", renk: 0xfbbf24 },
     });
     // Tunik giyilir: çanta, örtü ve Mim'in seçimi kalır; eski elbiseye dönülür.
