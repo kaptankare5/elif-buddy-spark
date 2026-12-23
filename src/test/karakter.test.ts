@@ -65,30 +65,14 @@ describe("oyuncu karakteri (Mim / Elif)", () => {
     expect(oku("pages/games/_ciftlikKisi.ts")).not.toMatch(/ad: "[^"]*\bElif"/);
   });
 
-  it("Koşu karakteri seçimi okur; Elif'te etek bacakları örter, bacak salınımı küçülür", () => {
+  it("Koşu karakteri seçimi okur; Elif'in kıyafeti dolaptan gelir, bacak salınımı küçülür", () => {
     const kosu = oku("pages/games/SubwayGame.tsx");
     expect(kosu).toContain('const kiz = useMemo(() => oyuncuGorunumu() === "kiz", []);');
-    expect(kosu).toContain("KIZ_RENK.basortu");
-    expect(kosu).toContain("<cylinderGeometry args={[0.31, 0.5, 0.74, 18, 1, true]} />");
-    expect(kosu).toMatch(/const ETEK_SALINIM = 0\.\d+;/);
+    expect(kosu).toContain('const giysi = useMemo(() => (kiz ? oyuncuGorunusu("kiz") : null), [kiz]);');
+    expect(kosu).toContain("{kosuGovdesi(giysi, { armL, armR, legL, legR })}"); // geometri `ortunme.test.ts`te ölçülür
+    expect(kosu).toContain("const salinim = kiz ? ETEK_SALINIM : 1;");
     expect(kosu).toContain("(!s.grounded ? -0.5 : swing) * salinim");
-    expect(kosu).toContain("MIM_RENK.takke");
-  });
-
-  it("Koşu: tunikli takımda gövde ve kollar tunik, bacak bol şalvar renginde; tunik diz altına, şalvar ayakkabıya iner", () => {
-    const kosu = oku("pages/games/SubwayGame.tsx");
-    const oyuncu = kosu.slice(kosu.indexOf("function Player("), kosu.indexOf("// ================= dünya varlıkları"));
-    expect(oyuncu).toContain('const t = kiz ? oyuncuGorunusu("kiz") : null;');
-    expect(oyuncu).toContain("kiz ? giysi?.ust ?? KIZ_RENK.gomlek : MIM_RENK.yelek");
-    expect(oyuncu).toContain("kiz ? giysi?.alt ?? KIZ_RENK.elbise : MIM_RENK.pantolon");
-    expect(oyuncu.match(/color=\{kolRengi\}/g)).toHaveLength(2);
-    expect(oyuncu.match(/color=\{ortuRengi\}/g)).toHaveLength(2);
-    // Tunik: orta 0.62, boy 0.52 → ucu 0.36; şalvar: kalça 0.62, orta −0.26, boy 0.5 → altı 0.11, ayakkabının üstü 0.12.
-    expect(oyuncu).toMatch(/position=\{\[0, 0\.62, 0\]\}>\s*<cylinderGeometry args=\{\[0\.31, 0\.46, 0\.52, 18, 1, true\]\} \/>\s*<meshLambertMaterial color=\{tunik\.ust\}/);
-    expect(oyuncu).toMatch(/position=\{\[0, -0\.26, 0\]\}>\s*<boxGeometry args=\{salvar \? \[0\.27, 0\.5, 0\.28\]/);
-    // Uzun tunik ve lila etek, bileğe inen çan etekle çizilir (ince bacak içinde kalır); renk dolaptan.
-    expect(oyuncu).toContain("const salvar = !!tunik && !tunik.uzun;");
-    expect(oyuncu).toContain("color={tunik?.ust ?? etek?.alt ?? KIZ_RENK.elbise}");
+    expect(oku("pages/games/_kosuKarakter.tsx")).toContain("MIM_RENK.takke");
   });
 
   it("kız tesettürlü: başörtüsü + bileğe inen etek, saç ve pantolon yok", () => {
