@@ -1,8 +1,8 @@
 # ElifMim
 
-> Çocuklar için Elif Ba (Kur'an harfleri) öğreten eğlenceli oyunlar, flashcard'lar ve ilerlemeli alıştırmalar sunan interaktif bir eğitim uygulaması.
+> Elif Ba (Kur'an harfleri) öğreten eğlenceli oyunlar, flashcard'lar ve ilerlemeli alıştırmalar sunan interaktif bir eğitim uygulaması.
 
-ElifMim, 3-8 yaş arası çocuklara Arapça harfleri ve sesleri öğretmek için tasarlanmıştır. Uygulama; gerçek hoca ses kayıtları, seviyeli tekrar sistemi (SRS), konu kilidi, hoca modu (cihazda öğrenci profilleri) ve çeşitli oyunlar (Tren Sörfü, Elif Ba Macerası, Yılan, Uzay, Balon, Hafıza, Kutu Boşalt, Uçan Kuş, Hızlı Quiz vb.) içerir. Kullanıcı verisi anonim olarak toplanır; kimlik bilgisi saklanmaz.
+ElifMim, Kur'an harflerini ve seslerini öğretmek için tasarlanmıştır. Uygulama; gerçek hoca ses kayıtları, seviyeli tekrar sistemi (SRS), konu kilidi, hoca modu (cihazda öğrenci profilleri) ve çeşitli oyunlar (Ray Koşusu, Harf Çiftliği, Doğada Elifbâ, Elif Ba Macerası, Hafıza Kartları, Kutu Boşalt, Uçan Kuş, Hızlı Quiz vb.) içerir. Kullanıcı verisi anonim olarak toplanır; kimlik bilgisi saklanmaz.
 
 ## Pages
 

@@ -21,7 +21,7 @@ const EN: Record<string, GameCopy> = {
   flappy: { title: "Flying Bird", desc: "Grab the correct card and answer the questions" },
   snake: { title: "Snake Game", desc: "Eat the cards and pass the quiz" },
   runner: { title: "Space Battle", desc: "Hit the correct target and avoid the wrong one" },
-  match3: { title: "Match 3", desc: "Line up three and pop them" },
+  match3: { title: "Match 3", desc: "Line up three and collect them" },
 
   dev: { title: "Big & Small", desc: "Become big to crush, become small to pass underneath" },
   kopru: { title: "Long & Short", desc: "Extend the bridge to the right length" },

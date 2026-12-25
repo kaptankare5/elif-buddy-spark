@@ -199,11 +199,11 @@ export default function SurvivalAcademy() {
                   aria-label={en ? "Listen again" : "Tekrar dinle"}
                 >🔊</button>
                 <div className="min-w-0 text-sm font-extrabold leading-tight">
-                  <div>{soru.tur === "agac" ? "🌳 " : "🧨 "}{en ? "Which one?" : "Hangisi?"}</div>
+                  <div>{soru.tur === "agac" ? "🌳 " : "🐾 "}{en ? "Which one?" : "Hangisi?"}</div>
                   <div className="text-xs font-bold text-white/75">
                     {soru.sesYok ? (en ? "👈 Tap to hear the question" : "👈 Soruyu duymak için dokun") : soru.tur === "agac"
                       ? (en ? "Break the right card: the whole tree falls!" : "Doğru kartı kır: bütün ağaç yıkılır!")
-                      : (en ? "Break the right dynamite: big blast!" : "Doğru dinamiti kır: büyük patlama!")}
+                      : (en ? "Find the right mole: it digs a big hole!" : "Doğru köstebeği bul: toprağı kazar!")}
                   </div>
                 </div>
               </>

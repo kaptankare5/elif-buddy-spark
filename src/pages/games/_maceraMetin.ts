@@ -18,8 +18,8 @@ export const MACERA_METIN = {
   muzigiAc: { tr: "Müziği aç", en: "Turn music on" },
   muzigiKapat: { tr: "Müziği kapat", en: "Turn music off" },
   // Soru şeridi
-  kartinAdiniKir: { tr: "🎯 Harfin adını kır:", en: "🎯 Break the card's name:" },
-  sesiDinleVur: { tr: "🎯 Sesi dinle, doğru bloğa vur:", en: "🎯 Listen to the sound, hit the right block:" },
+  kartinAdiniKir: { tr: "🎯 Harfin adına dokun:", en: "🎯 Touch the card's name:" },
+  sesiDinleVur: { tr: "🎯 Sesi dinle, doğru harfe dokun:", en: "🎯 Listen to the sound, touch the right card:" },
   kartiTekrarGoster: { tr: "harfi tekrar göster", en: "show the card again" },
   kartYukarida: { tr: "harf yukarıda", en: "card is above" },
   // Boss göstergeleri

@@ -27,7 +27,7 @@ const KONU_METNI: Record<string, SayfaMetni> = {
   },
   yazilislar: {
     baslik: "Harflerin Başta, Ortada, Sonda Yazılışı | ElifMim",
-    aciklama: "Her harfin kelime içindeki yazılışları ve bitişmeyen harfler; sesli kartlar, test ve oyunlarla. Çocuklar için, reklamsız.",
+    aciklama: "Her harfin kelime içindeki yazılışları ve bitişmeyen harfler; sesli kartlar, test ve oyunlarla. Reklamsız.",
   },
   harekeler: {
     baslik: "Harekeler: Üstün, Esre, Ötre (Sesli) | ElifMim",
@@ -35,23 +35,23 @@ const KONU_METNI: Record<string, SayfaMetni> = {
   },
   cezm: {
     baslik: "Cezm Nedir? Sesli Örneklerle | ElifMim",
-    aciklama: "Cezmli harf nasıl okunur: gerçek hoca sesiyle örnek heceler, alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Cezmli harf nasıl okunur: gerçek hoca sesiyle örnek heceler, alıştırma ve test. Reklamsız.",
   },
   sedde: {
     baslik: "Şedde Nedir? Sesli Örneklerle | ElifMim",
-    aciklama: "Şeddeli harf nasıl okunur: gerçek hoca sesiyle örnekler, alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Şeddeli harf nasıl okunur: gerçek hoca sesiyle örnekler, alıştırma ve test. Reklamsız.",
   },
   med: {
     baslik: "Med Harfleri: Elif, Vav, Ye | ElifMim",
-    aciklama: "Uzatma harfleri ve okunuşları gerçek hoca sesiyle; örnek kelimeler, alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Uzatma harfleri ve okunuşları gerçek hoca sesiyle; örnek kelimeler, alıştırma ve test. Reklamsız.",
   },
   "asar-med-kasr": {
     baslik: "Âsar, Med ve Kasr: Uzatma Kuralları | ElifMim",
-    aciklama: "Âsar, med ve kasr işaretleri ve okunuşları; sesli örneklerle alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Âsar, med ve kasr işaretleri ve okunuşları; sesli örneklerle alıştırma ve test. Reklamsız.",
   },
   tenvin: {
     baslik: "Tenvin: İki Üstün, İki Esre, İki Ötre | ElifMim",
-    aciklama: "Tenvin nedir, nasıl okunur: gerçek hoca sesiyle örnekler, alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Tenvin nedir, nasıl okunur: gerçek hoca sesiyle örnekler, alıştırma ve test. Reklamsız.",
   },
   "zamir-lafzatullah": {
     baslik: "Zamir ve Lafzatullah Okunuşu | ElifMim",
@@ -59,7 +59,7 @@ const KONU_METNI: Record<string, SayfaMetni> = {
   },
   "elif-lam-ra": {
     baslik: "Elif-Lâm Takısı ve Râ Harfinin Okunuşu | ElifMim",
-    aciklama: "Elif-lâm takısı ve râ harfinin ince-kalın okunuşu sesli örneklerle; alıştırma ve test. Çocuklar için, reklamsız.",
+    aciklama: "Elif-lâm takısı ve râ harfinin ince-kalın okunuşu sesli örneklerle; alıştırma ve test. Reklamsız.",
   },
 };
 
@@ -68,11 +68,11 @@ export const OYUN_BILGISI: Record<string, { title: string; desc: string }> = {
   memory: { title: "Hafıza Kartları", desc: "Eşleşen Elifbâ harflerini bul." },
   balloon: { title: "Balon Patlatma", desc: "Doğru harfi patlat, sesini öğren." },
   sorter: { title: "Kutu Boşalt", desc: "Sorulan harfleri seç, kutuyu boşalt." },
-  match3: { title: "Üçlü Eşleştir", desc: "3'lü diz, harfleri patlat." },
+  match3: { title: "Üçlü Eşleştir", desc: "3'lü diz, harfleri topla." },
   triple: { title: "Üçlü Eşle", desc: "3 kartı eşle, sesi duy." },
   quiz: { title: "Hızlı Quiz", desc: "60 saniyede kaç harf bileceksin?" },
   snake: { title: "Yılan Oyunu", desc: "Doğru harfleri ye, büyü." },
-  flappy: { title: "Uçan Kuş", desc: "Doğru harfleri yut, sorulara cevap ver." },
+  flappy: { title: "Uçan Kuş", desc: "Doğru harfe uç, sorulara cevap ver." },
   puzzle: { title: "Yapboz", desc: "Parçaları birleştir, harfin sesini duy." },
   runner: { title: "Uzay Savaşı", desc: "Doğru hedefi vur, yanlışı vurma." },
   subway: { title: "ElifBa Koşusu", desc: "3D koşu — doğru harfin rayına geç." },
@@ -94,8 +94,8 @@ const ARAMA_OYUNLARI = [
 
 export function anaSayfaMetni(): SayfaMetni {
   return {
-    baslik: "ElifMim: Çocuklar için Oyunla Elif Ba Öğrenme",
-    aciklama: "Çocuklar Elif Ba'yı oyunlarla öğrenir: 28 harf, harekeler, cezm, şedde, med ve tenvin. Gerçek hoca sesi, Diyanet Elifbası sırası, reklamsız.",
+    baslik: "ElifMim: Oyunla Elif Ba Öğrenme",
+    aciklama: "Elif Ba'yı oyunlarla öğren: 28 harf, harekeler, cezm, şedde, med ve tenvin. Gerçek hoca sesi, Diyanet Elifbası sırası, reklamsız.",
   };
 }
 
@@ -138,7 +138,7 @@ export function oyunMetni(id: string): SayfaMetni {
 export function suraMetni(s: EzberSura): SayfaMetni {
   return {
     baslik: `${s.title} Ezberle: Arapça ve Okunuşu | ElifMim`,
-    aciklama: `${s.title} küçük parçalara bölünmüş hâlde: Arapça metni, Türkçe okunuşu ve "devamını getir" alıştırması. Çocuklar için, reklamsız.`,
+    aciklama: `${s.title} küçük parçalara bölünmüş hâlde: Arapça metni, Türkçe okunuşu ve "devamını getir" alıştırması. Reklamsız.`,
   };
 }
 

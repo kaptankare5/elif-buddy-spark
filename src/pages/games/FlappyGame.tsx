@@ -433,7 +433,7 @@ const FlappyGame = () => {
 
         <div className="rounded-2xl p-3 mb-3 border-2 bg-warning/15 border-warning/50 text-center min-h-[64px]">
           <p className="text-xs font-bold text-muted-foreground">
-            {ask.yaziliSoru(target) ? oyunYazisi("🎯 Gördüğün harfin ADINI yut!", "🎯 Eat the card with this NAME!") : oyunYazisi("🎯 Sesi dinle ve doğru harfi yut!", "🎯 Listen and eat the right card!")}
+            {ask.yaziliSoru(target) ? oyunYazisi("🎯 Gördüğün harfin ADINA uç!", "🎯 Fly to the card with this NAME!") : oyunYazisi("🎯 Sesi dinle ve doğru harfe uç!", "🎯 Listen and fly to the right card!")}
           </p>
           {/* ⚠️ SORU SESTİR — YAZIYLA İPUCU VERİLMEZ. Burada bir dönem
               `subLabel` yazıyordu; yeni müfredatta o alan ÇEVİRİ ("Kırmızı")

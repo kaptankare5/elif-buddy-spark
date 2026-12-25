@@ -78,7 +78,7 @@ export const senlikMi = (gun: number) => mevsimGunu(gun) === MEVSIM_GUN;
 export const SENLIKLER: Record<Mevsim, { ad: string; adEn: string; ikon: string }> = {
   0: { ad: "Çiçek Şenliği", adEn: "Flower Festival", ikon: "🌷" },
   1: { ad: "Karpuz Şenliği", adEn: "Watermelon Festival", ikon: "🍉" },
-  2: { ad: "Hasat Şenliği", adEn: "Harvest Festival", ikon: "🎃" },
+  2: { ad: "Hasat Şenliği", adEn: "Harvest Festival", ikon: "🌾" },
   3: { ad: "Kar Şenliği", adEn: "Snow Festival", ikon: "⛄" },
 };
 
@@ -198,7 +198,7 @@ export const YEMEKLER: Record<YemekId, YemekTanimi> = {
   pizza: { ad: "Pizza", adEn: "Pizza", ikon: "🍕", fiyat: 156, seviye: 9, malzeme: { ekmek: 1, domates: 1, peynir: 1 } },
   krep: { ad: "Ballı krep", adEn: "Honey pancakes", ikon: "🥞", fiyat: 120, seviye: 10, malzeme: { bugday: 1, yumurta: 1, sut: 1, bal: 1 } },
   turta: { ad: "Balkabağı turtası", adEn: "Pumpkin pie", ikon: "🥧", fiyat: 156, seviye: 10, malzeme: { balkabagi: 1, bugday: 1, yumurta: 1 } },
-  limonata: { ad: "Limonata", adEn: "Lemonade", ikon: "🍹", fiyat: 90, seviye: 11, malzeme: { limon: 2, bal: 1 } },
+  limonata: { ad: "Limonata", adEn: "Lemonade", ikon: "🍋", fiyat: 90, seviye: 11, malzeme: { limon: 2, bal: 1 } },
   meyveSalatasi: { ad: "Meyve salatası", adEn: "Fruit salad", ikon: "🍨", fiyat: 84, seviye: 12, malzeme: { muz: 1, uzum: 1, cilek: 1 } },
   kizartma: { ad: "Patates kızartması", adEn: "French fries", ikon: "🍟", fiyat: 36, seviye: 4, malzeme: { patates: 2 } },
   patlamis: { ad: "Patlamış mısır", adEn: "Popcorn", ikon: "🍿", fiyat: 36, seviye: 4, malzeme: { misir: 2 } },
@@ -661,7 +661,7 @@ export const KALP_OLAYLARI: Record<number, { ikon: string; metin: string; metinE
   5: { ikon: "⚡", metin: "Yeteneği güçlenir", metinEn: "Its skill gets stronger" },
   6: { ikon: "💝", metin: "İkinci sevdiği şeyi söyler", metinEn: "Tells you the second thing it loves" },
   7: { ikon: "🪙", metin: "Sohbet altını iki katı", metinEn: "Two times the gold when you talk" },
-  8: { ikon: "🎶", metin: "Sana bir dans gösterir", metinEn: "Shows you a dance" },
+  8: { ikon: "🌀", metin: "Sana bir dans gösterir", metinEn: "Shows you a dance" },
   9: { ikon: "🎁", metin: "Her sabah hediye", metinEn: "A gift every morning" },
   10: { ikon: "🏆", metin: "En iyi dost!", metinEn: "Best friend!" },
 };
@@ -2285,7 +2285,7 @@ export const GOREVLER: GorevTanimi[] = [
   { bolum: 4, ikon: "💎", metin: "Mağarada 20. kata in", metinEn: "Go down to floor 20 in the cave", hedef: 20, sayac: "magaraKat", odul: 120, isaret: "magara" },
   { bolum: 4, ikon: "🐺", metin: "Kurt gecesinde sürünü koru", metinEn: "Keep your flock safe on wolf night", hedef: 1, sayac: "kurtGece", odul: 60, isaret: "kurt" },
   { bolum: 4, ikon: "⛰️", metin: "Koyunlarını 5 kez yaylaya çıkar", metinEn: "Take your sheep up to the meadow 5 times", hedef: 5, sayac: "yayla", odul: 80, isaret: "yayla" },
-  { bolum: 4, ikon: "🎶", metin: "Bir Pıtırcıkla 8 kalbe ulaş", metinEn: "Reach 8 hearts with a Pıtırcık", hedef: 1, sayac: "kalp8", odul: 50, isaret: "pitir" },
+  { bolum: 4, ikon: "💕", metin: "Bir Pıtırcıkla 8 kalbe ulaş", metinEn: "Reach 8 hearts with a Pıtırcık", hedef: 1, sayac: "kalp8", odul: 50, isaret: "pitir" },
   // 6) Çiftlik Efsanesi
   { bolum: 5, ikon: "❄️", metin: "İlk kışa ulaş", metinEn: "Reach your first winter", hedef: 3, sayac: "mevsim", odul: 80, isaret: "ev" },
   { bolum: 5, ikon: "🌽", metin: "Mısır labirentinden çık (sonbahar şenliği)", metinEn: "Get out of the corn maze (autumn festival)", hedef: 1, sayac: "senlik:labirent", odul: 120, isaret: "senlik" },

@@ -378,8 +378,8 @@ const Settings = () => {
                 çalıyor, o yüzden 84 şekil oyunlarda hiç ölçülemiyordu.</li>
             </ul>
             <p className="text-[11px] text-muted-foreground mb-3 leading-snug">
-              Şu oyunlarda çalışır: <b>Yarışı, Partisi, Hızlı Quiz, Balon,
-              Uzay Savaşı, Uçan Kuş, Kutu Boşalt, Elifbâ Macerası, Yılan</b>.
+              Şu oyunlarda çalışır: <b>Yarışı, Partisi, Hızlı Quiz,
+              Uçan Kuş, Kutu Boşalt, Elifbâ Macerası</b>.
               Doğru bilince harfin <b>gerçek okunuşu</b> da çalar — yazı Latin
               harfle olduğu için sesi duymadan yarım kalıyordu.
               Hafıza/Eşleştirme/Üçlü/Yapboz'da soru zaten görsel olduğu için
@@ -408,8 +408,8 @@ const Settings = () => {
               ⚠️ <b>Şimşek</b> ve <b>Tabela</b> Latin harflerini okuyabilmeyi
               gerektirir; çocuk henüz Türkçe okuyamıyorsa <b>Ses Şıkları</b>
               ya da <b>Şekil Eşleme</b> uygun. Ses Şıkları ve Şekil Eşleme
-              yalnız sıra tabanlı oyunlarda çalışır (Balon, Hızlı Quiz, Kutu
-              Boşalt); kaçma/vurma oyunlarında şıkkın kendisi engel olduğu için
+              yalnız sıra tabanlı oyunlarda çalışır (Hızlı Quiz, Kutu
+              Boşalt); koşma ve kaçma oyunlarında şıkkın kendisi engel olduğu için
               Klasiğe düşer. Değişiklik <b>bir sonraki oyunda</b> geçerli olur.
             </p>
 

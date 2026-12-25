@@ -40,10 +40,10 @@ const GAMES: GameDef[] = [
   // sayfa Ralli.tsx). Eski Elifbâ Yarışı (kart) yerinde kalır; ikisi aynı
   // listede durduğu için açıklamalar ayrışır: orada minik kart ve pist turu, burada araba ve ada/şehir yolu.
   { id: "ralli", title: "Rüzgâr Rallisi", emoji: "🏁", color: "tus-zumrut", desc: "Arabayla ada ve şehir yollarında, harfin altından geç", diff: "zor" },
-  { id: "flappy", title: "Uçan Kuş", emoji: "🐤", color: "tus-gok", desc: "Doğru harfi yut, sorulara cevap ver", diff: "zor" },
+  { id: "flappy", title: "Uçan Kuş", emoji: "🐤", color: "tus-gok", desc: "Doğru harfe uç, sorulara cevap ver", diff: "zor" },
   { id: "snake", title: "Yılan Oyunu", emoji: "🐍", color: "tus-zumrut", desc: "Harfleri ye, sınavı geç", diff: "zor" },
   { id: "runner", title: "Uzay Savaşı", emoji: "🚀", color: "tus-gok", desc: "Doğru hedefi vur, yanlışı vurma", diff: "zor" },
-  { id: "match3", title: "Üçlü Eşleştir", emoji: "🍬", color: "tus-altin", desc: "3'lü dizip patlat", diff: "zor" },
+  { id: "match3", title: "Üçlü Eşleştir", emoji: "🍬", color: "tus-altin", desc: "3'lü diz, topla", diff: "zor" },
 ];
 
 const ONE_CIKAN = ["raylar", "survival", "ciftlik", "kart"];

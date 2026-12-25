@@ -65,7 +65,7 @@ export const M3 = {
   kostebekAcik: { tr: "🐾 Doğru harfin köstebeğine koş!", en: "🐾 Run to the mole with the right one!" },
   kostebekDogru: { tr: "🐾 Doğru! Köstebek kazıyor", en: "🐾 Right! The mole is digging" },
   kostebekYesil: { tr: "💚 Doğrusu yeşil kartlı köstebek", en: "💚 The right mole has the green card" },
-  madenAcik: { tr: "⛏️ Doğru harfin taşını kır!", en: "⛏️ Break the stone of the right letter!" },
+  madenAcik: { tr: "🐾 Doğru harfi bul!", en: "🐾 Find the right letter!" },
   // ---- Soru kartı başlıkları ----
   soruBalik: { tr: "Parıldayan bir şey ısırdı! Doğruysa ×3 ödül", en: "Something shiny bit! Right = ×3 prize" },
   soruLabirent: { tr: "Labirent kapısı · doğruysa +10 🪙", en: "Maze gate · right = +10 🪙" },

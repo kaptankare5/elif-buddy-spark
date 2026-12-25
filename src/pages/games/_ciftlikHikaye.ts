@@ -93,7 +93,7 @@ export const DOST_SAHNELERI: Record<PitirId, Record<DostEsik, string[]>> = {
   damla: {
     3: ["Şıp! Artık dostuz. Her sabah ekinlerini ben sularım, sen uyu.", "Çilek getirirsen çok sevinirim. Kırmızı ve sulu olanından!"],
     7: ["Bir sır vereyim mi? Ben bir yağmur bulutundan düştüm.", "Vadi kelimelerini unutunca bulutlar da ağlamayı unuttu. Sen hatırlattıkça yağmur geri geliyor."],
-    10: ["Sen benim en iyi dostumsun! Seninle her damla bir şarkı.", "Tarlanın en susuz köşesini bile bulurum artık. Söz!"],
+    10: ["Sen benim en iyi dostumsun! Seninle her damla bir sevinç.", "Tarlanın en susuz köşesini bile bulurum artık. Söz!"],
   },
   filiz: {
     3: ["Merhaba dostum! Ben tohumların kulağına fısıldarım, erken uyansınlar diye.", "Havuç en sevdiğim. Çıtır çıtır!"],
@@ -136,7 +136,7 @@ export const DOST_SAHNELERI_EN: Record<PitirId, Record<DostEsik, string[]>> = {
   damla: {
     3: ["Drip! We are friends now. I water your crops every morning, you sleep.", "I am very happy if you bring a strawberry. A red and juicy one!"],
     7: ["Can I tell you a secret? I fell from a rain cloud.", "When the valley forgot its words, the clouds forgot how to cry. As you help them remember, the rain comes back."],
-    10: ["You are my best friend! With you, every drop is a song.", "Now I can find even the driest corner of your field. I promise!"],
+    10: ["You are my best friend! With you, every drop is a joy.", "Now I can find even the driest corner of your field. I promise!"],
   },
   filiz: {
     3: ["Hello, friend! I whisper in the ears of the seeds, so they wake up early.", "Carrots are my favorite. Crunchy, crunchy!"],

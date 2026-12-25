@@ -6979,7 +6979,7 @@ function CiftlikOyunu() {
             )}
             {hud.golge && (
               <span ref={(el) => { hedefEl.current.maden = el; }} className="rounded-2xl bg-indigo-950/85 px-2.5 py-1 text-right text-sm font-extrabold text-indigo-50 shadow-soft">
-                🔦 {t3(S3.kat(hud.golge.kat), lang)} · 👻 {hud.golge.kalan}
+                🔦 {t3(S3.kat(hud.golge.kat), lang)} · 🌫️ {hud.golge.kalan}
                 <span className="block">{"❤️".repeat(Math.max(0, hud.golge.kalp))}{"🤍".repeat(Math.max(0, hud.golge.kalpAzami - hud.golge.kalp))} · ✨{hud.golge.toz}</span>
               </span>
             )}

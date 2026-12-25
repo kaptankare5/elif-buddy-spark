@@ -118,7 +118,7 @@ export function HarekeMnemo({ m }: { m: HarekeMnemonic }) {
         </button>
       </div>
       <p className="mt-1.5 rounded-lg bg-muted/60 px-2 py-1 text-[10px] font-semibold leading-snug text-muted-foreground">
-        🔮 {m.future}
+        ➡️ {m.future}
       </p>
     </div>
   );
