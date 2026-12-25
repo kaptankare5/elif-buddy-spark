@@ -10,6 +10,7 @@ import { playFeedback, playItem, preloadItems } from "@/lib/audio";
 import { cn } from "@/lib/utils";
 import { createHitstop, createSarsinti } from "@/lib/gameFeel";
 import { gamePool, getGameLang, pickCluster, pickWrongs, shuffle } from "./_shared";
+import { vurulanHavuz } from "./_kutsalSoru";
 import { getZorluk, tahtaBoyu } from "@/lib/zorluk";
 import { agirlikliSec, siparisAc, siparisIsle, type Siparis } from "@/lib/siparis";
 import { useOyunSonu } from "@/lib/oyunSonucu";
@@ -367,7 +368,7 @@ const Match3Game = () => {
     // kez kurulamadıysa (`tahtaDisiYok`) yeniden denenmez: doğrudan yedek yol.
     let plan = bek?.plan && planTahtaDisi(bek.plan, turlarRef.current) ? bek.plan : null;
     if (!plan && !bek?.tahtaDisiYok) {
-      const havuz = gamePool(), tahta = turlarRef.current;
+      const havuz = vurulanHavuz("match3", gamePool()), tahta = turlarRef.current;
       plan = soruPlaniKur({
         havuz, tahta, tanisilacak: tanisilacaklar({ havuz, tahta, duyulan: duyulan.current, goruldu: isItemSeen, seviye: getGameItemLevel }), goruldu: isItemSeen, hedefSec: araSoruHedefi,
         // Veli kararı (27 Kasım 2026): şık sayısı kurdele sayısı kadardır (Kolay 3, öbürü 4); rastgele cevabın tutma
@@ -482,7 +483,7 @@ const Match3Game = () => {
   // --- kurulum (ilk açılış, Tekrar, dil değişimi)
   const kur = useCallback(() => {
     // Serbest Oyun kipinin havuzu zaten yalnız görülmüş harflerdir: orada tahta eskisi gibi kurulur.
-    const havuz = gamePool();
+    const havuz = vurulanHavuz("match3", gamePool());
     const t = getGameMode() === "super"
       ? tahtaKartlari({
         havuz, n: cesitSayisi(), sik: kurdeleHedefi(getZorluk()), goruldu: isItemSeen, kume: pickCluster,

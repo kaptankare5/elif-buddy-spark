@@ -18,9 +18,7 @@ import {
   optionsFor,
   repsDone,
   saveState,
-  prepareVoices,
   speakEs,
-  speakTwice,
   totalReps,
   wordsOfArm,
   type DeneyState,
@@ -32,8 +30,6 @@ const TAP = "min-h-[56px]";
 
 const Deney = () => {
   const [st, setSt] = useState<DeneyState | null>(() => loadState());
-  const [hasVoice, setHasVoice] = useState<boolean | null>(null);
-  const [voiceProg, setVoiceProg] = useState({ done: 0, total: WORDS.length });
   const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [feedback, setFeedback] = useState<null | { ok: boolean; correct: string }>(null);
@@ -42,15 +38,6 @@ const Deney = () => {
   const [tekrarEs, setTekrarEs] = useState<string | null>(null);
   const [marked, setMarked] = useState<number | null>(null);
   const startRef = useRef(performance.now());
-
-  // Yapay zekâ sesleri arka planda hazırlanır (bir kez üretilir, sonra saklanır).
-  useEffect(() => {
-    let alive = true;
-    void prepareVoices((done, total) => { if (alive) setVoiceProg({ done, total }); }).then((ok) => {
-      if (alive) setHasVoice(ok > 0);
-    });
-    return () => { alive = false; };
-  }, []);
 
   const update = (fn: (s: DeneyState) => DeneyState) => {
     setSt((prev) => {
@@ -73,21 +60,20 @@ const Deney = () => {
     setTekrarEs(null);   // çalışma adımı adımlar arası taşınmasın
   }, [st?.idx, st?.testIdx, phase]);
 
-  // Otomatik ses
+  // Kelimenin yazısı kendiliğinden görünür (ses yok, bkz. `speakEs`)
   useEffect(() => {
-    if (!st || hasVoice === false) return;
+    if (!st) return;
     if (st.phase === "train") {
       const s = st.steps[st.idx];
       if (!s) return;
-      if (s.kind === "teach") speakTwice(s.es);
-      else if (s.arm !== "B") speakEs(s.es);
+      if (s.kind === "teach" || s.arm !== "B") speakEs(s.es);
     } else if (st.phase === "imm-rec" || st.phase === "del-rec") {
       const order = st.phase === "imm-rec" ? st.immRecOrder : st.delRecOrder;
       const w = order[st.testIdx];
       if (w) speakEs(w);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [st?.idx, st?.testIdx, st?.phase, hasVoice]);
+  }, [st?.idx, st?.testIdx, st?.phase]);
 
   const advanceTrain = () => {
     update((s) => {
@@ -251,20 +237,6 @@ const Deney = () => {
     </div>
   );
 
-  if (hasVoice === false) {
-    return shell(
-      <div className="rounded-2xl border-2 border-destructive/40 bg-destructive/10 p-5">
-        <h2 className="text-lg font-extrabold text-destructive mb-2">
-          İspanyolca ses hazırlanamadı
-        </h2>
-        <p className="text-sm font-semibold text-foreground">
-          Deney sesle çalışıyor. Kelime seslendirmeleri sunucudan alınamadı; internet
-          bağlantısını kontrol edip sayfayı yenile.
-        </p>
-      </div>,
-    );
-  }
-
   // GİRİŞ
   if (!st) {
     return shell(
@@ -296,7 +268,7 @@ const Deney = () => {
           className={cn("w-full rounded-xl border-2 border-border bg-background px-3 text-base", TAP)}
         />
         <button
-          disabled={!name.trim() || !age.trim() || hasVoice !== true}
+          disabled={!name.trim() || !age.trim()}
           onClick={() => {
             const s = createState(name.trim(), age.trim());
             saveState(s);
@@ -307,9 +279,7 @@ const Deney = () => {
             TAP,
           )}
         >
-          {hasVoice === true
-            ? "Başlat"
-            : `Sesler hazırlanıyor… ${voiceProg.done}/${voiceProg.total}`}
+          Başlat
         </button>
       </div>,
     );
@@ -370,13 +340,13 @@ const Deney = () => {
 
         {step.kind === "teach" ? (
           <div className="rounded-2xl bg-card p-6 shadow-card border-2 border-border/40 text-center space-y-4">
-            <div className="text-xs font-extrabold text-muted-foreground">Yeni kelime — dinle</div>
+            <div className="text-xs font-extrabold text-muted-foreground">Yeni kelime</div>
             <div className={BIG}>{emojiOf(step.es)}</div>
             <button
-              onClick={() => speakTwice(step.es)}
+              onClick={() => speakEs(step.es)}
               className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
             >
-              🔊 Tekrar dinle
+              Kelimeyi göster
             </button>
             <button
               onClick={advanceTrain}
@@ -395,7 +365,7 @@ const Deney = () => {
               onClick={() => speakEs(tekrarEs)}
               className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
             >
-              🔊 Tekrar dinle
+              Kelimeyi göster
             </button>
             <button
               onClick={() => { setTekrarEs(null); advanceTrain(); }}
@@ -414,7 +384,7 @@ const Deney = () => {
               onClick={() => { speakEs(step.es); setHeard(true); }}
               className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
             >
-              🔊 Cevabı duy
+              Cevabı göster
             </button>
             <div className="grid grid-cols-3 gap-2">
               {([["Bildi", 1], ["Kısmen", 0.5], ["Bilmedi", 0]] as const).map(([label, sc]) => (
@@ -434,12 +404,12 @@ const Deney = () => {
           </div>
         ) : (
           <div className="rounded-2xl bg-card p-6 shadow-card border-2 border-border/40 text-center space-y-4">
-            <div className="text-xs font-extrabold text-muted-foreground">Dinle, doğru resmi seç</div>
+            <div className="text-xs font-extrabold text-muted-foreground">Kelimeyi oku, doğru resmi seç</div>
             <button
               onClick={() => speakEs(step.es)}
               className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
             >
-              🔊 Tekrar dinle
+              Kelimeyi göster
             </button>
             <div className="grid grid-cols-2 gap-3">
               {trainOptions.map((opt) => (
@@ -516,7 +486,7 @@ const Deney = () => {
                 onClick={() => speakEs(prodTarget)}
                 className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
               >
-                🔊 Doğru telaffuzu tekrar duy
+                Doğru yazılışı göster
               </button>
               <p className="text-[11px] font-semibold text-muted-foreground">
                 Gerekirse işareti değiştirebilirsin.
@@ -547,7 +517,7 @@ const Deney = () => {
             onClick={() => speakEs(recTarget)}
             className={cn("w-full rounded-xl bg-muted/50 border-2 border-border font-extrabold", TAP)}
           >
-            🔊 Tekrar dinle
+            Kelimeyi göster
           </button>
           <div className="grid grid-cols-2 gap-3">
             {testOptions.map((opt) => (

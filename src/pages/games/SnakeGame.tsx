@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playItem, playFeedback } from "@/lib/audio";
 import { gamePool, shuffle, pickWrongs, oyunYazisi } from "./_shared";
+import { vurulanHavuz } from "./_kutsalSoru";
 import { useAskLayer } from "./_askUI";
 import { okunurAd } from "@/lib/askMode";
 import { useRemedyOnGameOver } from "@/lib/remedial";
@@ -253,7 +254,7 @@ const SnakeGame = () => {
       zamanla(() => yemKoy(snakeRef.current), tikRef.current);
       return;
     }
-    const pool = gamePool();
+    const pool = vurulanHavuz("snake", gamePool());
     const item = pickNextGameItem(pool) || pool[0];
     setFood({ pos, item });
   }, [zamanla]);
@@ -287,7 +288,7 @@ const SnakeGame = () => {
   /** "Hazır mısın?" ekranı açık mı (açılışta ve "Tekrar"dan sonra). Açıkken soru SESSİZ kurulur. */
   const hazirEkrani = useRef(true);
   const startQuiz = useCallback(function soruKur(occupied: Cell[]) {
-    const pool = gamePool();
+    const pool = vurulanHavuz("snake", gamePool());
     const target = pickNextGameItem(pool) || pool[0];
     // ⚠️ Yazılı modda çeldirici ADA göre seçilmeli VE aynı adı taşıyamaz:
     // ثَ ile سَ ikisi de "se" okunur; iki şerit de "se" yazarsa sorunun İKİ

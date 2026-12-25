@@ -300,6 +300,32 @@ export function soruTablaYerleri(
   }
   return null;
 }
+/** 🪧 Harf levhasının tabladan uzaklığı (yana / kuzeye) ve kartın boyu (blok). */
+export const TABLA_LEVHA = { yan: 1.45, kuzey: 1.2, boy: 1.5 } as const;
+/**
+ * ⚠️ ELİF BA (harfe saygı): çocuk renkli tablanın ÜSTÜNDE durur; harf kartı orada olmaz, tablanın dışındaki direkli
+ * levhadadır. Dışa doğru yana, en kuzeydekinde kuzeye; hiçbir tablanın üstüne düşmez, levhalar üst üste binmez.
+ * Dönen: her tabla için levhanın tablaya göre yeri.
+ */
+export function tablaLevhalari(yerler: ReadonlyArray<{ x: number; z: number }>): Array<{ dx: number; dz: number }> {
+  const cx = yerler.reduce((a, p) => a + p.x, 0) / yerler.length, cz = yerler.reduce((a, p) => a + p.z, 0) / yerler.length;
+  const yari = TABLA_LEVHA.boy / 2, koyulan: Array<{ x: number; z: number }> = [];
+  return yerler.map((p) => {
+    const yon = p.x - cx < -0.05 ? -1 : 1;
+    const yanlar = [{ dx: yon * TABLA_LEVHA.yan, dz: -0.2 }, { dx: -yon * TABLA_LEVHA.yan, dz: -0.2 }], kuzey = { dx: 0, dz: -TABLA_LEVHA.kuzey };
+    const adaylar = Math.abs(p.x - cx) > 0.3 || p.z > cz ? [yanlar[0], kuzey, yanlar[1]] : [kuzey, ...yanlar];
+    // Pay: kartın alt kenarının tablalara, kartın öbür kartlara uzaklığı (eksi = üstüne düşüyor).
+    const pay = (a: { dx: number; dz: number }) => {
+      const x = p.x + a.dx, z = p.z + a.dz;
+      const tabla = yerler.map((q) => Math.hypot(Math.max(0, Math.abs(q.x - x) - yari), q.z - z) - TABLA_YARICAP);
+      const kart = koyulan.map((q) => Math.max(Math.abs(q.x - x) - TABLA_LEVHA.boy, Math.abs(q.z - z) - 1.2));
+      return Math.min(...tabla, ...kart);
+    };
+    const sec = adaylar.find((a) => pay(a) >= 0) ?? adaylar.reduce((a, b) => (pay(b) > pay(a) ? b : a));
+    koyulan.push({ x: p.x + sec.dx, z: p.z + sec.dz });
+    return sec;
+  });
+}
 /**
  * Soru elmasının o anki hedefi: şıklar AÇIKKEN çocuk bir tablanın içindeyse o tabla, değilse orta
  * nokta. Hep ÇOCUĞUN seçimini izler — doğru cevabı ele vermez.

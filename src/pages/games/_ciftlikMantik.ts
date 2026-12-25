@@ -139,7 +139,7 @@ export const EKINLER: Record<EkinId, EkinTanimi> = {
   uzum: { id: "uzum", ad: "Üzüm", adEn: "Grapes", ikon: "🍇", tohumFiyat: 13, satis: 14, buyume: 10, yeniden: 4, seviye: 5, sekil: "cali", renk: "#8e44ad", mevsim: 1 },
   ananas: { id: "ananas", ad: "Ananas", adEn: "Pineapple", ikon: "🍍", tohumFiyat: 17, satis: 46, buyume: 10, seviye: 6, sekil: "bas", renk: "#f5b82e", mevsim: 1 },
   mantar: { id: "mantar", ad: "Mantar", adEn: "Mushroom", ikon: "🍄", tohumFiyat: 8, satis: 17, buyume: 6, yeniden: 6, seviye: 4, sekil: "mantar", renk: "#d9442b", mevsim: 2 },
-  balkabagi: { id: "balkabagi", ad: "Balkabağı", adEn: "Pumpkin", ikon: "🎃", tohumFiyat: 21, satis: 67, buyume: 12, seviye: 7, sekil: "blok", renk: "#f39c12", mevsim: 2 },
+  balkabagi: { id: "balkabagi", ad: "Balkabağı", adEn: "Pumpkin", ikon: "🍈", tohumFiyat: 21, satis: 67, buyume: 12, seviye: 7, sekil: "blok", renk: "#f39c12", mevsim: 2 },
   sarimsak: { id: "sarimsak", ad: "Sarımsak", adEn: "Garlic", ikon: "🧄", tohumFiyat: 6, satis: 15, buyume: 6, seviye: 5, sekil: "kok", renk: "#efe6d0", mevsim: 3 },
   lahana: { id: "lahana", ad: "Lahana", adEn: "Cabbage", ikon: "🥬", tohumFiyat: 11, satis: 25, buyume: 8, seviye: 6, sekil: "bas", renk: "#6abf4b", mevsim: 3 },
 };
@@ -295,7 +295,7 @@ export const DEKORLAR: Record<DekorId, { ad: string; adEn: string; ikon: string;
   tablo: { ad: "Çiftlik tablosu", adEn: "Farm painting", ikon: "🖼️", fiyat: 120, seviye: 4 },
   akvaryum: { ad: "Akvaryum (yakaladıkların yüzer)", adEn: "Fish tank (your catches swim in it)", ikon: "🐠", fiyat: 250, seviye: 5 },
   koltuk: { ad: "Rahat koltuk", adEn: "Comfy armchair", ikon: "🛋️", fiyat: 200, seviye: 6 },
-  piyano: { ad: "Piyano (çalar!)", adEn: "Piano (it plays!)", ikon: "🎹", fiyat: 400, seviye: 8 },
+  piyano: { ad: "Piyano", adEn: "Piano", ikon: "🎹", fiyat: 400, seviye: 8 },
 };
 export const DEKOR_SIRASI = Object.keys(DEKORLAR) as DekorId[];
 export const dekorSayisi = (d: CiftlikDurum) => DEKOR_SIRASI.filter((k) => d.dekor[k]).length;
@@ -661,7 +661,7 @@ export const KALP_OLAYLARI: Record<number, { ikon: string; metin: string; metinE
   5: { ikon: "⚡", metin: "Yeteneği güçlenir", metinEn: "Its skill gets stronger" },
   6: { ikon: "💝", metin: "İkinci sevdiği şeyi söyler", metinEn: "Tells you the second thing it loves" },
   7: { ikon: "🪙", metin: "Sohbet altını iki katı", metinEn: "Two times the gold when you talk" },
-  8: { ikon: "🌀", metin: "Sana bir dans gösterir", metinEn: "Shows you a dance" },
+  8: { ikon: "🌀", metin: "Senin için neşeyle zıplar", metinEn: "Jumps for joy for you" },
   9: { ikon: "🎁", metin: "Her sabah hediye", metinEn: "A gift every morning" },
   10: { ikon: "🏆", metin: "En iyi dost!", metinEn: "Best friend!" },
 };
@@ -2277,7 +2277,7 @@ export const GOREVLER: GorevTanimi[] = [
   { bolum: 4, ikon: "🍎", metin: "Ağacı salla, 5 elmayı havada yakala", metinEn: "Shake the tree and catch 5 apples in the air", hedef: 5, sayac: "elmaYakala", odul: 40, isaret: "elma" },
   { bolum: 4, ikon: "🐦", metin: "Tarladan 3 kargayı kov", metinEn: "Chase 3 crows away from the field", hedef: 3, sayac: "karga", odul: 40, isaret: "tarla" },
   { bolum: 4, ikon: "📋", metin: "15 sipariş teslim et", metinEn: "Deliver 15 orders", hedef: 15, sayac: "siparis", odul: 150, isaret: "pano" },
-  { bolum: 4, ikon: "🎃", metin: "Bir balkabağı yetiştir", metinEn: "Grow a pumpkin", hedef: 1, sayac: "hasat:balkabagi", odul: 120, isaret: "tarla" },
+  { bolum: 4, ikon: "🍈", metin: "Bir balkabağı yetiştir", metinEn: "Grow a pumpkin", hedef: 1, sayac: "hasat:balkabagi", odul: 120, isaret: "tarla" },
   { bolum: 4, ikon: "🔍", metin: "Bir şenlik avını bitir (8 saklı şeyi bul)", metinEn: "Finish a festival hunt (find 8 hidden things)", hedef: 1, sayac: "senlikAv", odul: 100, isaret: "senlik" },
   { bolum: 4, ikon: "🎪", metin: "3 şenliğe katıl", metinEn: "Join 3 festivals", hedef: 3, sayac: "senlik", odul: 150, isaret: "senlik" },
   { bolum: 4, ikon: "🎡", metin: "Bir şenlikte üç tezgâhın hepsini oyna", metinEn: "Play all three stalls at a festival", hedef: 1, sayac: "senlikHepsi", odul: 80, isaret: "senlik" },

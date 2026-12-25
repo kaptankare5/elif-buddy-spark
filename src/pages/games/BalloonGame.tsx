@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { useSarsinti } from "@/lib/gameFeel";
 import { Volume2, Eye } from "lucide-react";
 import { gamePool, oyunYazisi } from "./_shared";
+import { vurulanHavuz } from "./_kutsalSoru";
 import { useAskLayer } from "./_askUI";
 import { recordLetterMastery } from "@/data/srs";
 import { pickNextGameItem, recordGameAnswer, showHintFor } from "@/lib/gameProgress";
@@ -94,7 +95,7 @@ const BalloonGame = () => {
   const turBittiRef = useRef(false);
 
   const newRound = () => {
-    const pool = gamePool();
+    const pool = vurulanHavuz("balloon", gamePool());
     const tgt = pickNextGameItem(pool) || pool[0];
     setTarget(tgt);
     // Klasikte 5 balon; şimşek/tabela modunda şık sayısı azalır (yazı okumak

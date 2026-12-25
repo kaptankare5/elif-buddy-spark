@@ -28,6 +28,7 @@ import { araSoruHedefi, enqueueRetryItem, getGameItemLevel, recordGameAnswer } f
 import { getGameMode } from "@/lib/gameMode";
 import { sikSayisiIcin } from "@/lib/zorluk";
 import { gamePool, pickWrongs, shuffle } from "./_shared";
+import { vurulanHavuz } from "./_kutsalSoru";
 import { elifbaDili as getGameLang } from "./_ciftlikDil";
 
 export const OYUN_ID = "ciftlik";
@@ -59,7 +60,7 @@ export function tazeDokunusMu(basma: number, acilis: number | null): boolean {
 
 /** Soru kur; havuz yetmezse null (oyun soru olmadan sürer). */
 export function soruKur(lang: Lang = getGameLang(), enCok = 4): CiftlikSorusu | null {
-  const havuz = gamePool(lang);
+  const havuz = vurulanHavuz("ciftlik", gamePool(lang));
   const hedef = araSoruHedefi(havuz);
   if (!hedef) return null;
   const sik = sikSayisiIcin(getGameItemLevel(hedef), Math.max(2, Math.min(4, enCok)));

@@ -332,8 +332,8 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
     },
   },
   {
-    id: "pitirDans", bolum: "A · Pıtırcık ilişkileri", ikon: "🎶", ad: "Filiz 7 kalpte → dans",
-    gor: "Filiz'e 🥕 ver → 8. kalp: dans + konfeti. (Bir kalp daha: 9'da her sabah hediye.)",
+    id: "pitirDans", bolum: "A · Pıtırcık ilişkileri", ikon: "🎉", ad: "Filiz 7 kalpte → neşe",
+    gor: "Filiz'e 🥕 ver → 8. kalp: neşeyle zıplama + konfeti. (Bir kalp daha: 9'da her sabah hediye.)",
     kur: (d) => {
       dostYap(d, "filiz", 7);
       sepeteKoy(d, PITIRLER.filiz.sevdigi, 3);
@@ -2043,7 +2043,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     tur: 2, tarih: "11 Kasım 2026", baslik: "Zor maden, kelime dövüşü, madene bağlı dükkân",
     maddeler: [
       { deneme: "magara5", ad: "⛏️ Maden zorlaştı", ne: "Taşlar derinde çok daha sağlam (vuruş = taş canı ÷ kazma gücü); sorusuz taş patlamaz; kalpler kattan kata taşınır." },
-      { deneme: "magara30", ad: "⚔️ Kelime dövüşü", ne: "Yakındaki 2-3 yaratığın başında kart belirir, soru sesle sorulur: doğru kartın kafasına zıpla. Yanlışta hasar yok." },
+      { deneme: "magara30", ad: "⚔️ Kelime dövüşü", ne: "Yakındaki 2-3 yaratık durur, yanlarındaki levhada harf belirir, soru sesle sorulur: doğru harfe yürü ya da yakınken dokun. Harfe zıplanmaz. Yanlışta hasar yok." },
       { deneme: "atolye", ad: "🔗 Dükkân madene bağlı", ne: "Kova, çapa ve oltalar altının yanında cevher ister; fazla cevher ve kristal satılır." },
       { deneme: "enerji", ad: "🪑 Masa yavaş dinlendirir", ne: "Evdeki masa enerjiyi saniyede 2 yerine 0,5 doldurur; hızlısı kaplıca." },
     ],

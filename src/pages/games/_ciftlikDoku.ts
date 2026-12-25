@@ -296,12 +296,13 @@ const DOKULAR: Array<[string, Cizer]> = [
       k.p(x, y, k.r() < 0.06 ? "#f07a52" : c);
     }
   }],
+  // ⚠️ ELİF BA: çıtalar ortada kesişip artı (haç gibi) çizmez; pencere üç dikey camdır.
   ["cam", (k) => {
     k.kutu(0, 0, 16, 16, "#c89659");
     k.kutu(1, 1, 14, 14, "#cdefff");
-    k.kutu(7, 1, 2, 14, "#c89659"); k.kutu(1, 7, 14, 2, "#c89659");
-    for (const [x, y] of [[2, 4], [3, 3], [4, 2], [10, 5], [11, 4], [12, 3], [3, 12], [4, 11]]) k.p(x, y, "#ffffff");
-    k.kutu(1, 13, 6, 1, "#a9dcf5"); k.kutu(9, 13, 6, 1, "#a9dcf5");
+    k.kutu(5, 1, 1, 14, "#c89659"); k.kutu(10, 1, 1, 14, "#c89659");
+    for (const [x, y] of [[2, 4], [3, 3], [7, 6], [8, 5], [12, 4], [13, 3], [2, 11], [3, 10]]) k.p(x, y, "#ffffff");
+    for (const x of [1, 6, 11]) k.kutu(x, 13, 4, 1, "#a9dcf5");
   }],
   ["kapi_alt", (k) => {
     tahtaCiz(k, ["#a8713e", "#9a6533"], "#7a4c24");

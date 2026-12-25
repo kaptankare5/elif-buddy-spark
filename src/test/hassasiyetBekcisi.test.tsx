@@ -36,10 +36,10 @@ import { UCRETSIZ_BOLUM } from "@/lib/oyunKilidi";
 import Game from "@/pages/Game";
 import Games from "@/pages/Games";
 import { ciftlikMuzik } from "@/pages/games/_ciftlikMuzik";
-import { yarisaUygun } from "@/pages/games/_ralliSoru";
+import { harfYaDaHece, KART_GRUBU, vurulanHavuz } from "@/pages/games/_kutsalSoru";
 import { oyunDosyalari } from "./_oyunDosyalari";
 import {
-  acilanlar, adIhlalleri, AYRIKLAR, gez, GOMULU_SESLER, harfeZarar, ihlaller, kapanis, KONUSMA_YERLERI, KURALLAR, KUTSAL_SORU_KARARI, listedekiler, metinler, oku,
+  acilanlar, adIhlalleri, AYRIKLAR, gez, GOMULU_SESLER, harfeZarar, ihlaller, kapanis, KONUSMA_YERLERI, KURALLAR, listedekiler, metinler, oku,
   paketleri, SES_KLASORLERI, taranacakDosyalar, type Ayrik, type KuralAdi, type Oyun,
 } from "./_hassasiyet";
 
@@ -148,16 +148,48 @@ describe("harfe hangi fiille dokunuluyor", () => {
   });
 });
 
-describe("Allah lafzı, esmâ ve âyet parçası soru olmaz", () => {
+describe("Allah lafzı, esmâ ve âyet parçası: karta vurulan oyunda sorulmaz, içinden geçilende sorulur", () => {
   const iskelet = (s: string) => s.normalize("NFKD").replace(/[^\u0621-\u064a]/g, "").replace(/\u0640/g, "");
   const kutsal = flattenItems().filter((o) => /لله|اله|^رب|رحم|^هو$/.test(iskelet(o.emoji ?? "")) || o.section === "Ekstralar" || iskelet(o.emoji ?? "").length > 2);
-  it("süzgeç hepsini keser", () => {
-    expect(kutsal.length).toBeGreaterThan(50);
-    expect(kutsal.filter(yarisaUygun).map((o) => `${o.id} ${o.emoji}`)).toEqual([]);
+  const grup = (id: string) => (KART_GRUBU as Record<string, { grup: string; neden: string }>)[id];
+  /** Oyunun soruyu aldığı dosyalar ve süzgecin orada kullanılıp kullanılmadığı. */
+  const suzer = (o: Oyun) => [...baglar.get(o.id)!].filter((f) => /\.tsx?$/.test(f)).some((f) => oku(f).includes(`vurulanHavuz("${o.id}", gamePool(`));
+  const hatalar = (liste: Oyun[]) => liste.flatMap((o) => {
+    const g = grup(o.id);
+    if (!g?.neden) return [`${o.id}: _kutsalSoru.ts'te grubu ve nedeni yazılı değil`];
+    if (g.grup === "vurulur" && !suzer(o)) return [`${o.id}: karta vuruluyor ama havuzu süzülmüyor`];
+    if (g.grup === "gecilir" && suzer(o)) return [`${o.id}: kartın içinden geçiliyor, süzgeç gereksiz`];
+    return [];
   });
-  it("süzgeçsiz oyun yalnız karar bekleyenler listesinde; süzülen oyun listeden çıkar", () => {
-    const suzgecsiz = acikOyunlar.filter((o) => ![...baglar.get(o.id)!].some((f) => /\.tsx?$/.test(f) && /\.filter\(yarisaUygun\)/.test(oku(f)))).map((o) => o.id);
-    expect(suzgecsiz.sort()).toEqual([...KUTSAL_SORU_KARARI.oyunlar].sort());
+  it("süzgeç hepsini keser; azalan havuz harflerle tamamlanır, boş havuz boş kalır", () => {
+    expect(kutsal.length).toBeGreaterThan(50);
+    expect(kutsal.filter(harfYaDaHece).map((o) => `${o.id} ${o.emoji}`)).toEqual([]);
+    const dolan = vurulanHavuz("ciftlik", kutsal);
+    expect(dolan.length).toBeGreaterThanOrEqual(4);
+    expect(dolan.every(harfYaDaHece)).toBe(true);
+    expect(vurulanHavuz("ciftlik", [])).toEqual([]);
+    const harf = flattenItems().filter(harfYaDaHece).slice(0, 2);
+    expect(vurulanHavuz("match3", harf), "süzülen yoksa havuza dokunulmaz").toEqual(harf);
+  });
+  it("her oyunun grubu yazılı; vurulan süzer, geçilen süzmez; listede bayat oyun yok", () => {
+    expect(hatalar(oyunlar)).toEqual([]);
+    expect(Object.keys(KART_GRUBU).sort()).toEqual(oyunlar.map((o) => o.id).sort());
+  });
+  it("vurulan oyunun dosyasında süzgeçten kaçan havuz çağrısı yok", () => {
+    const kacan = oyunlar.filter((o) => grup(o.id).grup === "vurulur").flatMap((o) => {
+      const sahibi = [...baglar.get(o.id)!].filter((f) => /\.tsx?$/.test(f) && oku(f).includes(`vurulanHavuz("${o.id}"`));
+      return sahibi.flatMap((f) => [...oku(f).matchAll(/^.*\bgamePool\(.*$/gm)].map((m) => m[0].trim()).filter((l) => !/^(?:\/\/|\*|import)/.test(l) && !/vurulanHavuz\("/.test(l)).map((l) => `${f}: ${l}`));
+    });
+    expect(kacan).toEqual([]);
+  });
+  it("bozma: grubunu yazmayan yeni oyun ve süzgeci unutulan vurulan oyun düşer", () => {
+    const yeni = { ...oyunlar.find((o) => o.id === "quiz")!, id: "yeni-oyun" };
+    baglar.set(yeni.id, baglar.get("quiz")!);
+    expect(hatalar([yeni])).toHaveLength(1);
+    const cift = baglar.get("ciftlik")!;
+    baglar.set("ciftlik", new Set([...cift].filter((f) => !f.endsWith("_ciftlikSoru.ts"))));
+    expect(hatalar(oyunlar.filter((o) => o.id === "ciftlik"))).toHaveLength(1);
+    baglar.set("ciftlik", cift); baglar.delete(yeni.id);
   });
 });
 

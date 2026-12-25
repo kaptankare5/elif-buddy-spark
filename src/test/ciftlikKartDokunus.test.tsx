@@ -97,6 +97,7 @@ describe("🎯 düğmenin seçtiği kart ve karta dokunuş", () => {
     expect(kartaDokunulurMu(tarla)).toBe(true);
     expect(kartaDokunulurMu(hayvan)).toBe(true);
     expect(kartaDokunulurMu(maden)).toBe(false);
+    expect(kartaDokunulurMu({ ...maden, yaratik: [0, 1] }), "levhalı taşçığın kartına dokunulur").toBe(true);
     expect(kartaDokunulurMu({ ...tarla, bitti: true })).toBe(false);
     expect(kartaDokunulurMu(null)).toBe(false);
   });

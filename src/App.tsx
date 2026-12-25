@@ -5,6 +5,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { lazyYukle } from "@/lib/lazyYukle";
+import { testToolsEnabled } from "@/lib/testUnlock";
 import Index from "./pages/Index.tsx";
 const Topic = lazyYukle(() => import("./pages/Topic.tsx"));
 const Flashcard = lazyYukle(() => import("./pages/Flashcard.tsx"));
@@ -94,7 +95,8 @@ const AppShell = () => {
               <Route path="/ilerleme" element={<Progress />} />
               <Route path="/ayarlar" element={<Settings />} />
               <Route path="/olcum" element={<Olcum />} />
-              <Route path="/deney" element={<Deney />} />
+              {/* Araştırma aracı: oyuncuya kapalı, yalnız geliştirme ve iç denemede açılır. */}
+              <Route path="/deney" element={testToolsEnabled() ? <Deney /> : <Navigate to="/" replace />} />
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
               <Route path="/gizlilik" element={<PrivacyPolicy />} />
               {/* Kalkan sayfalar (21 Aralık 2026: abonelik, yönetici, şifre sıfırlama). Eski bağlantılar

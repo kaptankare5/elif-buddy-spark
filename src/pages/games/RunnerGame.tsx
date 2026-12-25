@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useTamEkranYasami } from "@/hooks/useTamEkranYasami";
 import { playFeedback } from "@/lib/audio";
 import { gamePool, oyunYazisi } from "./_shared";
+import { vurulanHavuz } from "./_kutsalSoru";
 import { useAskLayer } from "./_askUI";
 import { useRemedyOnGameOver } from "@/lib/remedial";
 import { enqueueRetryItem, pickNextGameItem, recordGameAnswer, showHintFor } from "@/lib/gameProgress";
@@ -285,7 +286,7 @@ const RunnerGame = () => {
   }, [oturumGecerli, toplaCal]);
 
   const nextRound = useCallback(async (silent = false) => {
-    const pool = gamePool();
+    const pool = vurulanHavuz("runner", gamePool());
     if (pool.length === 0) return;
     const j = oturumJeton();
     // Hedefi SRS ile seç

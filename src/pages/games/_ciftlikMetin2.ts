@@ -272,7 +272,7 @@ export const M2 = {
     tr: `Bugün ${ad}! Adaya ${n} ${ikon} saklandı — bul! 🔍`,
     en: `Today: ${ad}! ${n} ${ikon} ${cg(n, "is", "are")} hidden on the island — find ${cg(n, "it", "them")}! 🔍`,
   }),
-  pitirDans: { tr: "Pıtırcıklar meydanda dans ediyor · Panoda şenlik siparişi var", en: "The Pıtırcıks are dancing in the square · There is a festival order on the board" },
+  pitirDans: { tr: "Pıtırcıklar meydanda neşeyle zıplıyor · Panoda şenlik siparişi var", en: "The Pıtırcıks are jumping for joy in the square · There is a festival order on the board" },
   hepsiniBuldun: (n: number): IkiDil => ({ tr: `Hepsini buldun! Şenlik ödülü +${n} 🪙`, en: `You found them all! Festival prize +${n} 🪙` }),
   yumurtaDustu: { tr: "🥚 Düştü! Al, yavaş devam", en: "🥚 It fell! Pick it up, go slowly" },
   kasikDustu: (n: number): IkiDil => ({ tr: ` (${n} kez düştü)`, en: ` (it fell ${n} ${cg(n, "time", "times")})` }),

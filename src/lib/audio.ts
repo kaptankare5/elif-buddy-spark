@@ -1,4 +1,4 @@
-// Mini Akıl - Statik MP3 ses çalar (+ tarayıcı TTS fallback)
+// Mini Akıl - Statik MP3 ses çalar (cihazın kendi sesi hiç kullanılmaz, bkz. `sessizGoster`)
 // Sesler build-time ElevenLabs ile üretildi → public/audio/{tr,en}/<sha1>.mp3
 import manifest from "../../public/audio/manifest.json";
 import type { ContentItem, Lang } from "@/data/types";
@@ -6,7 +6,6 @@ import { titre, type Titresim } from "@/lib/titresim";
 import { getSettings } from "@/lib/settings";
 
 let activeAudio: HTMLAudioElement | null = null;
-let activeUtterance: SpeechSynthesisUtterance | null = null;
 let currentResolve: (() => void) | null = null;
 let currentCleanup: (() => void) | null = null;
 let currentTimer: ReturnType<typeof setTimeout> | null = null;
@@ -134,13 +133,7 @@ function finishCurrent() {
 
 function stopCurrent(invalidate = true) {
   if (invalidate) playToken += 1;
-  try {
-    cleanupActiveAudio();
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
-  } catch { /* ignore */ }
-  activeUtterance = null;
+  try { cleanupActiveAudio(); } catch { /* ignore */ }
   finishCurrent();
 }
 
@@ -159,7 +152,7 @@ function setPlaybackTimeout(token: number, ms = 10000) {
  * Manifest'te İKİSİ DE var ("Işık", "İnek" — Türkçe harfler konusunun örnek
  * kelimeleri). Bir kart `speech: "ışık"` yazarsa büyük/küçük geri düşüşü
  * tutmaz, öğe "kaydı yok" sayılır: OYUN HAVUZUNDAN DÜŞER (`hasRecording`) ve
- * konu sayfasında robotik TTS'e iner. Bugün böyle bir kart yok, yani hata
+ * konu sayfasında sessiz kalır. Bugün böyle bir kart yok, yani hata
  * SESSİZ bekliyordu; üstelik `scripts/ses-liste.ts` de aynı yanlış katlamayı
  * yaptığı için üretici o kelimenin KOPYASINI üretirdi (aynı ses iki dosya).
  * Türkçe metinler `tr` yerel kuralıyla katlanır; İngilizce düz kalır
@@ -192,70 +185,34 @@ function lookupKey(text: string, lang?: Lang): { lang: Lang; key: string } | nul
   return null;
 }
 
-function speakWithSynthesis(text: string, lang: Lang | undefined, token: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      // ⚠️ Yedek yol YOK (Android WebView'de konuşma sentezi bulunmuyor):
-      // kaydı başarısız olan çalma burada BİTER. Eskiden bekleyen çalma
-      // 10 sn'lik zaman aşımına kadar "sürüyor" sayılıyordu — o süre boyunca
-      // motor konuşma için kısık kalıyor, `await playItem` eden oyun da
-      // bekliyordu.
-      if (token === playToken) stopCurrent(false);
-      resolve();
-      return;
-    }
-
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang === "en" ? "en-US" : "tr-TR";
-      utterance.rate = 0.95;
-
-      const settle = () => {
-        if (token !== playToken) {
-          resolve();
-          return;
-        }
-        activeUtterance = null;
-        stopCurrent(false);
-      };
-
-      activeUtterance = utterance;
-      currentResolve = resolve;
-      currentCleanup = () => {
-        activeUtterance = null;
-      };
-
-      utterance.onend = settle;
-      utterance.onerror = settle;
-      setPlaybackTimeout(token, 12000);
-      konusmaAltiKis(true);
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      stopCurrent(false);
-      resolve();
-    }
-  });
+/**
+ * ⚠️ CİHAZIN KENDİ SESİ YOK (kararlar/elifba.md E3, 25 Aralık 2026): tarayıcının konuşma sesi kadın çıkabiliyor ve
+ * seçilemiyor. Onaylı erkek kaydı olmayan ya da çalınamayan yazı SESSİZ kalır, kısa bir yazıyla gösterilir.
+ */
+function sessizGoster(text: string) {
+  if (typeof window === "undefined" || !text) return;
+  void import("sonner").then(({ toast }) => { toast(text, { id: "sessiz-yazi", duration: 1800 }); }).catch(() => { /* yazı gösterilemezse de sessiz */ });
 }
 
 // Resolve only when the played audio actually ends (or fails).
 // Manifest'te ses varsa önbellekli playUrl ile çalar (anında tekrar);
-// yoksa tarayıcı TTS'ine düşer.
+// yoksa sessiz kalır ve yazıyı gösterir (`sessizGoster`).
 export function playSpeech(text: string, lang?: Lang, opts?: { gain?: number; onFail?: () => void }): Promise<void> {
   const found = lookupKey(text, lang);
   if (!found) {
     stopCurrent(true);
-    return speakWithSynthesis(text, lang, playToken);
+    sessizGoster(text);
+    return Promise.resolve();
   }
   const url = sesAdresi(found.lang, found.key);
-  return playUrl(url, { fallbackText: text, fallbackLang: lang, gain: opts?.gain, onFail: opts?.onFail });
+  return playUrl(url, { yazi: text, gain: opts?.gain, onFail: opts?.onFail });
 }
 
 /**
  * Bu öğenin GERÇEK kaydı var mı? (manifest'te ya da doğrudan `audio` alanında)
  *
  * ⚠️ Oyun havuzunun kapısı budur: oyunların sorusu SESLE sorulur, kaydı olmayan
- * öğe `playSpeech`te tarayıcı TTS'ine düşer ve çoğu cihazda hiç ses çıkmaz —
+ * öğe `playSpeech`te sessiz kalır (yalnız yazısı görünür) —
  * çocuk şıkları görür ama soruyu duymaz ("soru sormadı, sadece cevaplar
  * vardı"). Kayıtsız öğeler konu sayfasında ve Flashcard'da durur; orada soru
  * GÖRSELDİR, ses yalnız ek bilgidir.
@@ -267,7 +224,7 @@ export function hasRecording(item: ContentItem): boolean {
 
 /**
  * `onFail`: GERÇEK kayıt çalınamadığında (play() reddedildi, dosya hatası →
- * robotik TTS'e düşüldü) haber verir. Oyunlarda soru SESLE sorulduğu için
+ * sessiz kalındı) haber verir. Oyunlarda soru SESLE sorulduğu için
  * çağıran taraf "soruyu sordum" saymadan önce bunu bilmek zorunda: aksi
  * hâlde çocuk kapıyı sessizce görür ve soru bir daha hiç sorulmaz.
  */
@@ -275,7 +232,7 @@ export function playItem(item: ContentItem, opts?: { onFail?: () => void }): Pro
   // Item'a özel bir ses dosyası varsa (Elifbâ mp3'leri) doğrudan onu çal.
   if (item.audio) {
     return playUrl(item.audio, {
-      fallbackText: item.speech, fallbackLang: item.lang, gain: item.audioGain,
+      yazi: item.speech, gain: item.audioGain,
       onFail: opts?.onFail,
     });
   }
@@ -284,7 +241,7 @@ export function playItem(item: ContentItem, opts?: { onFail?: () => void }): Pro
 
 function playUrl(
   url: string,
-  opts: { fallbackText?: string; fallbackLang?: Lang; gain?: number; onFail?: () => void },
+  opts: { yazi?: string; gain?: number; onFail?: () => void },
 ): Promise<void> {
   stopCurrent(true);
   const token = playToken;
@@ -306,25 +263,27 @@ function playUrl(
         if (token !== playToken) { resolve(); return; }
         audioCache.delete(url); // bozuk kaydı at
         try { opts.onFail?.(); } catch { /* ignore */ }
-        if (opts.fallbackText) void speakWithSynthesis(opts.fallbackText, opts.fallbackLang, token);
-        else settle();
+        if (opts.yazi) sessizGoster(opts.yazi);
+        settle();
       };
       setPlaybackTimeout(token);
       konusmaAltiKis(true);
       const p = audio.play();
       if (p && typeof p.catch === "function") {
-        p.catch(() => {
+        p.catch((hata: unknown) => {
           // token değiştiyse başka bir ses araya girmiştir — bu bir HATA
           // değil, kasıtlı kesintidir; çağıranı yanıltmamak için haber verme.
           if (token !== playToken) return;
           try { opts.onFail?.(); } catch { /* ignore */ }
-          if (opts.fallbackText) void speakWithSynthesis(opts.fallbackText, opts.fallbackLang, token);
-          else stopCurrent(false);
+          // Dokunuştan önce engellenen ses (NotAllowedError) eksik kayıt değildir: yazı da gösterilmez.
+          if (opts.yazi && (hata as { name?: string } | null)?.name !== "NotAllowedError") sessizGoster(opts.yazi);
+          stopCurrent(false);
         });
       }
     } catch {
-      if (opts.fallbackText) void speakWithSynthesis(opts.fallbackText, opts.fallbackLang, token);
-      else resolve();
+      if (opts.yazi) sessizGoster(opts.yazi);
+      stopCurrent(false);
+      resolve();
     }
   });
 }

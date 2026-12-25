@@ -301,20 +301,15 @@ export interface Ayrik {
  */
 export const AYRIKLAR: Ayrik[] = [
   // --- KARAR BEKLİYOR ---
-  { kural: "fiil", dosya: "src/pages/games/_ciftlikMetin3.ts", soz: ["kafasına", "jump on"], neden: "KARAR BEKLİYOR: Harf Çiftliği'nin kelime dövüşü; kart taşçığın başında, cevap kafasına zıplayarak veriliyor. Metin oyunu doğru anlatıyor, değişmesi gereken oyunun kendisi." },
-  { kural: "fiil", dosya: "src/pages/SurvivalAcademy.tsx", soz: ["kır", "break"], neden: "KARAR BEKLİYOR: Doğada Elifbâ'nın ağaç sorusunda harf kartı gövdede durur ve kırılarak seçilir; düzeltme oyunun kaynağında." },
-  { kural: "fiil", dosya: "public/games/survival-academy/", soz: ["kır"], neden: "KARAR BEKLİYOR: aynı soru (ağaç ve köstebek), paketin içindeki yazısı." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikMantik.ts", soz: ["piyano", "piano", "🎹"], neden: "KARAR BEKLİYOR: çiftlik evindeki piyano dokununca ezgi çalıyor (`SES.piyano`), müzik ayarına bağlı değil." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikEv.ts", soz: ["🎹"], neden: "KARAR BEKLİYOR: aynı piyano." },
-  { kural: "hac", dosya: "src/pages/games/_ciftlikMantik.ts", soz: ["🎃"], neden: "KARAR BEKLİYOR: balkabağı ekininin simgesi; düz balkabağı emojisi yok, çizim ister. Oyundaki balkabağı yüzsüz bloktur." },
   { kural: "cocuk", dosya: "src/pages/PrivacyPolicy.tsx", soz: ["çocuklara yönelik", "çocuklar için"], neden: "KARAR BEKLİYOR: gizlilik politikasının yasal beyanı; mağaza formlarıyla birlikte değişir." },
   { kural: "cocuk", dosya: "src/lib/aramaMetni.ts", soz: ["çocuklara yönelik"], neden: "KARAR BEKLİYOR: gizlilik sayfasının arama metni, politikayla aynı sözü söyler." },
   { kural: "cocuk", dosya: "public/games/survival-academy/", soz: ["en küçükler için"], neden: "KARAR BEKLİYOR: paketin dünya kurma ekranı; düzeltme oyunun kaynağında." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikHikaye.ts", soz: ["dans", "dansımı", "dance"], neden: "KARAR BEKLİYOR: Pıtırcığın dönüp zıplaması \"dans\" diye anlatılıyor; müzik çalmıyor." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikMantik.ts", soz: ["dans", "dance"], neden: "KARAR BEKLİYOR: aynı Pıtırcık dansı (8. kalp ödülü)." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikMetin2.ts", soz: ["dans", "dancing"], neden: "KARAR BEKLİYOR: aynı Pıtırcık dansı (şenlik günü)." },
 
   // --- Bilerek ---
+  { kural: "fiil", dosya: "src/pages/SurvivalAcademy.tsx", soz: ["kır", "break"], neden: "Doğada Elifbâ'nın ağaç sorusu; kullanıcı 25 Aralık'ta sorun görmedi (kırılan odundur)." },
+  { kural: "fiil", dosya: "public/games/survival-academy/", soz: ["kır"], neden: "Aynı sorunun paketteki yazısı; kullanıcı 25 Aralık'ta sorun görmedi." },
+  { kural: "muzik", dosya: "src/pages/games/_ciftlikMantik.ts", soz: ["piyano", "piano", "🎹"], neden: "Çiftlik evinin eşyası (alanın kaydı bozulmasın): ezgi çalmaz, dokununca tek yumuşak ses." },
+  { kural: "muzik", dosya: "src/pages/games/_ciftlikEv.ts", soz: ["🎹"], neden: "Aynı eşyanın ev içindeki düğmesi." },
   { kural: "muzik", dosya: "src/pages/games/CiftlikGame.tsx", soz: ["🎵"], kosul: "muzikKapali", neden: "Müzik düğmesi: müzik baştan kapalı, yalnız bilerek açılır." },
   { kural: "muzik", dosya: "src/pages/games/_ciftlikMetin3.ts", soz: ["müzik", "music"], kosul: "muzikKapali", neden: "Aynı düğmenin adı." },
   { kural: "muzik", dosya: "src/pages/games/PlatformGame.tsx", soz: ["🎵"], kosul: "muzikKapali", neden: "Müzik düğmesi: müzik baştan kapalı." },
@@ -324,11 +319,9 @@ export const AYRIKLAR: Ayrik[] = [
   { kural: "cocuk", dosya: "src/lib/askMode.ts", soz: ["çocuklar için"], neden: "Şimşek süresinin yaşa göre önerisi, uygulamayı sınırlamıyor." },
   { kural: "cocuk", dosya: "src/pages/games/_ciftlikMod.ts", soz: ["3-7 yaş"], neden: "Çiftlik kiplerinin yaş önerisi: liste 7+ ve 11+ ile sürer." },
   { kural: "dovus", dosya: "src/lib/deney.ts", soz: ["🔪"], neden: "Aktarım deneyinin (araştırma aracı) \"bıçak\" kelimesi; oyunlarda yok." },
-  { kural: "muzik", dosya: "src/pages/games/_ciftlikDeneme.ts", soz: ["🎶", "dans"], neden: "Deneme menüsü: yalnız test kilidi açıkken görünür." },
   { kural: "dovus", dosya: "src/pages/games/_ciftlikDeneme.ts", soz: ["🧨", "savaş", "⚔", "dövüş"], neden: "Deneme menüsü: yalnız test kilidi açıkken görünür." },
   { kural: "hac", dosya: "src/pages/games/_ciftlikDeneme.ts", soz: ["☠"], neden: "Deneme menüsü: yalnız test kilidi açıkken görünür." },
   { kural: "cocuk", dosya: "src/pages/games/_ciftlikDeneme.ts", soz: ["3-4 yaş"], neden: "Deneme menüsü: yalnız test kilidi açıkken görünür." },
-  { kural: "fiil", dosya: "src/pages/games/_ciftlikDeneme.ts", soz: ["kafasına"], neden: "Deneme menüsünde kelime dövüşünün tarifi (yukarıdaki karar)." },
 
   // --- Hazır paketler (kaynakları ayrı depolarda) ---
   { kural: "buyu", dosya: "public/games/ralli/", soz: ["hayalet", "ghost"], kosul: "ralliHassas", neden: "Hassas derleme düğmenin yazısını açılışta \"Rekor arabası\" yapar; İngilizcesi \"Best run\"." },
@@ -347,18 +340,8 @@ export const AYRIKLAR: Ayrik[] = [
   { kural: "satis", dosya: "public/games/survival-academy/", soz: ["$1", "subscribe", "subscribed"], neden: "Veritabanı kitaplığının iletileri." },
 ];
 
-/** Allah lafzı, esmâ ve âyet parçaları soru havuzundan henüz ayıklanmayan oyunlar. */
-export const KUTSAL_SORU_KARARI = {
-  neden: "KARAR BEKLİYOR: 11 Aralık'ta soruldu, cevap yok (kararlar/elifba.md, \"Kesinleşmemiş\"). Yeni oyun bu listeye eklenmez, süzgeçle (`yarisaUygun`) başlar.",
-  oyunlar: ["memory", "sorter", "puzzle", "triple", "quiz", "ciftlik", "survival", "raylar", "platform", "macera", "party", "kart", "flappy", "match3"],
-};
-
-/** Konuşmayı üreten yerler. Listede olmayan yeni bir yer testi düşürür. */
-export const KONUSMA_YERLERI: Record<string, string> = {
-  "src/lib/audio.ts": "Kaydı olmayan yazı için cihazın kendi sesi (yedek yol). KARAR BEKLİYOR: cihazın sesi kadın olabilir, seçilmiyor.",
-  "src/lib/deney.ts": "Aktarım deneyi (araştırma aracı, Ayarlar'da test kilidi arkasında), oyun değil.",
-  "supabase/functions/deney-tts/index.ts": "KARAR BEKLİYOR: aynı deneyin üretim işlevi KADIN sesi kullanıyor (Matilda).",
-};
+/** Konuşmayı üreten yerler: yok (kararlar/elifba.md E3, kadın sesi çıkmasın). Yeni bir yer testi düşürür. */
+export const KONUSMA_YERLERI: Record<string, string> = {};
 
 /**
  * Ses klasörlerinin onaylı hâli. Kayıt eklenir ya da değişirse özet tutmaz: yeni kaydın erkek sesi olduğu DİNLENİP yazılır.

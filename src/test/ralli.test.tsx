@@ -34,7 +34,8 @@ import { setGameMode } from "@/lib/gameMode";
 import { oyuncuGorunumYaz } from "@/lib/karakter";
 import { getOyunKaydi } from "@/lib/oyunSonucu";
 import * as T from "@/lib/soruTemposu";
-import { RALLI_AD, RALLI_OLCUM, ralliAdresi, ralliBitisSuresi, ralliHavuzu, ralliSurucusu, yarisaUygun } from "@/pages/games/_ralliSoru";
+import { harfYaDaHece } from "@/pages/games/_kutsalSoru";
+import { RALLI_AD, RALLI_OLCUM, ralliAdresi, ralliBitisSuresi, ralliHavuzu, ralliSurucusu, levhadaOkunur, LEVHA_HARF } from "@/pages/games/_ralliSoru";
 import { gamePool } from "@/pages/games/_shared";
 
 const asilMatchMedia = window.matchMedia;
@@ -194,46 +195,39 @@ describe("harf sorusu", () => {
   });
 });
 
-describe("dinî hassasiyet: yarışta yalnız harf ve hece", () => {
-  // Bekçi süzgecin kuralını kullanmaz: Arapça yazıya kendisi bakar.
-  const iskelet = (s: string) => s.normalize("NFKD").replace(/[^\u0621-\u064a]/g, "").replace(/\u0640/g, "");
+describe("levhada okunurluk: uzun kelime elenir, saygı süzgeci yok", () => {
+  // Kart grubu `_kutsalSoru.ts`te: levhanın altından geçilir, Allah lafzı ve Kur'an kelimeleri sorulur (kullanıcı, 25 Aralık 2026).
+  const harfSayisi = (s: string) => s.normalize("NFKD").replace(/[^\u0621-\u064a]/g, "").replace(/\u0640/g, "").length;
   const kimlikler = (konu: string) => getAllTopics().find((k) => k.id === konu)!.items;
-  const gecen = flattenItems().filter(yarisaUygun);
 
-  it("lafzatullah, esmâ, Kur'an kelimesi hiçbir konudan geçmez", () => {
-    for (const o of gecen) {
-      const a = iskelet(o.emoji ?? "");
-      expect(a.length, `${o.id} ${o.emoji}: harf ya da hece değil`).toBeLessThanOrEqual(2);
-      expect(a, `${o.id} ${o.emoji}`).not.toMatch(/لله|اله|^رب$|رحم|^هو$/);
-      expect(o.section, `${o.id}: Kur'an kelimelerinden seçilmiş ek kart`).not.toBe("Ekstralar");
-    }
-    for (const konu of ["asar-med-kasr", "zamir-lafzatullah", "elif-lam-ra"]) {
-      expect(kimlikler(konu).length).toBeGreaterThan(0);
-      expect(kimlikler(konu).filter(yarisaUygun).map((o) => o.id), konu).toEqual([]);
-    }
+  it("Allah lafzı, Rab ve kısa kelimeler sorulur; beş ve daha çok harfli kelime sorulmaz", () => {
+    const gecen = ralliHavuzu(flattenItems().filter((o) => !!o.emoji && !!o.audio));
+    const lafiz = gecen.filter((o) => /لله|^رب$/.test((o.emoji ?? "").normalize("NFKD").replace(/[^\u0621-\u064a]/g, "")));
+    expect(lafiz.length).toBeGreaterThanOrEqual(2);
+    for (const o of gecen) expect(harfSayisi(o.emoji ?? ""), `${o.id} ${o.emoji}`).toBeLessThanOrEqual(LEVHA_HARF);
+    for (const o of kimlikler("elif-lam-ra").filter((x) => harfSayisi(x.emoji ?? "") >= 5)) expect(levhadaOkunur(o), o.id).toBe(false);
   });
-  it("süzgeç harfleri ve hece tablolarını kesmez; listede olmayan yeni öğe geçmez", () => {
-    for (const konu of ["harfler", "yazilislar", "harekeler"]) expect(kimlikler(konu).every(yarisaUygun), konu).toBe(true);
-    for (const konu of ["cezm", "sedde", "med", "tenvin"]) expect(kimlikler(konu).filter(yarisaUygun).length, konu).toBeGreaterThan(75);
-    expect(yarisaUygun({ ...kimlikler("harfler")[0], id: "l11-01" })).toBe(false);
+  it("harfler ve hece tabloları eksilmez", () => {
+    for (const konu of ["harfler", "yazilislar", "harekeler", "cezm", "sedde", "med", "tenvin"]) expect(kimlikler(konu).every(levhadaOkunur), konu).toBe(true);
   });
-  it("süzgeçten sonra üç öğe kalmazsa harflere döner; havuz baştan boşsa soru yok", () => {
+  it("üç öğe kalmazsa harflere döner; havuz baştan boşsa soru yok", () => {
     const harfler = kimlikler("harfler").map((o) => o.id);
-    expect(ralliHavuzu(kimlikler("zamir-lafzatullah")).map((o) => o.id)).toEqual(harfler);
-    expect(ralliHavuzu([...kimlikler("elif-lam-ra"), ...kimlikler("harfler").slice(0, 2)]).map((o) => o.id)).toEqual(harfler);
+    expect(ralliHavuzu(kimlikler("elif-lam-ra").filter((o) => !levhadaOkunur(o))).map((o) => o.id)).toEqual(harfler);
     expect(ralliHavuzu([])).toEqual([]);
   });
-  it("bütün konular açıkken de soru ve şıklar yalnız süzgeçten geçenlerdir", async () => {
+  it("bütün konular açıkken soru ve şıklar levhada okunur", async () => {
     localStorage.setItem("elifba-test-panel-v1", "1"); localStorage.setItem("elifba-test-unlock-v1", "1");   // geliştirme kilidi
-    expect(gamePool().some((o) => !yarisaUygun(o)), "deneme anlamlı: havuzda kelime var").toBe(true);
+    const kelime = gamePool().filter((o) => !harfYaDaHece(o));
+    expect(kelime.length, "deneme anlamlı: havuzda Kur'an kelimesi (رَبِّ, اِلَّ …) var").toBeGreaterThan(20);
+    expect(ralliHavuzu(), "hiçbiri saygı için elenmez").toEqual(expect.arrayContaining(kelime));
     const o = ac(); o.gonder("ralli-ready");
     const hepsi = new Map(flattenItems().map((x) => [x.id, x]));
     for (let n = 1; n <= 25; n++) {
       const soru = await iste(o, n);
-      for (const s of soru.secenekler) expect(yarisaUygun(hepsi.get(s.id)!), s.id).toBe(true);
+      for (const s of soru.secenekler) expect(levhadaOkunur(hepsi.get(s.id)!), s.id).toBe(true);
       o.gonder("ralli-soru-bitti", { no: soru.no });
     }
-  });
+  }, 30000);
 });
 
 describe("rekor", () => {

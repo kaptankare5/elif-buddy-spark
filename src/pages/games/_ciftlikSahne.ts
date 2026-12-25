@@ -79,7 +79,7 @@ import { MagaraCizim } from "./_ciftlikMagaraCizim";
 import { TASCIK, TASCIK_OLCEK, KALP, tascikOlcegi, type TascikTuru } from "./_ciftlikZipla";
 import { acilisVarMi, KOY_FENERI } from "./_ciftlikSepet";
 import { YAYLA, YAYLA_BAS, CAYIR_Z, yolHucre, yolYurunur, huyOf, kurtDevriyeYeri, koyunHedefi, koyunYuru, comarSec, yaylaGecer, IZ_ADIM, IZ_AZAMI, IZ_ARALIK, type Yol, type Huy } from "./_ciftlikCoban";
-import { elmaSoruluMu, TABLA_YARICAP, kotuMu, YAGMUR_AYAR, SERIT, SORU_SUZ_KAT, SORU_SUZ_Y_MIN, soruHedefi, tablaIcinde, ELMA_SUZ_Y, ELMA_POP_SN, POP_SN, BAHCE_DEV_OLCEK, bahceSuzY, kargaYeni, kargaAdim, kargaUcur, kargaYerdeMi, KARGA, type KargaBeyin, type DusenElma } from "./_ciftlikBahce";
+import { elmaSoruluMu, TABLA_YARICAP, TABLA_LEVHA, tablaLevhalari, kotuMu, YAGMUR_AYAR, SERIT, SORU_SUZ_KAT, SORU_SUZ_Y_MIN, soruHedefi, tablaIcinde, ELMA_SUZ_Y, ELMA_POP_SN, POP_SN, BAHCE_DEV_OLCEK, bahceSuzY, kargaYeni, kargaAdim, kargaUcur, kargaYerdeMi, KARGA, type KargaBeyin, type DusenElma } from "./_ciftlikBahce";
 import { TEZGAHLAR, PARKUR, SENLIK_DIREKLERI, KARDAN, KARDAN_KAIDE_Y, KARDAN_KAIDE_YARI, LABIRENT, kardanAltlar, lix, type Labirent } from "./_ciftlikSenlik";
 import {
   GOLGE, GOLGE_GIRIS, KORU, KORU_GIRIS, KORU_PINAR, golgeGecer, gix, golgeAdim, fenerVurur, isikVer, yeniGolgecik, uyariSuresi,
@@ -106,7 +106,7 @@ const MADEN_KART_Y = 1.75;
 /** Yerine konmuş soru kartının boyu (blok; `ol` ile çarpılır). Kamera odanın tamamını gösteriyor: kart taştan büyük. */
 const SORU_KART_BOY = 1.15;
 /** 🎯 Elma sorusunun tablasındaki kart: direkteki yeri (tablanın ortasına göre) ve boyu. */
-const TABLA_KART = { y: 2.4, z: -TABLA_YARICAP * 0.55, boy: 1.5, dogruBoy: 1.85 } as const;
+const TABLA_KART = { y: 1.9, boy: TABLA_LEVHA.boy, dogruBoy: 1.65 } as const;
 /** 👆 Dokunulan uzak soru kartının parlama süresi (sn; `soruKartiParla`). */
 const KART_PARLA_SN = 0.9;
 /** 🪚 Marangoz çiftlikte değilken (iş yok ya da gece) yeri: haritanın çok dışı (çarpışma, ses uzaklığı onu bulmaz). */
@@ -1653,6 +1653,8 @@ export class CiftlikSahne {
   // ---- Soru tablaları (altın elma) ----
   private tablalar: Array<{
     g: THREE.Group; disk: THREE.Mesh; halka: THREE.Mesh; kart: THREE.Sprite; direk: THREE.Mesh;
+    /** 🪧 Harf levhasının tablaya göre yeri. */
+    levha: { dx: number; dz: number };
     x: number; z: number; t: number; durum: "kapali" | "acik" | "dogru" | "yanlis" | "soluk";
   }> = [];
   private tablaGeo?: { disk: THREE.BufferGeometry; halka: THREE.BufferGeometry; direk: THREE.BufferGeometry };
@@ -3859,8 +3861,8 @@ export class CiftlikSahne {
       kutuEkle(opak, this.atlas, "tahta", x, 0, der, x + 1, 0.32, der + 0.3);
     }
     for (const x of [-0.3, EV_ICI.kapiX0 - 0.15, EV_ICI.kapiX1, gen]) kutuEkle(opak, this.atlas, "kutuk_yan", x, 0, der, x + 0.15 + (x === -0.3 || x === gen ? 0.15 : 0), 0.7, der + 0.3);
-    // Pencere çerçevesi + gökyüzü (saatle renk değiştirir).
-    for (const [x0, y0, x1, y1] of [[pencere.x0 - 0.08, pencere.y0 - 0.08, pencere.x1 + 0.08, pencere.y0], [pencere.x0 - 0.08, pencere.y1, pencere.x1 + 0.08, pencere.y1 + 0.08], [pencere.x0 - 0.08, pencere.y0, pencere.x0, pencere.y1], [pencere.x1, pencere.y0, pencere.x1 + 0.08, pencere.y1], [4.47, pencere.y0, 4.53, pencere.y1], [pencere.x0, 1.5, pencere.x1, 1.56]] as const) {
+    // Pencere çerçevesi + gökyüzü (saatle renk değiştirir). Çıtalar yalnız dikey: artı (haç gibi) çizilmez.
+    for (const [x0, y0, x1, y1] of [[pencere.x0 - 0.08, pencere.y0 - 0.08, pencere.x1 + 0.08, pencere.y0], [pencere.x0 - 0.08, pencere.y1, pencere.x1 + 0.08, pencere.y1 + 0.08], [pencere.x0 - 0.08, pencere.y0, pencere.x0, pencere.y1], [pencere.x1, pencere.y0, pencere.x1 + 0.08, pencere.y1], [4.13, pencere.y0, 4.19, pencere.y1], [4.81, pencere.y0, 4.87, pencere.y1]] as const) {
       kutuEkle(opak, this.atlas, "kutuk_yan", x0, y0, -0.32, x1, y1, 0.04);
     }
     const gok = new THREE.Mesh(new THREE.PlaneGeometry(pencere.x1 - pencere.x0, pencere.y1 - pencere.y0), this.evPencereMat);
@@ -4251,7 +4253,9 @@ export class CiftlikSahne {
    * kırılınca `magaraPatlama`. Kartlar her şeyin önünde çizilir (taşın güneyindeki duvar örtmesin).
    */
   /** `ky`: kartın süzüldüğü yükseklik (zeminden; hayvan sorusunda hayvanın boyuna göre). */
-  private madenKartlar: Array<{ i: number; x: number; z: number; sx: number; sz: number; ky: number; ol: number; kart: THREE.Sprite; halka: THREE.Mesh; t: number; durum: "kapali" | "acik" | "dogru" | "yanlis" | "soluk"; parla?: number }> = [];
+  private madenKartlar: Array<{ i: number; x: number; z: number; sx: number; sz: number; ky: number; ol: number; kart: THREE.Sprite; halka: THREE.Mesh; t: number; durum: "kapali" | "acik" | "dogru" | "yanlis" | "soluk"; parla?: number;
+    /** 🪧 Kart taşıyanın üstünde değil yanındaki direkli levhada (kelime dövüşü): halkaya göre yeri ve direği. */
+    dx: number; dz: number; direk?: THREE.Mesh }> = [];
   private madenHalkaGeo: THREE.BufferGeometry | null = null;
   /** 🎯 Düğmenin şu an seçeceği şık (kart sırası; −1 = hiçbiri): o kart büyür, halkası parlar. */
   private madenSecili = -1;
@@ -4272,7 +4276,7 @@ export class CiftlikSahne {
       const halka = new THREE.Mesh(this.madenHalkaGeo!, new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0, depthWrite: false }));
       halka.position.set(p.x, ZEMIN_Y + 0.95, p.z);
       this.scene.add(kart, halka);
-      this.madenKartlar.push({ i, x: p.x, z: p.z, sx: ys.x, sz: ys.z, ky: MADEN_KART_Y, ol: 1, kart, halka, t: -n * 0.11, durum: "kapali" });
+      this.madenKartlar.push({ i, x: p.x, z: p.z, sx: ys.x, sz: ys.z, ky: MADEN_KART_Y, ol: 1, kart, halka, t: -n * 0.11, durum: "kapali", dx: 0, dz: 0 });
     });
     // Yıldız patlar: parıltı + altın kıvılcım (kartlar oradan fışkırır).
     this.parcacik("parilti", ys.x, ZEMIN_Y + 1, ys.z, 22);
@@ -4280,10 +4284,10 @@ export class CiftlikSahne {
     this.sars(0.45);
   }
   /**
-   * ⚔️ Kelime dövüşü: kartlar hücrelerin değil YARATIKLARIN başında. Kartlar `bas` noktasından
-   * (çocuk) fışkırır; yaratık yürüdükçe `madenKartTasi` kartı peşinden götürür.
+   * Kartlar taşıyanların başında (hayvan, ekin, kovan); `levha` verilirse taşıyanın YANINDA, yere dikili direkli
+   * levhada (⚔️ kelime dövüşü: harf yaratığın kafasında durmaz). Kartlar `bas` noktasından (çocuk) fışkırır.
    */
-  madenSoruKurNokta(noktalar: ReadonlyArray<{ x: number; z: number; y?: number }>, resimler: string[], bas: { x: number; z: number }, ol = 1) {
+  madenSoruKurNokta(noktalar: ReadonlyArray<{ x: number; z: number; y?: number; levha?: { dx: number; dz: number } }>, resimler: string[], bas: { x: number; z: number }, ol = 1) {
     this.madenSoruSil();
     this.madenHalkaGeo ??= new THREE.TorusGeometry(0.44, 0.055, 6, 28).rotateX(Math.PI / 2);
     const yukle = new THREE.TextureLoader();
@@ -4298,7 +4302,13 @@ export class CiftlikSahne {
       const halka = new THREE.Mesh(this.madenHalkaGeo!, new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0, depthWrite: false }));
       halka.position.set(p.x, ZEMIN_Y + 0.1, p.z);
       this.scene.add(kart, halka);
-      this.madenKartlar.push({ i: -1, x: p.x, z: p.z, sx: bas.x, sz: bas.z, ky, ol, kart, halka, t: -n * 0.11, durum: "kapali" });
+      let direk: THREE.Mesh | undefined;
+      if (p.levha) {
+        // Direk kartın altında biter, üstüne taşmaz (haç gibi okunmasın).
+        direk = kutu(0.09, ky - SORU_KART_BOY * 0.42, 0.09, renkMat("#8a5a34"), p.x + p.levha.dx, ZEMIN_Y + (ky - SORU_KART_BOY * 0.42) / 2, p.z + p.levha.dz);
+        this.scene.add(direk);
+      }
+      this.madenKartlar.push({ i: -1, x: p.x, z: p.z, sx: bas.x, sz: bas.z, ky, ol, kart, halka, t: -n * 0.11, durum: "kapali", dx: p.levha?.dx ?? 0, dz: p.levha?.dz ?? 0, direk });
     });
     this.parcacik("parilti", bas.x, ZEMIN_Y + 1.2, bas.z, 10);
   }
@@ -4406,13 +4416,19 @@ export class CiftlikSahne {
   }
   /** Bekçi/ölçüm: soru yüzünden yerinde tutulan hayvanlar. */
   soruHayvanIdleri() { return [...this.soruHayvanlari]; }
+  /** Buraya konacak kart ekranın neresinde görünür (0..1; sol üst köşeden). */
+  kartEkranOrani(x: number, z: number): { x: number; y: number } {
+    const v = new THREE.Vector3(x, ZEMIN_Y + MADEN_KART_Y, z).project(this.camera);
+    return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+  }
   /** n. kartı (ve halkasını) dünyadaki yeni yere taşır — kart yürüyen yaratığı izler. */
   madenKartTasi(n: number, x: number, z: number) {
     const k = this.madenKartlar[n];
     if (!k) return;
     k.x = x; k.z = z;
     k.halka.position.x = x; k.halka.position.z = z;
-    if (k.durum !== "kapali" && k.durum !== "acik") { k.kart.position.x = x; k.kart.position.z = z; }
+    if (k.durum !== "kapali" && k.durum !== "acik") { k.kart.position.x = x + k.dx; k.kart.position.z = z + k.dz; }
+    k.direk?.position.set(x + k.dx, k.direk.position.y, z + k.dz);
   }
   /**
    * 👆 Açık soru kartına (ya da altındaki halkaya) dokunuldu mu (ekran pikseli): kartın sırası ve dünyadaki yeri, değilse null.
@@ -4442,10 +4458,10 @@ export class CiftlikSahne {
     const el = this.renderer.domElement, tan = Math.tan((this.camera.fov * Math.PI) / 360), v = new THREE.Vector3();
     const out: EkranKutusu[] = [];
     const kartlar = [
-      ...this.madenKartlar.map((k) => ({ x: k.x, y: ZEMIN_Y + k.ky, z: k.z, boy: SORU_KART_BOY * 1.2 * k.ol })),
+      ...this.madenKartlar.map((k) => ({ x: k.x + k.dx, y: ZEMIN_Y + k.ky, z: k.z + k.dz, boy: SORU_KART_BOY * 1.2 * k.ol })),
       // 🎯 Elma sorusu: direkte asılı kart (doğru kart büyür: o boy) ve altındaki tabla (çocuk oraya dokunur, orada durur).
       ...this.tablalar.flatMap((t) => [
-        { x: t.x, y: ZEMIN_Y + TABLA_KART.y, z: t.z + TABLA_KART.z, boy: TABLA_KART.dogruBoy },
+        { x: t.x + t.levha.dx, y: ZEMIN_Y + TABLA_KART.y, z: t.z + t.levha.dz, boy: TABLA_KART.dogruBoy },
         { x: t.x, y: ZEMIN_Y + 0.5, z: t.z, boy: TABLA_YARICAP * 2 },
       ]),
     ];
@@ -4474,7 +4490,7 @@ export class CiftlikSahne {
     for (const k of this.madenKartlar) if (k.durum === "kapali") {
       k.durum = "acik";
       (k.kart.material as THREE.SpriteMaterial).opacity = 1;
-      this.parcacik("parilti", k.x, ZEMIN_Y + 1.3, k.z, 5);
+      this.parcacik("parilti", k.x + k.dx, ZEMIN_Y + 1.3, k.z + k.dz, 5);
     }
   }
   /** Cevap: doğru kart yeşil yanar ve büyür; seçilen yanlışsa söner. `secilen` null = cevapsız. */
@@ -4485,6 +4501,7 @@ export class CiftlikSahne {
       hm.color.set(n === dogru ? 0x4cd964 : n === secilen ? 0xff6b6b : 0xffffff);
       hm.opacity = n === dogru ? 1 : n === secilen ? 0.8 : 0.12;
       (k.kart.material as THREE.SpriteMaterial).opacity = n === dogru ? 1 : 0.3;
+      if (k.direk && n === dogru) this.parcacik("altin", k.x + k.dx, ZEMIN_Y + k.ky, k.z + k.dz, 16);
       k.t = 0;
     });
   }
@@ -4492,6 +4509,7 @@ export class CiftlikSahne {
   madenSoruSil() {
     for (const k of this.madenKartlar) {
       this.scene.remove(k.kart, k.halka);
+      if (k.direk) { this.scene.remove(k.direk); k.direk.geometry.dispose(); }
       const km = k.kart.material as THREE.SpriteMaterial;
       km.map?.dispose(); km.dispose();
       (k.halka.material as THREE.Material).dispose();
@@ -4516,7 +4534,8 @@ export class CiftlikSahne {
         const e = u <= 0 ? 0 : 1 - Math.pow(1 - u, 3);
         const y = 1 + (k.ky - 1) * e + Math.sin(Math.PI * u) * 1.1;
         const sal = u >= 1 ? Math.sin(this.zaman * 2.4 + n * 1.7) * 0.05 * rz : 0;
-        k.kart.position.set(k.sx + (k.x - k.sx) * e, ZEMIN_Y + y + sal, k.sz + (k.z - k.sz) * e);
+        k.kart.position.set(k.sx + (k.x + k.dx - k.sx) * e, ZEMIN_Y + y + sal, k.sz + (k.z + k.dz - k.sz) * e);
+        if (k.direk) k.direk.visible = u >= 1;
         // Kamera odanın tamamını gösteriyor: kart taştan büyük (1.15) — telefonda resim seçilsin.
         const boy = u <= 0 ? 0.001 : (0.3 + (SORU_KART_BOY - 0.3) * easeOutBack(u)) * k.ol;
         // 🎯 Seçilecek şık önceden GÖRÜNÜR: kartı belirgin büyür, yerdeki halkası dolu ve geniş yanar.
@@ -4533,6 +4552,10 @@ export class CiftlikSahne {
         }
       } else if (k.durum === "dogru") {
         k.kart.scale.setScalar((1.3 + 0.18 * Math.max(0, 1 - k.t * 2) * Math.sin(k.t * 18)) * k.ol);
+        // 🪧 Levhadaki doğru harf parlayıp YÜKSELİR.
+        if (k.direk) k.kart.position.y = ZEMIN_Y + k.ky + 0.75 * (1 - Math.pow(1 - Math.min(1, k.t / 0.6), 3));
+      } else if (k.direk) {
+        sm.opacity = Math.max(0.15, sm.opacity - dt * 0.3);   // levhadaki harf yere doğru inmez, yalnız solar
       } else {
         // Yanlış / soluk: kart hafifçe aşağı süzülür.
         k.kart.position.y = Math.max(ZEMIN_Y + 1.3, k.kart.position.y - dt * 0.4);
@@ -4657,7 +4680,7 @@ export class CiftlikSahne {
     this.tascikCizim.clear();
   }
   /** Her kare: konum, yürüyüş, yassılma, sersem yıldızlar, puf, kelebek. `hedef` = düşerken mıknatısın seçtiği. */
-  tascikCiz(liste: ReadonlyArray<{ id: number; x: number; z: number; yon: number; durum: string; t: number; tur?: TascikTuru; can?: number }>, hedef: number | null) {
+  tascikCiz(liste: ReadonlyArray<{ id: number; x: number; z: number; yon: number; durum: string; t: number; tur?: TascikTuru; can?: number; levha?: boolean }>, hedef: number | null) {
     const rz = hareketKatsayisi();
     for (const t of liste) {
       const c = this.tascikCizim.get(t.id);
@@ -4677,13 +4700,24 @@ export class CiftlikSahne {
         let fark = hedefYon - c.govde.rotation.y;
         fark = Math.atan2(Math.sin(fark), Math.cos(fark));
         c.govde.rotation.y += fark * 0.18;
-        const adim = Math.sin(this.zaman * 9 + t.id);
+        const adim = t.levha ? 0 : Math.sin(this.zaman * 9 + t.id);   // levhasını tutan yerinde durur
         c.govde.position.set(0, Math.abs(adim) * 0.04 * rz, 0);
         c.govde.scale.set(1, 1, 1);
         c.govde.rotation.x = 0;
         c.ayaklar[0].position.z = 0.05 + adim * 0.06; c.ayaklar[1].position.z = 0.05 - adim * 0.06;
         c.golge.visible = true;
         this.tascikHamleCiz(c, t, px, pz);
+      } else if (t.durum === "sevin") {
+        // 🎉 Kelimesi bilindi: yassılmadan yerinde zıplayıp döner, başında yıldızlar.
+        const h = Math.abs(Math.sin(t.t * 9));
+        c.govde.scale.set(1, 1, 1);
+        c.govde.position.set(0, h * 0.26 * Math.max(0.4, rz), 0);
+        c.govde.rotation.x = 0; c.govde.rotation.y += 0.09 * rz; c.hamleBas = -1; c.hamleYuz = false;
+        c.yildizlar.forEach((y, i) => {
+          y.visible = true;
+          const a = this.zaman * 6 + (i * Math.PI * 2) / 3;
+          y.position.set(Math.cos(a) * 0.42, 0.75 + h * 0.2, Math.sin(a) * 0.42);
+        });
       } else if (t.durum === "sersem") {
         // Yassılma: 0.12 sn'de basılır, sonra yayla hafif titrer (hacim korunur: x·y·z ≈ 1).
         const u = Math.min(1, t.t / 0.12);
@@ -4950,8 +4984,9 @@ export class CiftlikSahne {
       kutuEkle(opak, A, "fener_lamba", x + 0.1, y0 + 0.92, z - 0.08, x + 0.26, y0 + 1.16, z + 0.08);
     };
     // Köy tabelası: direk + iki levha (üstteki köyü gösterir, alttaki yukarıyı gösteren ok gibi sivri uçlu).
+    // ⚠️ ELİF BA: direk levhanın üstüne taşmaz (taşınca levhalarla haça benziyordu); güney tabelası da öyle.
     const T = KOY_TABELASI;
-    kutuEkle(opak, A, "kutuk_yan", T.x - 0.07, y0, T.z - 0.07, T.x + 0.07, y0 + 1.75, T.z + 0.07);
+    kutuEkle(opak, A, "kutuk_yan", T.x - 0.07, y0, T.z - 0.07, T.x + 0.07, y0 + 1.5, T.z + 0.07);
     levha(T.x, y0 + 1.22, T.z + 0.1, 0.8);
     kutuEkle(opak, A, "tezgah", T.x - 0.06, y0 + 1.06, T.z + 0.04, T.x + 0.06, y0 + 1.14, T.z + 0.12);
     kutuEkle(opak, A, "tezgah", T.x - 0.16, y0 + 0.94, T.z + 0.04, T.x + 0.16, y0 + 1.06, T.z + 0.12);
@@ -4975,7 +5010,7 @@ export class CiftlikSahne {
     // 🚧 Güney: patikanın başında boş tabela (ileride başka yere gidecek; şimdilik çizgili "kapalı" levhası).
     const G = GUNEY_TABELASI;
     if (!dolu(G.x, G.z)) {
-      kutuEkle(opak, A, "kutuk_yan", G.x - 0.07, y0, G.z - 0.07, G.x + 0.07, y0 + 1.45, G.z + 0.07);
+      kutuEkle(opak, A, "kutuk_yan", G.x - 0.07, y0, G.z - 0.07, G.x + 0.07, y0 + 1.3, G.z + 0.07);
       kutuEkle(opak, A, "tezgah", G.x - 0.4, y0 + 0.95, G.z + 0.04, G.x + 0.4, y0 + 1.37, G.z + 0.12);
       kapali(G.x, y0 + 1.05, G.z + 0.17, 0.66);
     }
@@ -5988,7 +6023,7 @@ export class CiftlikSahne {
   // ---- Soru tablaları (altın elma) ---------------------------------------------------
   /**
    * 🎯 Altın elmanın sorusu YERDE sorulur: ağacın önünde şık sayısı kadar renkli TABLA, her birinin
-   * üstünde direkte asılı resimli kart. Soru SESLE sorulur; çocuk doğru resmin tablasına KOŞAR
+   * YANINDA direkli levhada harf kartı (⚠️ ELİF BA: basılan tablanın üstünde harf olmaz, `tablaLevhalari`). Soru SESLE sorulur; çocuk doğru resmin tablasına KOŞAR
    * (kullanıcı: *"düşeceği yer önceden gösterilsin — 4 olan cevap doğru yerde olur"*). Ses bitene
    * dek kartlar soluk ve tablalar kapalı (`tablaAc`); cevap ancak TAZE GİRİŞTE sayılır (oyun).
    */
@@ -6000,27 +6035,27 @@ export class CiftlikSahne {
       direk: new THREE.CylinderGeometry(0.035, 0.045, 1, 6).translate(0, 0.5, 0),
     };
     const G = this.tablaGeo;
-    const yukle = new THREE.TextureLoader();
+    const yukle = new THREE.TextureLoader(), levhalar = tablaLevhalari(yerler);
     yerler.forEach((p, i) => {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), levha = levhalar[i];
       g.position.set(p.x, ZEMIN_Y, p.z);
       const disk = new THREE.Mesh(G.disk, new THREE.MeshLambertMaterial({ color: TABLA_RENK[i % TABLA_RENK.length] }));
       disk.position.y = 0.05;
       const halka = new THREE.Mesh(G.halka, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
       halka.position.y = 0.11;
       const direk = new THREE.Mesh(G.direk, new THREE.MeshLambertMaterial({ color: 0xf6ead2 }));
-      direk.scale.y = 1.55;
-      direk.position.set(0, 0.1, -TABLA_YARICAP * 0.55);
+      direk.scale.y = TABLA_KART.y - TABLA_KART.boy * 0.42;   // kartın altında biter
+      direk.position.set(levha.dx, 0, levha.dz);
       const tex = yukle.load(resimler[i] ?? "");
       tex.colorSpace = THREE.SRGBColorSpace;
       const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false }));
       kart.scale.setScalar(TABLA_KART.boy);   // 🔍 1.05 idi: çiftlikte resim küçük kalıyordu (23 Kasım 2026)
-      kart.position.set(0, TABLA_KART.y, TABLA_KART.z);
+      kart.position.set(levha.dx, TABLA_KART.y, levha.dz);
       kart.renderOrder = 3;
       g.add(disk, halka, direk, kart);
       g.scale.setScalar(0.001);
       this.scene.add(g);
-      this.tablalar.push({ g, disk, halka, kart, direk, x: p.x, z: p.z, t: -i * 0.12, durum: "kapali" });
+      this.tablalar.push({ g, disk, halka, kart, direk, levha, x: p.x, z: p.z, t: -i * 0.12, durum: "kapali" });
     });
     this.tablaAcikT = 0;
   }
@@ -6072,7 +6107,7 @@ export class CiftlikSahne {
       t.g.scale.setScalar(Math.max(0.001, s));
       // Kart süzülür; açıkken halka nabız atar; doğru kart büyür.
       const sal = Math.sin(this.zaman * 2.2 + i * 1.7) * 0.06 * rz;
-      t.kart.position.y = TABLA_KART.y + sal;
+      t.kart.position.y = TABLA_KART.y + sal + (t.durum === "dogru" ? 0.4 * Math.min(1, t.t / 0.4) : 0);
       t.kart.scale.setScalar(t.durum === "dogru" ? TABLA_KART.dogruBoy : t.durum === "acik" ? TABLA_KART.boy + 0.05 * Math.sin(this.zaman * 5 + i) : TABLA_KART.boy);
       const hm = t.halka.material as THREE.MeshBasicMaterial;
       if (t.durum === "acik") hm.opacity = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(this.zaman * 6 + i));

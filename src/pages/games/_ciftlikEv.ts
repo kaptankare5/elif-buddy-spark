@@ -49,7 +49,7 @@ export const EV_ESYALARI: EvEsya[] = [
   { id: "kapi", alan: [4.0, 6.75, 5.0, 7.4], engel: false, ikon: "🚪", ad: "Çık", adEn: "Exit" },
   // 🏛️ Koleksiyon salonunun kapısı: sağ duvarda, mutfakla piyanonun arasında (duvarda — yolu kesmez).
   { id: "muze", alan: [8.78, 1.22, 9.0, 1.98], engel: false, ikon: "🏛️", ad: "Koleksiyon", adEn: "Collection" },
-  { id: "piyano", alan: [8.1, 2.1, 8.8, 3.75], engel: true, dekor: "piyano", ikon: "🎹", ad: "Çal", adEn: "Play" },
+  { id: "piyano", alan: [8.1, 2.1, 8.8, 3.75], engel: true, dekor: "piyano", ikon: "🎹", ad: "Dokun", adEn: "Touch" },
   { id: "akvaryum", alan: [7.9, 5.65, 8.8, 6.65], engel: true, dekor: "akvaryum", ikon: "🐠", ad: "Bak", adEn: "Look" },
   { id: "koltuk", alan: [0.25, 3.6, 1.2, 5.3], engel: true, dekor: "koltuk", ikon: "🛋️", ad: "Otur", adEn: "Sit" },
   { id: "saksi", alan: [0.3, 6.05, 0.95, 6.7], engel: true, dekor: "saksi", ikon: "🪴", ad: "Sula", adEn: "Water" },

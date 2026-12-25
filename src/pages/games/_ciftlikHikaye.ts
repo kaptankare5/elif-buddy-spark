@@ -116,8 +116,8 @@ export const DOST_SAHNELERI: Record<PitirId, Record<DostEsik, string[]>> = {
     10: ["Sen benim en iyi dostumsun! Balıklar bile adını biliyor.", "Oltanda yeşil bölge artık daha büyük. Kaçırma!"],
   },
   vizviz: {
-    3: ["Vızz! Dost olduk. Kovanların artık her gün bal verecek.", "Üzüm getirirsen sana en tatlı dansımı yaparım."],
-    7: ["Arılar yön tarifini dans ederek verir, biliyor muydun?", "Ben de sana bir dans öğreteyim: doğru harfi bulunca iki kere dön!"],
+    3: ["Vızz! Dost olduk. Kovanların artık her gün bal verecek.", "Üzüm getirirsen senin için en neşeli zıplayışımı yaparım."],
+    7: ["Arılar yön tarifini dönerek verir, biliyor muydun?", "Ben de sana bir sevinç öğreteyim: doğru harfi bulunca iki kere zıpla!"],
     10: ["En iyi dostum! Kovandaki herkes seni tanıyor.", "Kovanların artık iki bal verecek. Çalışkan çiftçiye çalışkan arılar."],
   },
   kartopu: {
@@ -159,8 +159,8 @@ export const DOST_SAHNELERI_EN: Record<PitirId, Record<DostEsik, string[]>> = {
     10: ["You are my best friend! Even the fish know your name.", "The green zone on your fishing rod is bigger now. Do not miss it!"],
   },
   vizviz: {
-    3: ["Bzzz! We are friends. Your beehives will give honey every day now.", "If you bring grapes, I will do my sweetest dance for you."],
-    7: ["Bees show the way with a dance, did you know?", "Let me teach you a dance too: when you find the right letter, turn around two times!"],
+    3: ["Bzzz! We are friends. Your beehives will give honey every day now.", "If you bring grapes, I will do my happiest jump for you."],
+    7: ["Bees show the way by turning around, did you know?", "Let me teach you a happy thing too: when you find the right letter, jump two times!"],
     10: ["My best friend! Everyone in the beehive knows you.", "Your beehives will give two jars of honey now. Busy bees for a busy farmer."],
   },
   kartopu: {

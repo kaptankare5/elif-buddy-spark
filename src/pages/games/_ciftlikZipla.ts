@@ -95,7 +95,8 @@ export function tascikOlcegi(t: Pick<Tascik, "tur" | "can">): number {
   return tr.can > 1 ? 1 + (tr.olcek - 1) * ((can - 1) / (tr.can - 1)) : tr.olcek;
 }
 
-export type TascikDurum = "gez" | "sersem" | "puf" | "kelebek" | "gitti";
+/** `sevin`: kelimesi doğru bilindi — yassılmadan zıplayıp sevinir, sonra dönüşür (üstüne basılmadı). */
+export type TascikDurum = "gez" | "sersem" | "sevin" | "puf" | "kelebek" | "gitti";
 export interface Tascik {
   id: number;
   x: number; z: number; yon: number;
@@ -106,6 +107,8 @@ export interface Tascik {
   hx: number; hz: number; bekle: number;
   /** Tür (yoksa Somurtkan Taşçık) ve kalan basış (Koca Taşçık 2). */
   tur?: TascikTuru; can?: number;
+  /** ⚔️ Harf levhasını tutuyor (soru boyunca): yerinde durur, çarpmaz, üstüne zıplanmaz (`dovusYaklasma`). */
+  levha?: boolean;
 }
 
 /** Pilot sahası: `gecer(x, z)` yürünür hücreler (tam sayı). Taşçıklar çocuğun girişinden uzakta doğar. */
@@ -151,10 +154,10 @@ export const TASCIK_INAT = 0.75;
  */
 export function tascikAdim(t: Tascik, dt: number, gecer: (x: number, z: number) => boolean, rng: () => number = Math.random, av?: { x: number; z: number }) {
   t.t += dt;
-  if (t.durum === "sersem" && t.t >= TASCIK.sersemSn) { t.durum = "puf"; t.t = 0; return; }
+  if ((t.durum === "sersem" || t.durum === "sevin") && t.t >= TASCIK.sersemSn) { t.durum = "puf"; t.t = 0; return; }
   if (t.durum === "puf" && t.t >= TASCIK.pufSn) { t.durum = "kelebek"; t.t = 0; return; }
   if (t.durum === "kelebek" && t.t >= TASCIK.kelebekSn) { t.durum = "gitti"; t.t = 0; return; }
-  if (t.durum !== "gez") return;
+  if (t.durum !== "gez" || t.levha) return;
   const dx = t.hx - t.x, dz = t.hz - t.z, m = Math.hypot(dx, dz);
   if (m > 0.04) {
     const a = Math.min(m, dt * TASCIK.hiz * TASCIK_TURLERI[t.tur ?? "tascik"].hiz);
@@ -180,7 +183,7 @@ export function tascikAdim(t: Tascik, dt: number, gecer: (x: number, z: number) 
 export function bastiMi(t: Tascik, ox: number, oz: number, oy: number, vy: number, basma = 1): boolean {
   const ol = tascikOlcegi(t);
   // Küçük türde basma alanı küçülmez (kolaylık tabanı); iri türde gövdeyle büyür.
-  return t.durum === "gez" && vy < 0 && oy <= TASCIK.boy * ol + 0.3 && oy > 0.02 && Math.hypot(t.x - ox, t.z - oz) <= TASCIK.basmaYaricap * basma * Math.max(1, ol);
+  return t.durum === "gez" && !t.levha && vy < 0 && oy <= TASCIK.boy * ol + 0.3 && oy > 0.02 && Math.hypot(t.x - ox, t.z - oz) <= TASCIK.basmaYaricap * basma * Math.max(1, ol);
 }
 /**
  * 🎚️ YARDIM YAŞLA AZALIR (kullanıcı: *"zıplayınca otomatik karakterin üzerine çekiyor ya — yaş
@@ -215,7 +218,7 @@ export function carpmaSonrasi(t: Tascik, ox: number, oz: number, gecer: (x: numb
 /** Yandan değdi mi (yerde ya da kafa hizasının altında). */
 export function degdiMi(t: Tascik, ox: number, oz: number, oy: number): boolean {
   const ol = tascikOlcegi(t);
-  return t.durum === "gez" && oy < TASCIK.boy * ol * 0.5 && Math.hypot(t.x - ox, t.z - oz) <= TASCIK.carpmaYaricap * ol;
+  return t.durum === "gez" && !t.levha && oy < TASCIK.boy * ol * 0.5 && Math.hypot(t.x - ox, t.z - oz) <= TASCIK.carpmaYaricap * ol;
 }
 /**
  * Havadayken mıknatıs: en yakın gezen taşçık (yatay `miknatis` içinde) — yoksa null. ⚠️ Bütün zıplama
@@ -226,7 +229,7 @@ export function miknatisHedefi(liste: readonly Tascik[], ox: number, oz: number,
   if (oy <= 0.02) return null;
   let en: Tascik | null = null, enU = TASCIK.miknatis * carpan;
   for (const t of liste) {
-    if (t.durum !== "gez") continue;
+    if (t.durum !== "gez" || t.levha) continue;
     const u = Math.hypot(t.x - ox, t.z - oz);
     if (u <= enU) { en = t; enU = u; }
   }
@@ -234,10 +237,13 @@ export function miknatisHedefi(liste: readonly Tascik[], ox: number, oz: number,
 }
 /**
  * ⚔️ KELİME DÖVÜŞÜ (`docs/ciftlik-ana-plan.md` §9.2). Kullanıcı: *"zıplarken kafasında 5 yazan ve 6
- * yazan olur; doğru olana zıplarsa…"* — soru SESLE sorulur, cevap kartları YARATIKLARIN başındadır.
- *  · Kartlar ses bitmeden açılmaz; o sırada basmak yalnız sektirir (Macera boss'undaki kazara cevap dersi).
- *  · DOĞRU karta basış: yaratık dönüşür, ötekiler `sersemSn` durur, fazladan kristal; 3. doğruda +1 kalp.
- *  · YANLIŞ karta basış: HASAR YOK, yaratık dönüşmez; doğru kart yeşil yanar, kelime yeniden söylenir.
+ * yazan olur; doğru olana zıplarsa…"* — soru SESLE sorulur.
+ * ⚠️ ELİF BA (25 Aralık 2026, harfe saygı): kart yaratığın KAFASINDA değil, yanında tuttuğu direkli LEVHADA; harfi
+ * taşıyana zıplanmaz, basılmaz, vurulmaz. Levhalı yaratık durup bekler, çocuk ona VARIR (`dovusTemas`) ya da
+ * yakındaki karta dokunur. Harfsiz taşçıklar eskisi gibi gezer, çarpar ve kafalarına zıplanır.
+ *  · Kartlar ses bitmeden açılmaz; ses biterken yanında durulan kart kilitlidir (`dovusKilidi`, köstebek kuralı).
+ *  · DOĞRU karta varış: kart parlayıp yükselir, yaratık sevinip dönüşür, ötekiler `sersemSn` durur, fazladan kristal; 3. doğruda +1 kalp.
+ *  · YANLIŞ karta varış: HASAR YOK, yaratık dönüşmez; doğru kart yeşil yanar, kelime yeniden söylenir.
  *  · Soru sorulamıyorsa (soru temposu izin vermedi) yaratıklar eskisi gibi basınca dönüşür.
  */
 export const DOVUS = {
@@ -257,17 +263,84 @@ export const DOVUS = {
    * çocuğa doğru yürür; ikisi yaklaşınca soru gelir.
    */
   gorus: 6,
+  /** Levha yaratığın yanında bu kadar ötede (blok). */
+  levhaYan: 0.66,
+  /** Çocuk yaratığa ya da levhaya bundan çok yaklaşamaz: harfe ve taşıyana değmez, üstüne inmez. */
+  engel: 0.9,
+  /** Bu kadar yaklaşan VARMIŞ sayılır; kilit `kilitBirak`ta kalkar; dokunuş `dokun`a kadar cevaptır. */
+  varis: 1.3, kilitBirak: 1.65, dokun: 2,
+  /** Levhalı yaratıklar arası (blok): önce geniş, olmazsa dar aralık; en darında yalnız iki kart, levhalar ters yanda. */
+  araliklar: [2.2, 1.5, 0.95],
+  /** Bütün kartların ekranda olacağı an en çok bu kadar beklenir (ms). */
+  ekranBekleMs: 10000,
 } as const;
 /** Kart taşıyacak yaratıklar: çocuğa EN YAKIN `n` gezen yaratık (uzaktaki ekran dışında kalabilir). */
 export function dovusKartlilari(liste: readonly Tascik[], ox: number, oz: number, n: number, gorus = Infinity): number[] {
-  return liste.filter((t) => t.durum === "gez")
-    .map((t) => ({ id: t.id, u: Math.hypot(t.x - ox, t.z - oz) }))
+  const yakin = liste.filter((t) => t.durum === "gez")
+    .map((t) => ({ id: t.id, x: t.x, z: t.z, u: Math.hypot(t.x - ox, t.z - oz) }))
     .filter((t) => t.u <= gorus)
-    .sort((a, b) => a.u - b.u || a.id - b.id)
-    .slice(0, Math.max(0, n)).map((t) => t.id);
+    .sort((a, b) => a.u - b.u || a.id - b.id);
+  let sec: typeof yakin = [];
+  for (const ara of DOVUS.araliklar) {
+    sec = [];
+    const enCok = ara < 1.2 ? Math.min(n, DOVUS.enAz) : n;
+    for (const t of yakin) if (sec.length < enCok && sec.every((o) => Math.hypot(o.x - t.x, o.z - t.z) >= ara)) sec.push(t);
+    if (sec.length >= DOVUS.enAz) break;
+  }
+  return sec.map((t) => t.id);
 }
-/** Doğru cevap: yaratık kaç canı olursa olsun dönüşür (Koca Taşçık'ı bilgi tek hamlede yener). */
-export function dovusYen(t: Tascik) { t.can = 1; t.durum = "sersem"; t.t = 0; }
+/** Levhalı yaratık: durduğu yer (x, z) ve levhanın ona göre yeri (dx, dz). */
+export interface Levhali { x: number; z: number; dx: number; dz: number }
+/**
+ * Levhalar yaratıkların hangi yanında: ekranın sağı (`sag`, birim yön) yeğlenir; orası kayaysa, çocuk oradaysa ya da öbür
+ * yaratığın / levhanın dibiyse sol yan. İki yan da sıkışıksa ferah olanı.
+ */
+export function levhalar(yer: ReadonlyArray<{ x: number; z: number }>, sag: { x: number; z: number }, ox: number, oz: number, gecer: (x: number, z: number) => boolean): Levhali[] {
+  const out: Levhali[] = [];
+  yer.forEach((t, i) => {
+    const adaylar = [1, -1].map((k) => {
+      const dx = sag.x * k * DOVUS.levhaYan, dz = sag.z * k * DOVUS.levhaYan, x = t.x + dx, z = t.z + dz;
+      const uzak = (p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z);
+      const yakin = Math.min(1.15, ...yer.filter((_, j) => j !== i).map(uzak), ...out.map((l) => uzak({ x: l.x + l.dx, z: l.z + l.dz })));
+      return { l: { x: t.x, z: t.z, dx, dz }, puan: yakin - (gecer(Math.floor(x), Math.floor(z)) ? 0 : 1) - (uzak({ x: ox, z: oz }) > DOVUS.engel ? 0 : 0.5) + (k > 0 ? 0.05 : 0) };
+    });
+    out.push((adaylar[1].puan > adaylar[0].puan ? adaylar[1] : adaylar[0]).l);
+  });
+  return out;
+}
+/** Çocuğun levhalı yaratığa uzaklığı: yaratığın kendisi ya da levhası, hangisi yakınsa. */
+export const levhaUzak = (l: Levhali, ox: number, oz: number) => Math.min(Math.hypot(l.x - ox, l.z - oz), Math.hypot(l.x + l.dx - ox, l.z + l.dz - oz));
+/** Çocuk hangi levhalı yaratığa vardı (en yakını); yoksa −1. */
+export function dovusTemas(yer: readonly Levhali[], ox: number, oz: number): number {
+  let en = -1, enU: number = DOVUS.varis;
+  yer.forEach((l, n) => { const u = levhaUzak(l, ox, oz); if (u <= enU) { enU = u; en = n; } });
+  return en;
+}
+/** Kartlar açılırken yanında durulan yaratık, çocuk uzaklaşana dek kilitli kalır (dinlemeden varılan cevap değildir). */
+export function dovusKilidi(kilit: ReadonlySet<number>, yer: readonly Levhali[], ox: number, oz: number): Set<number> {
+  return new Set([...kilit].filter((n) => yer[n] && levhaUzak(yer[n], ox, oz) < DOVUS.kilitBirak));
+}
+/**
+ * Harfe değilmez: çocuk (yerde de havada da) levhalı yaratığa ve levhasına `DOVUS.engel`den çok yaklaşamaz; çemberin
+ * kenarından kayar. Soru kurulurken zaten içerideyse ışınlanmaz, yumuşakça dışarı itilir (`it` blok). Kaya varsa
+ * (`carpar`) yerinde kalır. Dönen, çocuğun yeni yeri.
+ */
+export function dovusYaklasma(yer: readonly Levhali[], eski: { x: number; z: number }, yeni: { x: number; z: number }, it: number, carpar: (x: number, z: number) => boolean): { x: number; z: number } {
+  const nokta = yer.flatMap((l) => [{ x: l.x, z: l.z }, { x: l.x + l.dx, z: l.z + l.dz }]);
+  const u = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - q.x, p.z - q.z);
+  const sinir = nokta.map((q) => Math.min(DOVUS.engel, u(eski, q) + it));
+  let p = { x: yeni.x, z: yeni.z };
+  if (nokta.every((q, i) => u(p, q) >= sinir[i])) return p;
+  for (let k = 0; k < 4; k++) nokta.forEach((q, i) => {
+    const m = u(p, q);
+    if (m >= sinir[i]) return;
+    const a = m > 1e-4 ? { x: (p.x - q.x) / m, z: (p.z - q.z) / m } : { x: 0, z: 1 };
+    p = { x: q.x + a.x * sinir[i], z: q.z + a.z * sinir[i] };
+  });
+  return !carpar(p.x, p.z) && nokta.every((q, i) => u(p, q) >= Math.min(sinir[i], u(eski, q)) - 1e-3) ? p : { x: eski.x, z: eski.z };
+}
+/** Doğru cevap: yaratık kaç canı olursa olsun sevinip dönüşür (Koca Taşçık'ı bilgi tek hamlede yener). */
+export function dovusYen(t: Tascik) { t.can = 1; t.durum = "sevin"; t.t = 0; }
 /** Doğru cevapta öteki yaratık bir süre yerinde durur. */
 export function dovusDurdur(t: Tascik) { if (t.durum === "gez") { t.bekle = DOVUS.sersemSn; t.hx = t.x; t.hz = t.z; } }
 
