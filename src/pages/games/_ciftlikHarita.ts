@@ -960,7 +960,8 @@ function serbestDisiMi(x: number, z: number): boolean {
   // Pano ve çevresi: panoya yandan bakan çocuğun düğmesi "Temizle"/"Çapala" olmasın (denetçi, 22 Kasım 2026).
   if (Math.abs(x - NOKTALAR.pano.x) <= 1 && Math.abs(z - NOKTALAR.pano.z) <= 1) return true;
   // ⚠️ Gezgin Tüccar'ın arabası (TUCCAR_YERI 23.5, 15.5) eski 12×8 tarlanın içinde durur: bölgeden ÇIKARILMAZ (eski
-  // kayıtların o kareleri sürülü). Tüccar düğmesi, bağlam düğmesinin sırasıyla (sabit yerler yabaniden önce) korunur.
+  // kayıtların o kareleri sürülü). Tezgâhın dibinde yabani ve ot görünmez (`yerDibiMi`); bakışın sırası `bakisHedefiSec`'te
+  // (iş yapan hedef > kişi > sabit yer > gri bilgi hâli > yeni çapa): ekili karenin "Bekle"si Tüccar'ı kapatmaz.
   for (const a of NOKTALAR.elmaAgaclari) if (x >= a.x - 4 && x <= a.x + 5 && z >= a.z - 1 && z <= a.z + 4) return true;  // elma ağacının çevresi
   // 🏗️ Eski ağılın kutusu (`ESKI_AGIL_KUTUSU`) artık bölgede: binalar oraya da kurulur (`docs/ciftlik-binalar-plan.md`).
   for (const y of YAPI_YERLERI) if (x >= y.x - 1 && x <= y.x + 2 && z >= y.z - 1 && z <= y.z + 3) return true;

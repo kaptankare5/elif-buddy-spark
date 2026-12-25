@@ -4,9 +4,11 @@
 // falan çiftliğe geliyor. Çiftliği sulamak istiyorum ama Pıtırcığa dokunuyorum. Ama ayrı düğme olsun da istemiyorum.
 // … Pıtırcıktır, çimenlerdir, böyle basacak yerlerde çıkmazlar veya oraya gitmezler."*
 // Hata TÜRÜ, sırasıyla:
-//  1. İŞ HEDEFİ ÖNCE: bakılan karede iş varsa (tarla karesi, çalı, ot, taş, kütük, kaya, çok büyük engel) o kazanır;
-//     bina, tezgâh, kişi ancak iş yokken. Sabit yerlerin dokunma alanı BURADA tanımlıdır, oyuna pay eklenmez.
-//  2. Kişiler (Pıtırcık) iş alanında durmaz, üstünden geçmez (`kisiDurusKaresi`, `duzYolIsAlanindanGecerMi`).
+//  1. İŞ YAPAN HEDEF ÖNCE: bakılan karede bir iş YAPILABİLİYORSA (ek, sula, topla, çalı/ot/taş kes…) o kazanır; kişi, kapı,
+//     tezgâh ancak sonra. Gri bilgi hâli ("Bekle", "Kova boş", "Tohum yok", çok büyük engel) iş YAPMAZ: kişiden ve
+//     sabit yerden SONRA gelir (yoksa ekili karenin arkasındaki Tüccar'a ya da kapıya ulaşılamıyordu; denetçi). Sabit
+//     yerlerin dokunma alanı BURADA tanımlıdır, oyuna pay eklenmez.
+//  2. Kişiler (Pıtırcık) iş alanında DURMAZ, beklemez; üstünden yürüyerek geçebilir (`kisiDurusKaresi`).
 //  3. İş otları sabit yerin dibinde doğmaz (`yerDibiMi`: yabani ve yeni ot çıkmaz; tarla kuralı değişmez).
 // Oyunun `hedefBul`'u ve bekçi AYNI işlevleri çağırır.
 // ⚠️ Yalnız sabit tablolar içe aktarılır (`_ciftlikArazi` ve `_ciftlikMantik` bunu çalışma zamanında içe aktarır).
@@ -56,20 +58,29 @@ export function yerDibiMi(x: number, z: number): boolean {
 }
 
 // ---- 🎯 öncelik -----------------------------------------------------------------------------------------------
+/** Bakılan şeyin basamağı: `is` iş YAPAR · `gri` yalnız bilgi verir (gri düğme) · `capa` boş çimeni çapalamak. */
+export type BakisSinifi = "is" | "gri" | "capa";
 /**
- * Bakılan karenin işi "gerçek iş" mi: tarla karesinin her hâli (ek, sula, hasat, bekle, kova boş, tohum yok, fıskiye,
- * çimen). Boş çimeni çapalamak ("capala", "tarlaDolu") değildir: çiftliğin her boş çimeni çapalanabildiği için bu iş
- * kişiden ve yerden SONRA gelir (Pıtırcığın durduğu çimene bakan çocuk onunla konuşur).
+ * Tarla karesinin eylemi hangi basamakta: ek, sula, hasat, fıskiye koy, çimene çevir İŞ YAPAR; bekle, kova boş, tohum yok,
+ * fıskiye var, tarla dolu yalnız BİLGİDİR (gri); boş çimeni çapalamak en zayıftır (çiftliğin her boş çimeni çapalanabilir:
+ * Pıtırcığın durduğu çimene bakan çocuk onunla konuşur).
  */
-export const gercekIsMi = (e: KareEylemi | null): boolean => e !== null && e !== "capala" && e !== "tarlaDolu";
+export function kareSinifi(e: KareEylemi | null): BakisSinifi | null {
+  if (e === null) return null;
+  if (e === "capala") return "capa";
+  return e === "ek" || e === "sula" || e === "hasat" || e === "fiskiye" || e === "cimen" ? "is" : "gri";
+}
+/** Bakılan karenin eylemi bir iş YAPIYOR mu (sıranın ilk basamağı). */
+export const gercekIsMi = (e: KareEylemi | null): boolean => kareSinifi(e) === "is";
 /**
  * Düğmenin ve dokunuşun TEK sırası (çiftlikte; soru, kardan, dev ürün, şenlik ve kurt `ciftlikDugmeSec`'te daha önce):
- *  1. `is`: bakılan karedeki gerçek iş (tarla karesi, yabani, çok büyük engel) · 2. `canli`: bina kapısı, ürünü hazır
- *  hayvan, Pıtırcık, hayvan, at · 3. `yer`: sabit yerler (ev kapısı, sandık, pano, dükkân, tüccar, ağaç, su…) ·
- *  4. `capa`: boş çimeni çapalamak, çevredeki işe yarar kare, kesilecek ağaç. Her sınıf yalnız gerekirse hesaplanır.
+ *  1. `is`: bakılan karede iş YAPAN hedef (ek, sula, topla; yabani kesilir) · 2. `canli`: bina kapısı, ürünü hazır hayvan,
+ *  Pıtırcık, hayvan, at · 3. `yer`: sabit yerler (ev kapısı, sandık, pano, dükkân, tüccar, ağaç, su…) · 4. `gri`: bilgi
+ *  hâli (bekle, kova boş, tohum yok; çok büyük engel aletle kırılmaz, yalnız uyarır) · 5. `capa`: boş çimeni çapalamak, çevredeki işe yarar kare,
+ *  kesilecek ağaç. Her basamak yalnız gerekirse hesaplanır.
  */
-export function bakisHedefiSec<H>(k: { is: () => H | null; canli: () => H | null; yer: () => H | null; capa: () => H | null }): H | null {
-  return k.is() ?? k.canli() ?? k.yer() ?? k.capa();
+export function bakisHedefiSec<H>(k: { is: () => H | null; canli: () => H | null; yer: () => H | null; gri: () => H | null; capa: () => H | null }): H | null {
+  return k.is() ?? k.canli() ?? k.yer() ?? k.gri() ?? k.capa();
 }
 
 // ---- 🧍 kişinin duruş yeri ---------------------------------------------------------------------------------------

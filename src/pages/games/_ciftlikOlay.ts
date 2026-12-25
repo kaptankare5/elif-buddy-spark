@@ -585,24 +585,28 @@ export interface DostOlayGirdi {
   izgara: Izgara;
   /** Yerel nokta ekran dışında mı (yoksa her yer görünür sayılır: kestirme yok). */
   gorunmez?: (x: number, z: number) => boolean;
-  /** 🧍 İş alanı karesi mi (tarla, yabani; `isAlaniMi`): Pıtırcık orada durmaz. Verilmezse her yer uygun. */
+  /**
+   * 🧍 İş alanı karesi mi (tarla, yabani; `isAlaniMi`): durak oraya ancak başka uygun durak YOKSA düşer (yoksa Pıtırcık
+   * uzakta, yerinde konuşurdu). Verilmezse her yer uygun.
+   */
   isAlani?: (x: number, z: number) => boolean;
 }
 /** Dostluk sahnesi olayı (oyun ve bekçi bunu çağırır). Replikler `sahneSatirlari(dostSahneKimligi(id, esik))`. */
 export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
   const { pitir, cocuk, izgara: iz } = g;
   // Durak: TARAMA; yürünür, çocuğa değmeyen, yürüyüşü en kısa olan.
-  let en: { yol: Yol; L: number } | null = null;
+  let en: { yol: Yol; L: number } | null = null, enIs: { yol: Yol; L: number } | null = null;
   for (const [dx, dz] of DOST_DURAK_ADAYLARI) {
     const d = { x: cocuk.x + dx, z: cocuk.z + dz };
     if (!acikMi(iz, d.x, d.z, OLAY_GOVDE_PAYI) || Math.hypot(d.x - cocuk.x, d.z - cocuk.z) < OLAY_COCUK_PAYI) continue;
-    // 🧍 Durak iş alanında olmaz (tarlaya, çalıya basmaz; kullanıcı, 15 Aralık 2026).
-    if (g.isAlani?.(Math.floor(d.x), Math.floor(d.z))) continue;
     const yol: Yol | null = Math.hypot(d.x - pitir.x, d.z - pitir.z) < 0.15 ? [[pitir.x, pitir.z], [pitir.x, pitir.z]] : izgaraYolBul(iz, pitir, d, cocuk);
     if (!yol) continue;
     const L = yolBoyu(yol);
+    // 🧍 Durak iş alanında olmaz (tarlaya, çalıya basmaz; kullanıcı, 15 Aralık 2026); yalnız başka durak yoksa oraya düşer.
+    if (g.isAlani?.(Math.floor(d.x), Math.floor(d.z))) { if (!enIs || L < enIs.L - 1e-6) enIs = { yol, L }; continue; }
     if (!en || L < en.L - 1e-6) en = { yol, L };
   }
+  en ??= enIs;
   let bas: Nokta = { x: pitir.x, z: pitir.z }, yol: Yol | null = en?.yol ?? null, hiz = DOST_YURU_HIZ;
   if (yol && en) {
     let L = en.L;

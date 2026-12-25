@@ -167,7 +167,7 @@ import { veriKur, veriTik, veriKapat, veriDevam, type VeriGonder } from "./_cift
 import { huniOyun, huniHemenGonder } from "@/lib/huni";
 import { KISILER } from "./_ciftlikKisi";
 import { IC_MEKANLAR, icKapisinda, icKisiYakinMi, oduncuZiyaret, ODUNCU_SOZLERI, type IcId } from "./_ciftlikIcMekan";
-import { bakisHedefiSec, gercekIsMi, sabitYerAlaninda, tuccarUzakligi } from "./_ciftlikHedefSec";
+import { bakisHedefiSec, kareSinifi, sabitYerAlaninda, tuccarUzakligi } from "./_ciftlikHedefSec";
 import { BINA_ODALARI, ODA_BINASI, binaEsyaOdadaBas, binaEsyaTanimi, binaKapiHedefi, odaHedefiSec, saticiBinaEsyalari, saticidanBinaEsyaAl, urunluHayvanOku, type BinaEsyaSatici, type BinaIcId, type IcBinaTur } from "./_ciftlikBinaIci";
 import { KULCE_SIRASI, KULCE_AD, KULCE_CEVHER, KULCE_ODUN, kulceAdet, kulceBirimFiyat, ocakEnCok, ocakHazirMi, ocakBaslat, ocakAl, kulceSat, type KulceId } from "./_ciftlikKulce";
 import { HAMAM_YONERGE, HAMAM_DINLENME_SN, hamamSoyunmaOnunde, hamamDusAltinda } from "./_ciftlikHamam";
@@ -2706,7 +2706,8 @@ function CiftlikOyunu() {
     const sec = seciliRef.current, fis = fiskiyeRef.current;
     const cim = cimenRef.current;
     const ondeki = kareEylemi(d, ux0, uz0, sec, fis, cim);
-    const ise = (e: KareEylemi | null) => e === "capala" || e === "ek" || e === "sula" || e === "hasat" || e === "fiskiye" || e === "cimen";
+    /** İşe yarar kare: iş yapan ya da (yeni çapa sayılırsa) çapalanacak boş çimen (`kareSinifi`). */
+    const ise = (e: KareEylemi | null) => kareSinifi(e) === "is" || e === "capala";
     const canlilar = s.varliklar();
     /** Çevrede (önde) işe yarayan en yakın kare — art arda basarak etrafını işleyen çocuk için. `capa`: yeni çapa da sayılır. */
     const yakinKare = (capa = true): Hedef | null => {
@@ -2725,15 +2726,11 @@ function CiftlikOyunu() {
     };
     let evcil: Hedef | null = null;
     return bakisHedefiSec<Hedef>({
-      // 1) 🎯 İŞ ÖNCE (kullanıcı, 15 Aralık 2026: *"Çalıları keseyim diyorum, market açılıyor … sulamak istiyorum ama
-      // Pıtırcığa dokunuyorum"*). Bakılan karede iş varsa kişi, kapı ve tezgâh ondan sonra: tarla karesi (iş bekleyen;
-      // gri hâlinde önce çevredeki işe yarar kare), çok büyük engel, yabani (ot, çalı, taş, kütük, kaya).
+      // 1) 🎯 İŞ YAPAN HEDEF ÖNCE (kullanıcı, 15 Aralık 2026: *"Çalıları keseyim diyorum, market açılıyor … sulamak istiyorum
+      // ama Pıtırcığa dokunuyorum"*). Tarla karesinin basamağı `kareSinifi`'nde (ek, sula, topla…); yabani (çalı, ot, taş, kütük,
+      // kaya) kesilir: iş.
       is: () => {
         if (ise(ondeki) && ondeki !== "capala") return { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
-        if (gercekIsMi(ondeki)) return yakinKare(false) ?? { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
-        // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Çiftçi kaldırır.
-        const de = devEngelKaresi(d, ux0, uz0);
-        if (de) return { tur: "devEngel", id: de.id };
         if (yabaniVarMi(d, ux0, uz0)) return { tur: "yabani", x: ux0, z: uz0 };
         return null;
       },
@@ -2813,7 +2810,17 @@ function CiftlikOyunu() {
         if (su === "deniz") return { tur: "su", yer: "deniz", x: ux0 + 0.5, z: uz0 + 0.5 };
         return null;
       },
-      // 4) Boş çimeni çapalamak ve çevredeki işe yarar kare (sabit yerlerden SONRA: bölge onların önüne kadar uzanıyor;
+      // 4) Gri bilgi hâli (bekle, kova boş, tohum yok, çok büyük engel): iş YAPMAZ, bu yüzden kişiden ve sabit yerden sonra
+      // (yoksa ekili karenin arkasındaki Tüccar'a ve kapıya ulaşılamıyordu; denetçi, 15 Aralık 2026). Çevrede iş yapan kare
+      // varsa o (art arda basarak tarlasını işleyen çocuk).
+      gri: () => {
+        if (kareSinifi(ondeki) === "gri") return yakinKare(false) ?? { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
+        // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Marangoz kaldırır.
+        const de = devEngelKaresi(d, ux0, uz0);
+        if (de) return { tur: "devEngel", id: de.id };
+        return null;
+      },
+      // 5) Boş çimeni çapalamak ve çevredeki işe yarar kare (sabit yerlerden SONRA: bölge onların önüne kadar uzanıyor;
       // önce gelince panonun yanındaki çimen "Çapala" diyordu — denetçi, 22 Kasım 2026).
       capa: () => {
         if (ondeki === "capala") return { tur: "kare", x: ux0, z: uz0, eylem: "capala" };
@@ -4854,63 +4861,7 @@ function CiftlikOyunu() {
     kaydetSimdi();
   }, [bildir, derindenCik, etkinlikHazirla, kaydetSimdi, kesifHazirla, oltaBirak, rakipBirak, senlikHazirla, setModal, sonrasi, lang]);
 
-  // ---- dokunuşla hedefe yürü --------------------------------------------------
-  const dokunusHedefi = useCallback((cx: number, cy: number): { h: Hedef; x: number; z: number } | null => {
-    const s = sahneRef.current;
-    if (!s) return null;
-    const d = durumRef.current;
-    const el = s.renderer.domElement.getBoundingClientRect();
-    const lx = cx - el.left, ly = cy - el.top;
-    const yakin = (x: number, y: number, z: number, r = 46) => {
-      const p = s.ekranKonumu(x, y, z);
-      return p.gorunur && Math.hypot(p.x - lx, p.y - ly) < r;
-    };
-    if (s.icerde) {
-      for (const e of EV_ESYALARI) {
-        if (!esyaVarMi(e, d.dekor) || e.id === "masa") continue;
-        const o = s.evDunya((e.alan[0] + e.alan[2]) / 2, (e.alan[1] + e.alan[3]) / 2);
-        const yer = e.id === "takvim" ? 1.5 : e.id === "kupa" ? 1.5 : e.id === "kapi" ? 0.2 : 0.6;
-        if (yakin(o.x, ZEMIN_Y + yer, o.z, 44)) { const on = s.evDunya(esyaOnu(e).x, esyaOnu(e).z); return { h: { tur: "evici", esya: e }, x: on.x, z: on.z }; }
-      }
-      return null;
-    }
-    for (const v of s.varliklar()) {
-      if (yakin(v.x, ZEMIN_Y + 0.6, v.z)) return { h: varlikHedefi(v), x: v.x, z: v.z };
-    }
-    const K = NOKTALAR;
-    if (yakin(K.kapi.x + 0.5, ZEMIN_Y + 1, K.kapi.z + 0.9, 40)) return { h: { tur: "kapi" }, x: K.kapi.x + 0.5, z: K.kapi.z + 1.6 };
-    if (yakin(K.sandik.x + 0.5, ZEMIN_Y + 0.5, K.sandik.z + 0.5, 36)) return { h: { tur: "sandik" }, x: K.sandik.x + 0.5, z: K.sandik.z + 1.5 };
-    if (yakin(K.pano.x + 0.5, ZEMIN_Y + 1.5, K.pano.z + 0.5, 36)) return { h: { tur: "pano" }, x: K.pano.x + 0.5, z: K.pano.z + 1.5 };
-    if (yakin(K.dukkanci.x, ZEMIN_Y + 1.2, K.dukkanci.z, 56)) return { h: { tur: "dukkan" }, x: 29.5, z: 11.6 };
-    for (const a of K.elmaAgaclari) {
-      // Kütüğe ya da taca dokunmak: gövdenin önüne yürü, salla (taç normal boyda — ELMA_TACI_NORMAL).
-      const m = elmaMerkez(a);
-      if (yakin(m.x, ZEMIN_Y + 1, m.z + 1, 60) || yakin(m.x, ZEMIN_Y + ELMA_KUTUK + ELMA_TACI_NORMAL.ustY, m.z, 85)) return { h: { tur: "agac", x: a.x, z: a.z }, x: m.x, z: m.z + 1.75 };
-    }
-    if (yakin(K.ocak.x + 0.5, ZEMIN_Y + 0.6, K.ocak.z + 0.5, 36)) return { h: { tur: "ocak" }, x: K.ocak.x + 0.5, z: K.ocak.z + 1.5 };
-    for (let i = 0; i < MEYVE_SLOTLARI.length; i++) {
-      const sl = MEYVE_SLOTLARI[i];
-      if (yakin(sl.x + 0.5, ZEMIN_Y + 0.8, sl.z + 0.5, 34)) return { h: { tur: "bahce", i }, x: sl.x + 0.5, z: sl.z + 1.5 };
-    }
-    for (let i = 0; i < KOVAN_SLOTLARI.length; i++) {
-      const sl = KOVAN_SLOTLARI[i];
-      if (yakin(sl.x + 0.5, ZEMIN_Y + 0.5, sl.z + 0.5, 30)) return { h: { tur: "kovan", i }, x: sl.x + 0.5, z: sl.z + 1.5 };
-    }
-    for (const y of kuruluYapilar(durumRef.current)) {
-      if (yakin(y.x + 1, ZEMIN_Y + 0.8, y.z + 1, 52)) return { h: { tur: "yapi", i: y.i }, x: y.x + 1, z: y.z + 2.7 };
-    }
-    const hz = kesifRef.current?.yerler[KESIF_SAYI], kd = durumRef.current.kesif;
-    if (hz && kd?.gun === durumRef.current.gun && !kd.kazildi && yakin(hz.x + 0.5, ZEMIN_Y + 0.2, hz.z + 0.5, 40)) return { h: { tur: "hazine" }, x: hz.x + 0.5, z: hz.z + 1.5 };
-    const k = s.dokunusKaresi(cx, cy);
-    if (!k) return null;
-    const su = oltaSuyu(harita, k.x, k.z);
-    if (su === "gol" && d.kovaSu < d.kovaKapasite) return { h: { tur: "gol" }, x: k.x + 0.5, z: k.z + 0.5 };
-    if (su) return { h: { tur: "su", yer: su, x: k.x + 0.5, z: k.z + 0.5 }, x: k.x + 0.5, z: k.z + 0.5 };
-    const e = kareEylemi(d, k.x, k.z, seciliRef.current, fiskiyeRef.current, cimenRef.current);
-    if (e) return { h: { tur: "kare", x: k.x, z: k.z, eylem: e }, x: k.x + 0.5, z: k.z + 0.5 };
-    return null;
-  }, [harita]);
-
+  // ---- dokunuşla hedefe yürü (kısa dokunuş = oraya yürü + düğmenin işi: `hedefBul`) ----------------
   const dokunusYuru = useCallback((cx: number, cy: number) => {
     const s = sahneRef.current;
     // 🎚️ Kanca `engelli` iken dokunuşu zaten iletmez; bu, başka yoldan gelen çağrıya karşı savunma.

@@ -2779,29 +2779,39 @@ export class CiftlikSahne {
     const p = this.isDisi(this.yakinYurunur(m.x, m.z), d);
     return [p.x, p.z];
   }
-  /** 🧍 İş alanı karesi (çiftlik adasında; `isAlaniMi`): Pıtırcık burada durmaz, üstünden geçmez. */
+  /** 🧍 İş alanı karesi (çiftlik adasında; `isAlaniMi`): Pıtırcık burada DURMAZ, beklemez; üstünden yürüyerek geçebilir. */
   private isAlani(d: CiftlikDurum, x: number, z: number): boolean { return haritadaMi(x, z) && isAlaniMi(d, x, z); }
   /** Pıtırcığın durabileceği kare: yürünür ve iş alanı değil (`kisiDurusKaresi` bununla tarar). */
   private pitirDurabilir(d: CiftlikDurum, x: number, z: number): boolean { return this.gecilir(x + 0.5, z + 0.5) && !this.isAlani(d, x, z); }
-  /** Nokta bir iş alanındaysa en yakın durulabilir kare (yoksa kendisi). */
+  /** `isDisi` taramasının önbelleği (merkez her karede sorulur; tarama yalnız merkez ya da sonucu bozulunca yenilenir). */
+  private isDisiOnbellek = new Map<string, { x: number; z: number }>();
+  /** Nokta bir iş alanındaysa en yakın durulabilir kare (bakımsız çiftlikte geniş tarar; hiç yoksa kendisi). */
   private isDisi(p: { x: number; z: number }, d?: CiftlikDurum): { x: number; z: number } {
     if (!d || !this.isAlani(d, Math.floor(p.x), Math.floor(p.z))) return p;
-    return kisiDurusKaresi(p.x, p.z, (x, z) => this.pitirDurabilir(d, x, z)) ?? p;
+    const a = `${p.x.toFixed(2)},${p.z.toFixed(2)}`, o = this.isDisiOnbellek.get(a);
+    if (o && this.pitirDurabilir(d, Math.floor(o.x), Math.floor(o.z))) return o;
+    const k = kisiDurusKaresi(p.x, p.z, (x, z) => this.pitirDurabilir(d, x, z), 10) ?? p;
+    if (this.isDisiOnbellek.size > 64) this.isDisiOnbellek.clear();
+    this.isDisiOnbellek.set(a, k);
+    return k;
   }
   /**
    * 🧍 Gezinen Pıtırcığın yeni hedefi (kullanıcı, 15 Aralık 2026: *"sulamak istiyorum ama Pıtırcığa dokunuyorum … oraya
-   * gitmezler"*): merkezin çevresinde, durulabilir ve oraya giden düz yol hiçbir iş alanından geçmeyen bir kare. Bulunamazsa
-   * ve Pıtırcık şu an bir iş alanındaysa en yakın durulabilir kareye çıkar; değilse yerinde kalır.
+   * gitmezler"*). Merkezin çevresindeki kareler TARANIR (rastgele deneme yok): hedef hep DURULABİLİR (iş alanı değil);
+   * oraya giden düz yolu iş alanına değmeyenler önce, yoksa öbürleri (tarlanın üstünden yürüyerek geçer, puf yok).
+   * Hiçbiri yoksa ve Pıtırcık bir iş alanındaysa en yakın durulabilir kareye çıkar; değilse yerinde kalır.
    */
   private pitirHedefi(g: Gezgin, d: CiftlikDurum, cx: number, cz: number, r: number): [number, number] | null {
     const isAlani = (x: number, z: number) => this.isAlani(d, x, z);
-    for (let i = 0; i < 40; i++) {
-      const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r);
-      if (!haritadaMi(x, z) || !this.pitirDurabilir(d, x, z) || duzYolIsAlanindanGecerMi(g.x, g.z, x + 0.5, z + 0.5, isAlani)) continue;
-      return [x + 0.5, z + 0.5];
+    const temiz: Array<[number, number]> = [], gecen: Array<[number, number]> = [];
+    for (let z = Math.floor(cz - r); z <= Math.floor(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.floor(cx + r); x++) {
+      if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) > r + 0.5 || !haritadaMi(x, z) || !this.pitirDurabilir(d, x, z)) continue;
+      (duzYolIsAlanindanGecerMi(g.x, g.z, x + 0.5, z + 0.5, isAlani) ? gecen : temiz).push([x + 0.5, z + 0.5]);
     }
+    const liste = temiz.length ? temiz : gecen;
+    if (liste.length) return liste[Math.floor(Math.random() * liste.length)];
     if (!isAlani(Math.floor(g.x), Math.floor(g.z))) return null;
-    const k = kisiDurusKaresi(g.x, g.z, (x, z) => this.pitirDurabilir(d, x, z));
+    const k = kisiDurusKaresi(g.x, g.z, (x, z) => this.pitirDurabilir(d, x, z), 10);
     return k ? [k.x, k.z] : null;
   }
 
@@ -9200,12 +9210,14 @@ export class CiftlikSahne {
         const [mx, mz] = this.pitirMerkez(id, dost, d);
         // Rota değişince (sabah → öğlen) yeni yere YÜRÜR: hedef uzaktaysa beklemeden yola çıkar.
         if (this.sinemaDurgun) gezinmeKilidi(g);
+        // (mx, mz) `pitirMerkez`ten gelir: `isDisi` duruş denetiminden geçmiştir, iş alanına düşmez.
         else if (dost && !this.senlik && Math.hypot(g.hx - mx, g.hz - mz) > 6 && Math.hypot(g.x - mx, g.z - mz) > 6) { g.hx = mx; g.hz = mz; g.bekle = 0; }
-        // 🧍 İş alanına (tarla, yabani, bahçe yuvası) adım atmaz; içinde kaldıysa (çocuk altını sürdü) dışarı çıkar.
-        const icinde = this.isAlani(d, Math.floor(g.x), Math.floor(g.z));
-        if (icinde && !this.sinemaDurgun && Math.hypot(g.hx - g.x, g.hz - g.z) < 0.08) g.bekle = Math.min(g.bekle, 0.15);
+        // 🧍 İş alanında (tarla, yabani, bahçe yuvası) DURMAZ, beklemez; üstünden yürüyerek geçebilir (iş alanı engel değil:
+        // engel sayılınca tarlanın öbür yanına giden Pıtırcık "puf"la ışınlanıyordu; denetçi). Hedefi hep durulabilir kare
+        // (`pitirHedefi`, günlük yer değişiminin merkezi de `pitirMerkez` → `isDisi`); iş alanında durursa hemen yeni hedef.
+        if (!this.sinemaDurgun && Math.hypot(g.hx - g.x, g.hz - g.z) < 0.08 && this.isAlani(d, Math.floor(g.x), Math.floor(g.z))) g.bekle = Math.min(g.bekle, 0.15);
         const r = dost && this.senlik ? 0.7 : dost ? 2.2 : 3.2;
-        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5) && (icinde || !this.isAlani(d, x, zz)), () => this.pitirHedefi(g, d, mx, mz, r));
+        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5), () => this.pitirHedefi(g, d, mx, mz, r));
         // Şenlikte dans: arada bir zıplar.
         if (dost && this.senlik && g.ziplama <= 0 && Math.random() < dt * 0.9) g.ziplama = 1;
       }

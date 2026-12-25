@@ -525,7 +525,9 @@ export function otGece(d: CiftlikDurum, rng: () => number): string[] {
   const kareler = bolgeKareleri();
   const tavan = Math.floor(kareler.length * OT_AZAMI_ORAN);
   // Tavan YALNIZ sonradan çıkan otları sayar (baştaki ot öbekleri sayılsa, çocuk onları temizleyene dek hiç ot çıkmazdı).
-  let otlu = Object.keys(d.ot).length;
+  // Sabit yerin dibinde kalmış eski ot görünmez, hedef olmaz (`yerDibiMi`): tavana da sayılmaz.
+  let otlu = 0;
+  for (const a of Object.keys(d.ot)) { const [x, z] = a.split(",").map(Number); if (!yerDibiMi(x, z)) otlu++; }
   const aday: string[] = [];
   for (const { x, z } of kareler) {
     if (yabaniSimdi(d, x, z) || ilkTarlaYeriMi(x, z) || yerDibiMi(x, z)) continue;
