@@ -36,6 +36,9 @@ const GAMES: GameDef[] = [
   { id: "macera", title: "Küp Macerası", emoji: "🏔️", color: "tus-gok", desc: "12 bölüm! Zıpla, koş, kutuları aç, harfi seç", diff: "zor" },
   { id: "party", title: "Elifbâ Partisi", emoji: "🎉", color: "tus-altin", desc: "3B engel parkuru: çekiçten kaç, doğru kapıdan geç", diff: "zor" },
   { id: "kart", title: "Elifbâ Yarışı", emoji: "🏎️", color: "tus-gul", desc: "3B kart yarışı: virajları al, doğru kapıdan geç", diff: "zor" },
+  // Rüzgâr Rallisi: ayrı depoda derlenen 3B araba yarışı, hazır paket public/games/ralli (hassas derleme). Rota /oyunlar/ralli (App.tsx, ayrı
+  // sayfa Ralli.tsx). Eski Elifbâ Yarışı (kart) yerinde kalır.
+  { id: "ralli", title: "Rüzgâr Rallisi", emoji: "🏁", color: "tus-zumrut", desc: "Ada ve şehirde yarış, duyduğun harfin altından geç", diff: "zor" },
   { id: "flappy", title: "Uçan Kuş", emoji: "🐤", color: "tus-gok", desc: "Doğru harfi yut, sorulara cevap ver", diff: "zor" },
   { id: "snake", title: "Yılan Oyunu", emoji: "🐍", color: "tus-zumrut", desc: "Harfleri ye, sınavı geç", diff: "zor" },
   { id: "runner", title: "Uzay Savaşı", emoji: "🚀", color: "tus-gok", desc: "Doğru hedefi vur, yanlışı vurma", diff: "zor" },

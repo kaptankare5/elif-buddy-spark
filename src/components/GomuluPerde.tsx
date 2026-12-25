@@ -25,10 +25,12 @@ interface Props {
   /** Yüklenirken görünen tek satır (oyun diline göre çağıran seçer). */
   hazirlaniyor: string;
   en: boolean;
+  /** Açılışın bitmiş payı (0..1): verilirse yüzde yazılır (haberini yollayan paket: Rüzgâr Rallisi). */
+  oran?: number;
   tekrar: () => void;
 }
 
-export function GomuluPerde({ durum, simge, hazirlaniyor, en, tekrar }: Props) {
+export function GomuluPerde({ durum, simge, hazirlaniyor, en, oran, tekrar }: Props) {
   const [uzun, setUzun] = useState(false);
   useEffect(() => {
     if (durum !== "loading") return;
@@ -51,6 +53,9 @@ export function GomuluPerde({ durum, simge, hazirlaniyor, en, tekrar }: Props) {
         : uzun
           ? (en ? "Taking a little longer, still loading…" : "Biraz uzun sürdü, hâlâ yükleniyor…")
           : hazirlaniyor}</p>
+      {!hata && oran !== undefined && (
+        <p className="text-2xl font-extrabold tabular-nums" data-test="perde-yuzde">{en ? `${Math.round(oran * 100)}%` : `%${Math.round(oran * 100)}`}</p>
+      )}
       {hata && (
         <button className="rounded-xl bg-emerald-600 px-5 py-3 font-bold" onClick={tekrar}>
           {en ? "Try again" : "Yeniden dene"}

@@ -825,8 +825,8 @@ export function dozGecmisi(): Array<{ t: number; doz: number; karar: DozKarar }>
 export function cocukSayfasiMi(yol: string): boolean {
   return !/^\/(ayarlar|veli|abonelik|admin|giris|gizlilik|privacy-policy|hesap-silme|sifre-sifirla|ilerleme|olcum|deney)(\/|$)/.test(yol);
 }
-/** Survival, Ray Koşusu ve Küp Macerası iframe'de oynanır: içindeki dokunuşlar üst pencereye ulaşmaz, görünür sayfa etkin sayılır. */
-const GIRDISIZ_ETKIN = /^\/oyunlar\/(survival|raylar|macera)(\/|$)/;
+/** Survival, Ray Koşusu, Küp Macerası ve Rüzgâr Rallisi iframe'de oynanır: içindeki dokunuşlar üst pencereye ulaşmaz, görünür sayfa etkin sayılır. */
+const GIRDISIZ_ETKIN = /^\/oyunlar\/(survival|raylar|macera|ralli)(\/|$)/;
 export const IZLEME_SN = 5;
 /** Son girdiden bu kadar sonra çocuk "oynamıyor" sayılır (sn). */
 export const BOSTA_SN = 60;

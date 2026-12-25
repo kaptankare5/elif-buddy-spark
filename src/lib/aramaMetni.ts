@@ -79,6 +79,7 @@ export const OYUN_BILGISI: Record<string, { title: string; desc: string }> = {
   platform: { title: "Elif Ba Macerası", desc: "10 bölümlük platform macerası: zıpla, koş, harf topla." },
   party: { title: "Elifbâ Partisi", desc: "5 botla 3B engel parkuru: çekiçten kaç, çubuğu zıpla, doğru harfin kapısından geç." },
   kart: { title: "Elifbâ Yarışı", desc: "5 botla 3B kart yarışı: virajları al, doğru harfin kapısından geç, turbo kap." },
+  ralli: { title: "Rüzgâr Rallisi", desc: "Ada ve şehirde 3B araba yarışı: virajlarda kay, duyduğun harfin altından geç." },
   ciftlik: { title: "Harf Çiftliği", desc: "Blok dünyada çiftlik: ek, sula, topla, sat; Pıtırcıklarla dost ol, harflerin sesini dinle." },
   raylar: { title: "Ray Koşusu", desc: "Vagonların üstünde koş, duyduğun harfin panosuna geç." },
   macera: { title: "Küp Macerası", desc: "Küp dünyada zıpla, koş, kutuları aç; duyduğun harfi seç." },
@@ -87,7 +88,7 @@ export const OYUN_BILGISI: Record<string, { title: string; desc: string }> = {
 
 /** Arama motoruna açık oyun sayfaları (sırası site haritasının sırasıdır). */
 const ARAMA_OYUNLARI = [
-  "memory", "balloon", "sorter", "puzzle", "triple", "quiz", "subway", "raylar", "platform", "macera", "party", "kart",
+  "memory", "balloon", "sorter", "puzzle", "triple", "quiz", "subway", "raylar", "platform", "macera", "party", "kart", "ralli",
   "flappy", "snake", "runner", "match3", "survival",
 ];
 

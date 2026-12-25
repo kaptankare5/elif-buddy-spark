@@ -12,6 +12,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 interface TamEkranEklentisi {
   ac(): Promise<void>;
   kapat(): Promise<void>;
+  yon(secenek: { yatay: boolean }): Promise<void>;
 }
 const yerel = registerPlugin<TamEkranEklentisi>("TamEkran");
 
@@ -109,4 +110,44 @@ export function tamEkranGosterilir(): boolean {
   if (anaEkrandanMi()) return false;        // ana ekrandan açılmış: adres çubuğu zaten yok
   if (iphoneMu()) return true;              // iPhone Safari: "Ana Ekrana Ekle" ipucunu açar
   return tarayiciDestekler(typeof document === "undefined" ? null : document.documentElement);
+}
+
+/** Uygulamada ekranı yataya sabitler ya da serbest bırakır. Eklentide yöntem yoksa (eski uygulama, iOS) sessiz geçer. */
+async function yerelYon(yatay: boolean): Promise<void> {
+  if (!yerelMi() || yerelIosMu()) return;
+  try { await yerel.yon({ yatay }); } catch { /* yöntem yok: ekran döndürmesi telefonun ayarında kalır */ }
+}
+
+let _yatayIsteyen = 0;
+const sayfaGidiyor = () => { void yerelYon(false); };
+
+/**
+ * Uygulamada (Android) ekranı YATAYA sabitler (telefonda döndürme kilitliyken de); dönen işlev bırakır. Tarayıcıda boştur.
+ * ⚠️ SAYAÇLI: sayfa hızla sökülüp takılınca hangi sırayla gelirse gelsin son isteyen bırakana dek yatay kalır, sonra
+ * serbest olur. Belge React temizliği koşmadan giderse (yeniden yükleme, hata ekranından çıkış) `pagehide` serbest bırakır.
+ */
+export function yatayTut(): () => void {
+  if (_yatayIsteyen++ === 0) {
+    void yerelYon(true);
+    window.addEventListener("pagehide", sayfaGidiyor);
+  }
+  let birakildi = false;
+  return () => {
+    if (birakildi) return;
+    birakildi = true;
+    if (--_yatayIsteyen > 0) return;
+    window.removeEventListener("pagehide", sayfaGidiyor);
+    void yerelYon(false);
+  };
+}
+
+type YonKilidi = ScreenOrientation & { lock?: (yon: string) => Promise<void> };
+/** Tarayıcıda yön kilidi: yalnız tam ekrandayken ve destekleyen yerde (Android Chrome) tutar; olmazsa sessiz. */
+export async function tarayiciYatay(yatay: boolean): Promise<void> {
+  if (yerelMi() || typeof screen === "undefined") return;
+  const yon = screen.orientation as YonKilidi | undefined;
+  try {
+    if (yatay) await yon?.lock?.("landscape");
+    else yon?.unlock?.();
+  } catch { /* desteklenmiyor ya da izin yok */ }
 }
