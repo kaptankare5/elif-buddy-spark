@@ -18,7 +18,8 @@
 // yüzleri ve ekinleri çizer, birkaç milisaniyede yeniden kurulur.
 import { KOY, KOY_CIKIS, KOY_KENAR_ORAN, KOY_VARIS_Z, KOY_VARIS_BAS, KOY_CIKIS_Z, KOY_MADEN, KOY_MADEN_ONU, KOY_EVLERI, KOY_TEZGAHLARI, KOY_TEZGAH_SIRASI, KAPLICA, KOY_YOL_SATIRLARI, KOMSULAR, KOMSU_SIRASI, KOY_MUZE, KOY_MUZE_ONU, KOY_GOLET, KOY_SANDIKLARI, KOY_PANO, KOY_HAMAM_ONU, KOY_MARANGOZ, KOY_CINAR, KOMSU_EV_BICIMI, SUS_EV_BICIMI, type EvBicimi, TEZGAHCILAR, tezgahciYeri, tezgahIsYeri, type KoyTezgah, komsuKonumu, koyGecer, koydeMi, koyKisiyeDeger, tezgahTentesi } from "./_ciftlikKoy";
 import { KOY_KUTUKLERI, KOY_AGACLARI } from "./_ciftlikKaynak";
-import { yabaniSimdi, yabaniBoy, yabaniEngelMaskesi, ulasilan } from "./_ciftlikArazi";
+import { yabaniSimdi, yabaniBoy, yabaniEngelMaskesi, ulasilan, isAlaniMi } from "./_ciftlikArazi";
+import { kisiDurusKaresi, duzYolIsAlanindanGecerMi } from "./_ciftlikHedefSec";
 import { DEV_ENGEL_TUR, aktifDevEngeller, devEngelBul, devEngelCalisiliyorMu, devEngelIlerleme, devEngelIslenirMi, devEngelKalan, devEngelKutulari, devEngelOrtasi, devEngelSimgeYuksek, devEngelUstaYeri, ustaninIsi, marangozCiftlikteMi, type DevEngelAlet } from "./_ciftlikDevEngel";
 import { ONARIMLAR, KOY_ANITLARI, ustaYeri, type OnarimId } from "./_ciftlikOnarim";
 import { KISILER, type Kisi, type KisiId } from "./_ciftlikKisi";
@@ -2769,14 +2770,39 @@ export class CiftlikSahne {
 
   /** Dost Pıtırcığın şu anki gezinme merkezi (ara sahneden sonra oraya YÜRÜYEREK döner). */
   /** Ara sahneden sonra dönüş yeri: Pıtırcığın KENDİ durumuna göre (misafir misafir yerine; `pitirDonusMerkezi`). */
-  pitirDonusYeri(id: PitirId, d: CiftlikDurum): { x: number; z: number } { const m = pitirDonusMerkezi(id, d, { senlik: this.senlik, icerde: this.icerde }); return this.yakinYurunur(m.x, m.z); }
+  pitirDonusYeri(id: PitirId, d: CiftlikDurum): { x: number; z: number } { const m = pitirDonusMerkezi(id, d, { senlik: this.senlik, icerde: this.icerde }); return this.isDisi(this.yakinYurunur(m.x, m.z), d); }
   /** Gezinme merkezi (şenlikte dostlar meydandaki halkada; dost günlük rotasında; misafir kendi yerinde). */
   private pitirMerkez(id: PitirId, dost: boolean, d?: CiftlikDurum): [number, number] {
     // 🌿 Merkez yürünmez bir yabanide (ör. Damla'nın sevdiği yer bir taş) ya da kopuk bir cepteyse en yakın yürünür kare:
     // Pıtırcık orada doğup takılmaz.
     const m = pitirGezinmeMerkezi(id, dost, { senlik: this.senlik, icerde: this.icerde, d });
-    const p = this.yakinYurunur(m.x, m.z);
+    const p = this.isDisi(this.yakinYurunur(m.x, m.z), d);
     return [p.x, p.z];
+  }
+  /** 🧍 İş alanı karesi (çiftlik adasında; `isAlaniMi`): Pıtırcık burada durmaz, üstünden geçmez. */
+  private isAlani(d: CiftlikDurum, x: number, z: number): boolean { return haritadaMi(x, z) && isAlaniMi(d, x, z); }
+  /** Pıtırcığın durabileceği kare: yürünür ve iş alanı değil (`kisiDurusKaresi` bununla tarar). */
+  private pitirDurabilir(d: CiftlikDurum, x: number, z: number): boolean { return this.gecilir(x + 0.5, z + 0.5) && !this.isAlani(d, x, z); }
+  /** Nokta bir iş alanındaysa en yakın durulabilir kare (yoksa kendisi). */
+  private isDisi(p: { x: number; z: number }, d?: CiftlikDurum): { x: number; z: number } {
+    if (!d || !this.isAlani(d, Math.floor(p.x), Math.floor(p.z))) return p;
+    return kisiDurusKaresi(p.x, p.z, (x, z) => this.pitirDurabilir(d, x, z)) ?? p;
+  }
+  /**
+   * 🧍 Gezinen Pıtırcığın yeni hedefi (kullanıcı, 15 Aralık 2026: *"sulamak istiyorum ama Pıtırcığa dokunuyorum … oraya
+   * gitmezler"*): merkezin çevresinde, durulabilir ve oraya giden düz yol hiçbir iş alanından geçmeyen bir kare. Bulunamazsa
+   * ve Pıtırcık şu an bir iş alanındaysa en yakın durulabilir kareye çıkar; değilse yerinde kalır.
+   */
+  private pitirHedefi(g: Gezgin, d: CiftlikDurum, cx: number, cz: number, r: number): [number, number] | null {
+    const isAlani = (x: number, z: number) => this.isAlani(d, x, z);
+    for (let i = 0; i < 40; i++) {
+      const x = Math.floor(cx + (Math.random() * 2 - 1) * r), z = Math.floor(cz + (Math.random() * 2 - 1) * r);
+      if (!haritadaMi(x, z) || !this.pitirDurabilir(d, x, z) || duzYolIsAlanindanGecerMi(g.x, g.z, x + 0.5, z + 0.5, isAlani)) continue;
+      return [x + 0.5, z + 0.5];
+    }
+    if (!isAlani(Math.floor(g.x), Math.floor(g.z))) return null;
+    const k = kisiDurusKaresi(g.x, g.z, (x, z) => this.pitirDurabilir(d, x, z));
+    return k ? [k.x, k.z] : null;
   }
 
   /**
@@ -9175,7 +9201,11 @@ export class CiftlikSahne {
         // Rota değişince (sabah → öğlen) yeni yere YÜRÜR: hedef uzaktaysa beklemeden yola çıkar.
         if (this.sinemaDurgun) gezinmeKilidi(g);
         else if (dost && !this.senlik && Math.hypot(g.hx - mx, g.hz - mz) > 6 && Math.hypot(g.x - mx, g.z - mz) > 6) { g.hx = mx; g.hz = mz; g.bekle = 0; }
-        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5), mx, mz, dost && this.senlik ? 0.7 : dost ? 2.2 : 3.2);
+        // 🧍 İş alanına (tarla, yabani, bahçe yuvası) adım atmaz; içinde kaldıysa (çocuk altını sürdü) dışarı çıkar.
+        const icinde = this.isAlani(d, Math.floor(g.x), Math.floor(g.z));
+        if (icinde && !this.sinemaDurgun && Math.hypot(g.hx - g.x, g.hz - g.z) < 0.08) g.bekle = Math.min(g.bekle, 0.15);
+        const r = dost && this.senlik ? 0.7 : dost ? 2.2 : 3.2;
+        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5) && (icinde || !this.isAlani(d, x, zz)), () => this.pitirHedefi(g, d, mx, mz, r));
         // Şenlikte dans: arada bir zıplar.
         if (dost && this.senlik && g.ziplama <= 0 && Math.random() < dt * 0.9) g.ziplama = 1;
       }
@@ -9349,7 +9379,7 @@ export class CiftlikSahne {
   }
 
   /** `cx`: gezinme merkezi (çevresinde `r` içinde rastgele kare) ya da yeni hedefi veren işlev (hayvanlar: binanın alanı). */
-  private gezdir(g: Gezgin, dt: number, uygun: (x: number, z: number) => boolean, cx: number | (() => [number, number]), cz?: number, r = 4, yasak: ReadonlyArray<{ x: number; z: number }> = []) {
+  private gezdir(g: Gezgin, dt: number, uygun: (x: number, z: number) => boolean, cx: number | (() => [number, number] | null), cz?: number, r = 4, yasak: ReadonlyArray<{ x: number; z: number }> = []) {
     // Yürüyüş kuralı saf işlevde (`gezginAdim`): hayvan sorusunun bekçisi aynı adımı benzetir.
     const hizOran = gezginAdim(g, dt, uygun,
       () => (typeof cx === "function" ? cx() : cz === undefined ? null : this.rastgeleKare(uygun, cx, cz, r)),

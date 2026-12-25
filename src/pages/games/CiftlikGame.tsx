@@ -58,7 +58,7 @@ import { KILIT30_MS } from "./_perf";
 import { goruntuKur, goruntuCanli, goruntuDinle, goruntuModu, GORUNTU_BILGI, GORUNTU_MODLARI, goruntuModuAyarla, type GoruntuModu } from "./_ciftlikGoruntu";
 import {
   haritaKur, KOY_YOLU, KOY_TETIK_Z, golKenariMi, yolBul, serbestBolgedeMi, bolgeKareleri, ILK_TARLA_YERI, W as ADA_W, D as ADA_D, senlikSaklamaYerleri, kesifYerleri, etkinlikYerleri, NOKTALAR, ZEMIN_Y, EV_YERLERI, MEYVE_SLOTLARI, KOVAN_SLOTLARI, PITIR_IDLERI,
-  elmaMerkez, ELMA_KUTUK, ELMA_TACI_NORMAL,
+  elmaMerkez, ELMA_KUTUK, ELMA_TACI_NORMAL, haritadaMi,
   type Harita, type PitirId,
 } from "./_ciftlikHarita";
 import {
@@ -160,13 +160,14 @@ import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNok
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BOLUMLER as YOL_BOLUMLERI, aktifBolum, bolumIlerleme, bitenBolumSayisi, bolumKontrol, bolumOdulu, siradakiHedef } from "./_ciftlikBolum";
-import { YABANI, yabaniVarMi, yabaniSimdi, yabaniBoy, araziEngel, araziGereken, araziVur, yabaniInenVurus, enerjiIsterMi, araziUstaTemizle } from "./_ciftlikArazi";
+import { YABANI, yabaniVarMi, yabaniSimdi, yabaniBoy, araziEngel, araziGereken, araziVur, yabaniInenVurus, enerjiIsterMi, araziUstaTemizle, isAlaniMi } from "./_ciftlikArazi";
 import { DEV_ENGEL_TUR, DEV_ENGEL_METIN, aktifDevEngeller, devEngelAcilistaBiten, devEngelBul, devEngelCalisiliyorMu, devEngelIsBaslat, devEngelIslenirMi, devEngelKalan, devEngelKaldirEngel, devEngelKaresi, devEngelOrtasi, devEngelSimgeYuksek, devEngelYuksek, ustaninIsi } from "./_ciftlikDevEngel";
 import { MadenResmi, KulceResmi } from "./_ciftlikIkon";
 import { veriKur, veriTik, veriKapat, veriDevam, type VeriGonder } from "./_ciftlikVeri";
 import { huniOyun, huniHemenGonder } from "@/lib/huni";
 import { KISILER } from "./_ciftlikKisi";
 import { IC_MEKANLAR, icKapisinda, icKisiYakinMi, oduncuZiyaret, ODUNCU_SOZLERI, type IcId } from "./_ciftlikIcMekan";
+import { bakisHedefiSec, gercekIsMi, sabitYerAlaninda, tuccarUzakligi } from "./_ciftlikHedefSec";
 import { BINA_ODALARI, ODA_BINASI, binaEsyaOdadaBas, binaEsyaTanimi, binaKapiHedefi, odaHedefiSec, saticiBinaEsyalari, saticidanBinaEsyaAl, urunluHayvanOku, type BinaEsyaSatici, type BinaIcId, type IcBinaTur } from "./_ciftlikBinaIci";
 import { KULCE_SIRASI, KULCE_AD, KULCE_CEVHER, KULCE_ODUN, kulceAdet, kulceBirimFiyat, ocakEnCok, ocakHazirMi, ocakBaslat, ocakAl, kulceSat, type KulceId } from "./_ciftlikKulce";
 import { HAMAM_YONERGE, HAMAM_DINLENME_SN, hamamSoyunmaOnunde, hamamDusAltinda } from "./_ciftlikHamam";
@@ -179,7 +180,7 @@ import {
 import { ZINDAN } from "./_ciftlikMod";
 import { MUZECI, MUZE_EV_KAPISI, MUZE, MUZE_MASA, MUZE_MASA_ONU, MUZE_SALON_BILGI, MUZE_SALON_SIRASI, MUZE_ESIKLERI, MUZE_ESIK_ODUL, MUZE_TAMAM_ODUL } from "./_ciftlikMuze";
 import { GUCLER, HIZ_KAT, YORGUN_YURUYUS, BALIKCI_EK, YILDIZ_KAYNAKLARI, isDururMu, type EnerjiIs, type GucTur } from "./_ciftlikEnerji";
-import { TUCCAR_YERI, DOGUM_GUNLERI, DERBI_HEDEF, TUCCAR_GUNLERI, DENIZANASI_GUNU, DERBI_GUNU, DERBI_MEVSIMLERI } from "./_ciftlikTakvim";
+import { DOGUM_GUNLERI, DERBI_HEDEF, TUCCAR_GUNLERI, DENIZANASI_GUNU, DERBI_GUNU, DERBI_MEVSIMLERI } from "./_ciftlikTakvim";
 import { MERCAN, MERCAN_YERLERI, MERCAN_ODUL, DALIS_YERI, TANIMA_YAKIN, MASKE_SEVIYE, resifCanlilari, type ResifCanli } from "./_ciftlikMercan";
 import { BULMACA, ODA_SAYISI, odaKur, girisOdasi, zeminMi as odaZeminMi, tasVarMi, BAHCE_SORU, sikistiMi, bahceBugunBittiMi } from "./_ciftlikBulmaca";
 import { ETKINLIKLER, ETKINLIK_GUNU, ETKINLIK_SAYI, ETKINLIK_ODUL, etkinlikBasladiMi } from "./_ciftlikEtkinlik";
@@ -2700,20 +2701,13 @@ function CiftlikOyunu() {
       if (hq?.hayvan && ho >= 0) return { tur: "hayvan", id: hq.hayvan[ho].id };
       return null;
     })();
-    /** Öteki her iş (kardan sürmüyorsa düğmenin bütün işi). */
+    /** Öteki her iş (kardan sürmüyorsa düğmenin bütün işi). Sıra TEK saf işlevde: `bakisHedefiSec` (`_ciftlikHedefSec.ts`). */
     const oteki = (): Hedef | null => {
     const sec = seciliRef.current, fis = fiskiyeRef.current;
     const cim = cimenRef.current;
     const ondeki = kareEylemi(d, ux0, uz0, sec, fis, cim);
     const ise = (e: KareEylemi | null) => e === "capala" || e === "ek" || e === "sula" || e === "hasat" || e === "fiskiye" || e === "cimen";
-    // 🌾 Serbest tarla: bölgenin her boş çimeni "Çapala" olabildiği için YENİ çapa ve yabani temizliği canlılardan SONRA
-    // gelir (Pıtırcık bir çalının yanında dururken çocuk onunla konuşabilsin); var olan tarlanın işi yine önce.
-    if (ise(ondeki) && ondeki !== "capala") return { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
-    // 🚪 Kümes, ahır, at ahırı: kapının önünde kapıya bakarken "Gir"; yalnız ürünü hazır hayvan ve at kapıdan önce gelir
-    // (sevilecek hayvan ve Pıtırcık kapıdan sonra; `binaKapiHedefi`).
     const canlilar = s.varliklar();
-    const bKapi = binaKapiHedefi(d, canlilar, px, pz, s.yon, ux, uz);
-    if (bKapi) return bKapi;
     /** Çevrede (önde) işe yarayan en yakın kare — art arda basarak etrafını işleyen çocuk için. `capa`: yeni çapa da sayılır. */
     const yakinKare = (capa = true): Hedef | null => {
       let yakin: { h: Hedef; m: number } | null = null;
@@ -2729,91 +2723,110 @@ function CiftlikOyunu() {
       }
       return yakin ? yakin.h : null;
     };
-
-    // 1) Hareketli varlıklar. ⚠️ Evcil dost peşinden geldiği için çoğu zaman
-    // yanındadır — öne alınsaydı tarlada dönen çocuğun düğmesi "Sev" olurdu.
-    let enIyi: { h: Hedef; m: number; pitir: boolean } | null = null;
-    let urunlu: { h: Hedef; m: number } | null = null;
     let evcil: Hedef | null = null;
-    for (const v of canlilar) {
-      const m = uzak(v.x, v.z);
-      if (v.tur === "evcil") { if (m < 0.75) evcil = varlikHedefi(v); continue; }
-      // 🥚 TOPLAMAK ÖNCELİKLİ: ürünü hazır hayvan, daha yakındaki başka bir canlıdan önce seçilir
-      // (ve biraz daha uzaktan) — sürünün içinde "Sev" ile "Topla" arasında gidip gelinmesin.
-      if (v.tur === "hayvan" && m < 1.3 && d.hayvanlar.some((a) => String(a.id) === v.id && a.urunHazir) && (!urunlu || m < urunlu.m)) urunlu = { h: varlikHedefi(v), m };
-      const sinir = v.tur === "pitir" ? 1.15 : v.tur === "at" ? 1.3 : 1.0;
-      if (m < sinir && (!enIyi || m < enIyi.m)) enIyi = { h: varlikHedefi(v), m, pitir: v.tur === "pitir" };
-    }
-    if (urunlu) return urunlu.h;
-    // Tarlanın İÇİNDE duran çocuğun yanına gelen Pıtırcık işi bölmez: çevrede iş varsa o seçilir
-    // (Pıtırcıkla konuşmak için ona dönüp dibine gelmek yeter).
-    if (enIyi?.pitir && enIyi.m > 0.6 && tarlaKaresiMi(d, Math.floor(px), Math.floor(pz))) {
-      const yk = yakinKare(false);
-      if (yk) return yk;
-    }
-    if (enIyi) return enIyi.h;
-    // 2) Sabit yerler.
-    const K = NOKTALAR;
-    if (uzak(K.kapi.x + 0.5, K.kapi.z + 1) < 0.95) return { tur: "kapi" };
-    // 🪚 Çiftlikte konuşulacak usta YOK: binalar ve çok büyük engeller köydeki Marangoz'un penceresinden (24 Kasım 2026).
-    if (uzak(K.sandik.x + 0.5, K.sandik.z + 0.5) < 1.05) return { tur: "sandik" };
-    if (uzak(K.pano.x + 0.5, K.pano.z + 0.5) < 1.05) return { tur: "pano" };
-    if (uzak(K.ocak.x + 0.5, K.ocak.z + 0.5) < 1.05) return { tur: "ocak" };
-    if (ux > K.dukkan.x0 - 0.4 && ux < K.dukkan.x1 + 1.4 && uz > K.dukkan.z + 0.2 && uz < K.dukkan.z + 1.8) return { tur: "dukkan" };
-    // Koca ağaç: 2×2 gövde — erişim noktası gövdenin kenarına değiyorsa.
-    for (const a of K.elmaAgaclari) { const m = elmaMerkez(a); if (Math.abs(ux - m.x) < 1.4 && Math.abs(uz - m.z) < 1.4) return { tur: "agac", x: a.x, z: a.z }; }
-    for (let i = 0; i < MEYVE_SLOTLARI.length; i++) if (uzak(MEYVE_SLOTLARI[i].x + 0.5, MEYVE_SLOTLARI[i].z + 0.5) < 0.95) return { tur: "bahce", i };
-    for (let i = 0; i < KOVAN_SLOTLARI.length; i++) if (uzak(KOVAN_SLOTLARI[i].x + 0.5, KOVAN_SLOTLARI[i].z + 0.5) < 0.85) return { tur: "kovan", i };
-    // ✖ Günün hazinesi (kazılmadıysa).
-    const hz = kesifRef.current?.yerler[KESIF_SAYI];
-    if (hz && d.kesif?.gun === d.gun && !d.kesif.kazildi && uzak(hz.x + 0.5, hz.z + 0.5) < 0.9) return { tur: "hazine" };
-    // Yapı yerleri (2×2): bakılan nokta yerin içinde ya da hemen kenarında.
-    for (const y of kuruluYapilar(d)) {
-      if (ux > y.x - 0.3 && ux < y.x + 2.3 && uz > y.z - 0.3 && uz < y.z + 2.3) return { tur: "yapi", i: y.i };
-    }
-    // Ağılın (binanın) kapısı: yaylaya çıkış. Ağıl yoksa yayla yok.
-    const agK = agilKapisi(d);
-    if (agK && uzak(agK.x + 0.5, agK.z + 0.5) < 0.95) return { tur: "yayla" };
-    // Batı kıyısındaki köprü: Fısıltı Ormanı.
-    if (uzak(ORMAN_KAPISI.x + 0.5, ORMAN_KAPISI.z + 0.5) < 0.95) return { tur: "orman" };
-    // İskelenin ucu, denize (doğuya) bakarken: Mercan Koyu'na dal. İskelenin yanlarından balık
-    // tutulmaya devam eder.
-    if (px > DALIS_YERI.x0 && pz > DALIS_YERI.z0 && pz < DALIS_YERI.z1 && Math.sin(s.yon) > 0.6) {
-      // Denizanası Gecesi'nde iskelenin ucu seyir yeridir.
-      return denizanasiVakti(d) && d.takvim.dz !== d.gun ? { tur: "denizanasi" } : { tur: "dalis" };
-    }
-    // 🛒 Gezgin Tüccar (mevsimin 2. ve 5. günü, meydanın güneybatısında).
-    // ⚠️ Tüccarın tezgâhı TARLANIN KENARINDA kurulur (kullanıcının ekran görüntüsü: düğme "Tüccar"
-    // diyordu, çocuk yanındaki toprağı sulamak istiyordu). Tarlanın içinde duran ve çevresinde iş
-    // olan çocuk için tezgâh ancak tam önündeyse (0.7) seçilir; yoksa iş kazanır.
-    if (tuccarGunuMu(d.gun)) {
-      const tm = uzak(TUCCAR_YERI.x, TUCCAR_YERI.z - 0.9);
-      if (tm < 1.1 && (tm < 0.7 || !tarlaKaresiMi(d, Math.floor(px), Math.floor(pz)) || !yakinKare(false))) return { tur: "tuccar" };
-    }
-    // 🌉 Köprünün altındaki su balık suyu değil (`oltaSuyu`): şamandıra tahtaya düşüyordu (24 Kasım 2026).
-    const su = oltaSuyu(harita, ux0, uz0);
-    if (su === "gol" && golKenariMi(harita, Math.floor(px), Math.floor(pz))) {
-      // Kova eksikse önce doldurur; doluysa balık tutar.
-      return d.kovaSu < d.kovaKapasite ? { tur: "gol" } : { tur: "su", yer: "gol", x: ux0 + 0.5, z: uz0 + 0.5 };
-    }
-    if (su === "deniz") return { tur: "su", yer: "deniz", x: ux0 + 0.5, z: uz0 + 0.5 };
-    // 🌿 Yabani arazi: bakılan karede ot, çalı, taş, kütük ya da iri kaya varsa onu temizler; boş bölge karesi çapalanır.
-    // ⚠️ Sabit yerlerden (kapı, pano, tüccar, hazine, göl…) SONRA: bölge onların önüne kadar uzanıyor; önce gelince
-    // tüccarın önündeki çalı "Temizle", panonun yanındaki çimen "Çapala" diyordu (denetçi, 22 Kasım 2026).
-    // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Çiftçi kaldırır.
-    const de = devEngelKaresi(d, ux0, uz0);
-    if (de) return { tur: "devEngel", id: de.id };
-    if (yabaniVarMi(d, ux0, uz0)) return { tur: "yabani", x: ux0, z: uz0 };
-    if (ondeki === "capala") return { tur: "kare", x: ux0, z: uz0, eylem: "capala" };
-    // 3) Tarla: önündeki iş bekleyen kare yukarıda seçildi; burada çevrede İŞE YARAYAN bir kare.
-    const yakin = yakinKare();
-    if (yakin) return yakin;
-    if (ondeki) return { tur: "kare", x: ux0, z: uz0, eylem: ondeki };
-    // 🌳 Çiftlikteki ağaç (elma ağacı hariç): dibine bakınca kesilir.
-    if (!evcil) { const cai = yakinCiftlikAgaci(d, harita, ux, uz); if (cai >= 0) return { tur: "ciftlikAgac", i: cai }; }
-    // Peşindeki evcil dost ayrı katmanda: kardanın "Yuvarla"sı ondan önce gelir.
-    evcilHd = evcil;
-    return null;
+    return bakisHedefiSec<Hedef>({
+      // 1) 🎯 İŞ ÖNCE (kullanıcı, 15 Aralık 2026: *"Çalıları keseyim diyorum, market açılıyor … sulamak istiyorum ama
+      // Pıtırcığa dokunuyorum"*). Bakılan karede iş varsa kişi, kapı ve tezgâh ondan sonra: tarla karesi (iş bekleyen;
+      // gri hâlinde önce çevredeki işe yarar kare), çok büyük engel, yabani (ot, çalı, taş, kütük, kaya).
+      is: () => {
+        if (ise(ondeki) && ondeki !== "capala") return { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
+        if (gercekIsMi(ondeki)) return yakinKare(false) ?? { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
+        // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Çiftçi kaldırır.
+        const de = devEngelKaresi(d, ux0, uz0);
+        if (de) return { tur: "devEngel", id: de.id };
+        if (yabaniVarMi(d, ux0, uz0)) return { tur: "yabani", x: ux0, z: uz0 };
+        return null;
+      },
+      // 2) Kapı ve canlılar.
+      canli: () => {
+        // 🚪 Kümes, ahır, at ahırı: kapının önünde kapıya bakarken "Gir"; yalnız ürünü hazır hayvan ve at kapıdan önce gelir
+        // (sevilecek hayvan ve Pıtırcık kapıdan sonra; `binaKapiHedefi`).
+        const bKapi = binaKapiHedefi(d, canlilar, px, pz, s.yon, ux, uz);
+        if (bKapi) return bKapi;
+        // Hareketli varlıklar. ⚠️ Evcil dost peşinden geldiği için çoğu zaman yanındadır — öne alınsaydı tarlada dönen
+        // çocuğun düğmesi "Sev" olurdu.
+        let enIyi: { h: Hedef; m: number; pitir: boolean } | null = null;
+        let urunlu: { h: Hedef; m: number } | null = null;
+        for (const v of canlilar) {
+          const m = uzak(v.x, v.z);
+          if (v.tur === "evcil") { if (m < 0.75) evcil = varlikHedefi(v); continue; }
+          // 🥚 TOPLAMAK ÖNCELİKLİ: ürünü hazır hayvan, daha yakındaki başka bir canlıdan önce seçilir
+          // (ve biraz daha uzaktan) — sürünün içinde "Sev" ile "Topla" arasında gidip gelinmesin.
+          if (v.tur === "hayvan" && m < 1.3 && d.hayvanlar.some((a) => String(a.id) === v.id && a.urunHazir) && (!urunlu || m < urunlu.m)) urunlu = { h: varlikHedefi(v), m };
+          const sinir = v.tur === "pitir" ? 1.15 : v.tur === "at" ? 1.3 : 1.0;
+          if (m < sinir && (!enIyi || m < enIyi.m)) enIyi = { h: varlikHedefi(v), m, pitir: v.tur === "pitir" };
+        }
+        if (urunlu) return urunlu.h;
+        // Tarlanın İÇİNDE duran çocuğun yanına gelen Pıtırcık işi bölmez: çevrede iş varsa o seçilir
+        // (Pıtırcıkla konuşmak için ona dönüp dibine gelmek yeter).
+        if (enIyi?.pitir && enIyi.m > 0.6 && tarlaKaresiMi(d, Math.floor(px), Math.floor(pz))) {
+          const yk = yakinKare(false);
+          if (yk) return yk;
+        }
+        if (enIyi) return enIyi.h;
+        return null;
+      },
+      // 3) Sabit yerler (dokunma alanları `SABIT_YER_ALANLARI`; pay yok).
+      yer: () => {
+        const K = NOKTALAR;
+        if (sabitYerAlaninda("kapi", ux, uz)) return { tur: "kapi" };
+        // 🪚 Çiftlikte konuşulacak usta YOK: binalar ve çok büyük engeller köydeki Marangoz'un penceresinden (24 Kasım 2026).
+        if (sabitYerAlaninda("sandik", ux, uz)) return { tur: "sandik" };
+        if (sabitYerAlaninda("pano", ux, uz)) return { tur: "pano" };
+        if (sabitYerAlaninda("ocak", ux, uz)) return { tur: "ocak" };
+        if (sabitYerAlaninda("dukkan", ux, uz)) return { tur: "dukkan" };
+        // Koca ağaç: 2×2 gövde — erişim noktası gövdenin kenarına değiyorsa.
+        for (const a of K.elmaAgaclari) { const m = elmaMerkez(a); if (Math.abs(ux - m.x) < 1.4 && Math.abs(uz - m.z) < 1.4) return { tur: "agac", x: a.x, z: a.z }; }
+        for (let i = 0; i < MEYVE_SLOTLARI.length; i++) if (uzak(MEYVE_SLOTLARI[i].x + 0.5, MEYVE_SLOTLARI[i].z + 0.5) < 0.95) return { tur: "bahce", i };
+        for (let i = 0; i < KOVAN_SLOTLARI.length; i++) if (uzak(KOVAN_SLOTLARI[i].x + 0.5, KOVAN_SLOTLARI[i].z + 0.5) < 0.85) return { tur: "kovan", i };
+        // ✖ Günün hazinesi (kazılmadıysa).
+        const hz = kesifRef.current?.yerler[KESIF_SAYI];
+        if (hz && d.kesif?.gun === d.gun && !d.kesif.kazildi && uzak(hz.x + 0.5, hz.z + 0.5) < 0.9) return { tur: "hazine" };
+        // Yapı yerleri (2×2): bakılan nokta yerin içinde ya da hemen kenarında.
+        for (const y of kuruluYapilar(d)) {
+          if (ux > y.x - 0.3 && ux < y.x + 2.3 && uz > y.z - 0.3 && uz < y.z + 2.3) return { tur: "yapi", i: y.i };
+        }
+        // Ağılın (binanın) kapısı: yaylaya çıkış. Ağıl yoksa yayla yok.
+        const agK = agilKapisi(d);
+        if (agK && uzak(agK.x + 0.5, agK.z + 0.5) < 0.95) return { tur: "yayla" };
+        // Batı kıyısındaki köprü: Fısıltı Ormanı.
+        if (sabitYerAlaninda("orman", ux, uz)) return { tur: "orman" };
+        // İskelenin ucu, denize (doğuya) bakarken: Mercan Koyu'na dal. İskelenin yanlarından balık
+        // tutulmaya devam eder.
+        if (px > DALIS_YERI.x0 && pz > DALIS_YERI.z0 && pz < DALIS_YERI.z1 && Math.sin(s.yon) > 0.6) {
+          // Denizanası Gecesi'nde iskelenin ucu seyir yeridir.
+          return denizanasiVakti(d) && d.takvim.dz !== d.gun ? { tur: "denizanasi" } : { tur: "dalis" };
+        }
+        // 🛒 Gezgin Tüccar (mevsimin 2. ve 5. günü, meydanın güneybatısında).
+        // ⚠️ Tüccarın tezgâhı TARLANIN KENARINDA kurulur (kullanıcının ekran görüntüsü: düğme "Tüccar"
+        // diyordu, çocuk yanındaki toprağı sulamak istiyordu). Tarlanın içinde duran ve çevresinde iş
+        // olan çocuk için tezgâh ancak tam önündeyse (0.7) seçilir; yoksa iş kazanır.
+        if (tuccarGunuMu(d.gun) && sabitYerAlaninda("tuccar", ux, uz)) {
+          if (tuccarUzakligi(ux, uz) < 0.7 || !tarlaKaresiMi(d, Math.floor(px), Math.floor(pz)) || !yakinKare(false)) return { tur: "tuccar" };
+        }
+        // 🌉 Köprünün altındaki su balık suyu değil (`oltaSuyu`): şamandıra tahtaya düşüyordu (24 Kasım 2026).
+        const su = oltaSuyu(harita, ux0, uz0);
+        if (su === "gol" && golKenariMi(harita, Math.floor(px), Math.floor(pz))) {
+          // Kova eksikse önce doldurur; doluysa balık tutar.
+          return d.kovaSu < d.kovaKapasite ? { tur: "gol" } : { tur: "su", yer: "gol", x: ux0 + 0.5, z: uz0 + 0.5 };
+        }
+        if (su === "deniz") return { tur: "su", yer: "deniz", x: ux0 + 0.5, z: uz0 + 0.5 };
+        return null;
+      },
+      // 4) Boş çimeni çapalamak ve çevredeki işe yarar kare (sabit yerlerden SONRA: bölge onların önüne kadar uzanıyor;
+      // önce gelince panonun yanındaki çimen "Çapala" diyordu — denetçi, 22 Kasım 2026).
+      capa: () => {
+        if (ondeki === "capala") return { tur: "kare", x: ux0, z: uz0, eylem: "capala" };
+        const yakin = yakinKare();
+        if (yakin) return yakin;
+        if (ondeki) return { tur: "kare", x: ux0, z: uz0, eylem: ondeki };
+        // 🌳 Çiftlikteki ağaç (elma ağacı hariç): dibine bakınca kesilir.
+        if (!evcil) { const cai = yakinCiftlikAgaci(d, harita, ux, uz); if (cai >= 0) return { tur: "ciftlikAgac", i: cai }; }
+        // Peşindeki evcil dost ayrı katmanda: kardanın "Yuvarla"sı ondan önce gelir.
+        evcilHd = evcil;
+        return null;
+      },
+    });
     };
     return ciftlikDugmeSec<Hedef>({
       soru: soruHd, kardanKoy: kEtkin?.tur === "koy" ? kardanHd(kEtkin) : null, cek: cekHd, tezgah: tezgahHd, kurt: kurtHd,
@@ -3449,7 +3462,7 @@ function CiftlikOyunu() {
       for (const q of bekleyenDostSahneleri(d)) {
         const p = s.pitirKonumu(q.id);
         if (!p) continue;
-        const olay = dostOlayi(q.id, q.esik, { pitir: p, cocuk, izgara, gorunmez: (x, z) => s.olayNoktasiGorunmez(x, z, 1.1, 0.6, "ciftlik") });
+        const olay = dostOlayi(q.id, q.esik, { pitir: p, cocuk, izgara, gorunmez: (x, z) => s.olayNoktasiGorunmez(x, z, 1.1, 0.6, "ciftlik"), isAlani: (x, z) => haritadaMi(x, z) && isAlaniMi(d, x, z) });
         if (olayOynat(olay, () => { dostBittiRef.current = performance.now(); })) { sahneGor(d, dostSahneKimligi(q.id, q.esik)); kaydet(); }
         return;
       }

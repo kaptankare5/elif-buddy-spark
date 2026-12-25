@@ -585,6 +585,8 @@ export interface DostOlayGirdi {
   izgara: Izgara;
   /** Yerel nokta ekran dışında mı (yoksa her yer görünür sayılır: kestirme yok). */
   gorunmez?: (x: number, z: number) => boolean;
+  /** 🧍 İş alanı karesi mi (tarla, yabani; `isAlaniMi`): Pıtırcık orada durmaz. Verilmezse her yer uygun. */
+  isAlani?: (x: number, z: number) => boolean;
 }
 /** Dostluk sahnesi olayı (oyun ve bekçi bunu çağırır). Replikler `sahneSatirlari(dostSahneKimligi(id, esik))`. */
 export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
@@ -594,6 +596,8 @@ export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
   for (const [dx, dz] of DOST_DURAK_ADAYLARI) {
     const d = { x: cocuk.x + dx, z: cocuk.z + dz };
     if (!acikMi(iz, d.x, d.z, OLAY_GOVDE_PAYI) || Math.hypot(d.x - cocuk.x, d.z - cocuk.z) < OLAY_COCUK_PAYI) continue;
+    // 🧍 Durak iş alanında olmaz (tarlaya, çalıya basmaz; kullanıcı, 15 Aralık 2026).
+    if (g.isAlani?.(Math.floor(d.x), Math.floor(d.z))) continue;
     const yol: Yol | null = Math.hypot(d.x - pitir.x, d.z - pitir.z) < 0.15 ? [[pitir.x, pitir.z], [pitir.x, pitir.z]] : izgaraYolBul(iz, pitir, d, cocuk);
     if (!yol) continue;
     const L = yolBoyu(yol);
