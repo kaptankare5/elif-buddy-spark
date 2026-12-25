@@ -36,6 +36,48 @@ export const CIFTLIK_KAMERA = {
   FOV: 42,
 };
 
+/** Kamera hedefi yerden bu kadar yukarıda (`kamHedef.y − ZEMIN_Y`; `_ciftlikSahne.yerUzanim` ile aynı sayı). */
+export const KAMERA_HEDEF_YUKSEKLIK = 0.8;
+/**
+ * 📏 Ekranın alt (güney) kenarı kamera hedefinden YERDE `uzak` uzaklıkta kaç blok güneyde (`yerUzanim().alt` ile aynı hesap;
+ * `yv`: dikey görüş açısının yarısı, radyan).
+ */
+export function guneyUzanimi(uzak: number, egim: number, yv: number): number {
+  return Math.cos(egim) * uzak - (Math.sin(egim) * uzak + KAMERA_HEDEF_YUKSEKLIK) / Math.tan(egim + yv);
+}
+/**
+ * 📐 ODAYA SABİT KAMERA (ev içi, müze, iç mekân, Taş Bahçesi): hedefin `guney` blok güneyi ekranın içinde kalsın diye
+ * gereken en küçük uzaklık (`guneyUzanimi`nin tersi). Uzaklık eskiden yalnız odanın GENİŞLİĞİNE göre seçiliyordu: yatay
+ * ekranda kamera yakında kalıyor (13), müzenin güney kapısı ve içeri giren çocuk ekranın altında kalıyordu (canlı
+ * kontrol, 19 Aralık 2026). Dikey ekranda genişlik zaten daha uzağı ister, bu sayı etkisizdir.
+ */
+export function guneyeYetenUzaklik(guney: number, egim: number, yv: number): number {
+  const t = Math.tan(egim + yv);
+  return (guney + KAMERA_HEDEF_YUKSEKLIK / t) / (Math.cos(egim) - Math.sin(egim) / t);
+}
+/** Odaya sabit kamerada odanın güney kenarının ötesinde görünen pay (blok): kapıdaki çocuk ekranın dibine yapışmasın. */
+export const ODA_GUNEY_PAYI = 0.9;
+/**
+ * 📏 Ekranın üstten `oran`ında (0 üst kenar, 1 alt kenar) görünen yer noktası kamera hedefinin kaç blok KUZEYİNDE (eksi:
+ * güneyinde). `_ciftlikSahne.yerOfset` bunu çağırır.
+ */
+export function yerOfsetiHesapla(uzak: number, oran: number, egim: number, yv: number): number {
+  const yuk = Math.sin(egim) * uzak + KAMERA_HEDEF_YUKSEKLIK, yat = Math.cos(egim) * uzak;
+  const a = Math.atan((1 - 2 * oran) * Math.tan(yv));
+  return yuk / Math.tan(Math.max(0.2, egim - a)) - yat;
+}
+/**
+ * 💬 ALTTAKİ BANT (konuşma bandı ekranın altını örter; `perde`: örttüğü pay, 0-1): odaya sabit kamerada çocuğun ayağı bandın
+ * üstünde kalsın diye kamera hedefi güneye kayar (`hz`, en az bu kadar). Yatay ekranda müzeye giren çocuğun yalnız şapkası
+ * görünüyordu, gövdesi Müzeci'nin bandının altındaydı (ikinci canlı kontrol, 19 Aralık 2026). Bant yokken hedef değişmez.
+ */
+export const BANT_UST_PAYI = 0.06;
+export function bantliHedefZ(hz: number, cocukZ: number, perde: number, uzak: number, egim: number, yv: number): number {
+  if (!(perde > 0)) return hz;
+  const oran = Math.min(0.92, Math.max(0.45, 1 - perde - BANT_UST_PAYI));
+  return Math.max(hz, cocukZ + yerOfsetiHesapla(uzak, oran, egim, yv));
+}
+
 /** Yüzen joystick seçenekleri (ortak kancaya verilir). */
 export const CIFTLIK_JOY = {
   /** Topuzun tabandan en uzak gidebildiği yer (px; varsayılan ortak `JOY_YARICAP`). Halka da bununla ölçeklenir. */

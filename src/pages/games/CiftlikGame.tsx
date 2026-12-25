@@ -23,7 +23,7 @@
 // sabah gösterisinde yaparlar), koleksiyon defteri ve 6 bölümlük 61 görev.
 // Kazanılan her şeyin RESMİ HUD'daki yerine uçar (ödül uçuşu).
 // Ayrıntı `docs/ciftlik-tasarim.md`.
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Maximize, Minimize, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -155,8 +155,9 @@ import { KOY, KOY_MADEN, KOY_TEZGAHLARI, KOY_TEZGAH_SIRASI, TEZGAHCILAR, tezgahc
 import { KAYNAKLAR, KAYNAK_SIRASI, KOY_KUTUKLERI, bedelGirdileri, bedelIkon, bedelAdet, bedelYeterMi, yildizKazan, yakinKutuk, kutukVur, kutukEngel, kutukInenVurus, kesilenKutukler, KOY_AGACLARI, yakinAgac, agacVur, agacInenVurus, kesikAgaclar, yakinCiftlikAgaci, ciftlikAgacVur, ciftlikAgacInenVurus, kesikCiftlikAgaclari, KAYNAK_FIYAT, kaynakSat, type Bedel, type KaynakId } from "./_ciftlikKaynak";
 import { sahneGor, acilisGerekli, anitSahnesi, dostSahnesi, dostSahneKimligi, bekleyenDostSahneleri, KONUSANLAR } from "./_ciftlikHikaye";
 import { pitirSozu } from "./_ciftlikPitirSoz";
-import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dostOlayi, dostDonusYolu, ciftlikIzgarasi, olayAlani, OLAY_KOKEN, olayBaslat, olayIlerle, olayDokun, olayGec, olayOdak, olayDonusYolu, olayUcusYolu, durgunMu, soruAcilabilir, kardanGosteriOlayi, kardanGostereniSec, kaideDisiDonusYolu, kartopuCanlanmaOlayi, canlanmaInisi, CANLANMA_ISARET, KARDAN_GOSTERI_NESNE, type Olay, type OlayOynatici, type OlayReplik, type BantReplik, OLAY_TAZE_SN } from "./_ciftlikOlay";
-import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta } from "./_ciftlikHasatSoru";
+import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dostOlayi, dostDonusYolu, ciftlikIzgarasi, olayAlani, OLAY_KOKEN, olayBaslat, olayIlerle, olayKareSuresi, olayDokun, olayGec, olayOdak, olayDonusYolu, olayUcusYolu, durgunMu, soruAcilabilir, kardanGosteriOlayi, kardanGostereniSec, kaideDisiDonusYolu, kartopuCanlanmaOlayi, canlanmaInisi, CANLANMA_ISARET, KARDAN_GOSTERI_NESNE, type Olay, type OlayOynatici, type OlayReplik, type BantReplik, OLAY_TAZE_SN } from "./_ciftlikOlay";
+import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta, seciliKart, kartDokunusu, kartaDokunulurMu } from "./_ciftlikHasatSoru";
+import { bantBedeli, bantKaymasi, bantYeriSec, type BantYeri } from "./_ciftlikBantYeri";
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BOLUMLER as YOL_BOLUMLERI, aktifBolum, bolumIlerleme, bitenBolumSayisi, bolumKontrol, bolumOdulu, siradakiHedef } from "./_ciftlikBolum";
@@ -491,8 +492,8 @@ interface GosteriAdim {
  * saat durur, çocuk yürümez, soru açılmaz: `durgunMu`). Oynatıcılar ayrıdır; yuva yalnız arayüzü bilir.
  */
 interface Sinema {
-  /** Pencere kapalıyken her karede çağrılır. */
-  kare: (dt: number) => void;
+  /** Pencere kapalıyken her karede çağrılır. `ham`: karenin GERÇEK süresi (sn; `dt` en çok 0,1'dir): ara sahne bununla ilerler (`olayKareSuresi`). */
+  kare: (dt: number, ham?: number) => void;
   /** Kameranın bakacağı dünya noktası (null: çocuk). */
   odak: () => { x: number; z: number } | null;
   bitti: () => boolean;
@@ -964,6 +965,21 @@ function CiftlikOyunu() {
   const [sinemaAcik, setSinemaAcik] = useState(false);
   /** `tek`: bir kişinin tek cümlelik sözü (ara sahne değil): "Geç" düğmesi yok, ✓ kapatır. */
   const [olayBant, setOlayBant] = useState<{ replik: BantReplik | null; tek?: boolean } | null>(null);
+  /** 💬 Konuşma bandının alt kutusu: örttüğü pay sahneye yazılır (`altPerde`; odaya sabit kamera çocuğu bandın üstünde tutar). */
+  const olayBantAltRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const olc = () => {
+      const s = sahneRef.current, el = olayBantAltRef.current, dis = el?.parentElement;
+      if (!s) return;
+      if (!el || !dis) { s.altPerde = 0; return; }
+      const a = dis.getBoundingClientRect(), b = el.getBoundingClientRect();
+      s.altPerde = a.height > 0 ? Math.min(0.6, Math.max(0, (a.bottom - b.top) / a.height)) : 0;
+    };
+    olc();
+    if (!olayBant) return;
+    window.addEventListener("resize", olc);
+    return () => { window.removeEventListener("resize", olc); if (sahneRef.current) sahneRef.current.altPerde = 0; };
+  }, [olayBant, modal]);
   const balikRef = useRef<BalikUI | null>(null);
   const [balikAcik, setBalikAcik] = useState(false);
   const basiliRef = useRef(false);
@@ -2007,6 +2023,40 @@ function CiftlikOyunu() {
     no: m.no, acik: m.acik, bitti: m.bitti, dogru: m.dogru, dovus: !!m.yaratik, tarla: !!m.tarla, hayvan: !!m.hayvan,
     kostebek: m.kostebek ? { secenekler: m.s.secenekler, dogruI: m.s.secenekler.findIndex((o) => o.id === m.s.hedef.id), secilen: m.kostebek.secilen } : null,
   } : null), []);
+  /** 📐 Soru bandı kartları örtmez: kartların ekrandaki yerine göre asıl yerinde ya da karşı tarafta durur (`_ciftlikBantYeri.ts`). */
+  const bantElRef = useRef<HTMLDivElement>(null);
+  const bildirimElRef = useRef<HTMLDivElement>(null);
+  const bantRef = useRef<{ el: HTMLElement; yer: BantYeri; t: number } | null>(null);
+  const bantYerlestir = useCallback(() => {
+    const el = bantElRef.current, ic = el?.firstElementChild as HTMLElement | null | undefined, s = sahneRef.current, bil = bildirimElRef.current;
+    if (!el || !ic || !s) { bantRef.current = null; if (bil) bil.style.top = ""; return; }
+    const kok = s.renderer.domElement.getBoundingClientRect(), en = kok.width, boy = kok.height;
+    // İki yerin kutusu da ölçülür (yer CSS'te; iç kutunun giriş animasyonu `offset*` ölçüsüne karışmaz). Arada çizim olmaz.
+    const kutu = (yer: BantYeri) => {
+      el.dataset.yer = yer;
+      const d = el.getBoundingClientRect(), x0 = d.left - kok.left + ic.offsetLeft, y0 = d.top - kok.top + ic.offsetTop;
+      return { x0, y0, x1: x0 + ic.offsetWidth, y1: y0 + ic.offsetHeight };
+    };
+    el.style.transform = "";
+    const asil = kutu("asil"), karsiHam = kutu("karsi");
+    const sag = [...(hudElRef.current?.querySelectorAll<HTMLElement>("[data-hud-kutu]") ?? [])].pop()?.getBoundingClientRect();
+    const kay = bantKaymasi(karsiHam, sag ? { x0: sag.left - kok.left, y0: sag.top - kok.top, x1: sag.right - kok.left, y1: sag.bottom - kok.top } : null);
+    const karsi = { ...karsiHam, x0: karsiHam.x0 + kay, x1: karsiHam.x1 + kay };
+    const kartlar = s.soruKartiKutulari(), bas = s.ekranKonumu(s.oyuncuX, 2.9, s.oyuncuZ), ayak = s.ekranKonumu(s.oyuncuX, 1, s.oyuncuZ);
+    const yari = Math.abs(ayak.y - bas.y) / 2, cocuk = { x0: bas.x - yari, y0: bas.y, x1: bas.x + yari, y1: ayak.y };
+    const simdi = performance.now(), b = bantRef.current?.el === el ? bantRef.current : null;
+    const yer = bantYeriSec(b?.yer ?? null, { asil: bantBedeli(asil, kartlar, cocuk, en, boy), karsi: bantBedeli(karsi, kartlar, cocuk, en, boy) }, b ? simdi - b.t : 0);
+    if (!b || b.yer !== yer) bantRef.current = { el, yer, t: simdi };
+    el.dataset.yer = yer;
+    if (yer === "karsi" && kay) el.style.transform = `translateX(${kay}px)`;
+    // Bant bildirimlerin yerine geldiyse bildirimler bandın ALTINA iner (altında kalıp okunmaz olmasın).
+    if (bil) {
+      bil.style.top = "";
+      const k = yer === "karsi" ? karsi : asil, ust = bil.getBoundingClientRect().top - kok.top;
+      if (k.y0 < ust + 44 && k.y1 > ust) bil.style.top = `${Math.round(k.y1 + 6)}px`;
+    }
+  }, []);
+  useLayoutEffect(() => { bantYerlestir(); }, [madenHud, bantYerlestir]);
   const madenSesi = useCallback((m: MadenSoru) => {
     const no = ++m.sesNo;
     m.sesBitis = null;
@@ -3278,10 +3328,11 @@ function CiftlikOyunu() {
     setOlayBant({ replik: null });
     bantYaz();
     return sinemaBaslat({
-      kare: (dt) => {
+      kare: (dt, ham) => {
         // Olay sürerken alandan çıkıldıysa (başka alana geçiş) olay iptal: kişiler yerine.
         if (!s.olayAlanindaMi(alan)) { olayGec(o); return; }
-        olayIlerle(o, dt);
+        // ⏱️ Gerçek süreyle ilerler: yavaş çizen cihazda sahne ağırlaşmaz (`olayKareSuresi`).
+        olayIlerle(o, olayKareSuresi(dt, ham));
         if (!o.bitti) uygula();
         kare?.(o);
         bantYaz();
@@ -4910,10 +4961,28 @@ function CiftlikOyunu() {
       tazele();
       return;
     }
+    // 👆 Kartlı soru (tarla, kümes) açıkken UZAKTAKİ karta dokunmak önündekini toplamaz: o kart parlar, cevap sayılmaz
+    // (`onundekiKartMi`; üçüncü canlı kontrol, 20 Aralık 2026: doğru resme dokunan çocuk yanlış sayılıyordu).
+    {
+      const mq = madenSoruRef.current;
+      if (kartaDokunulurMu(mq)) {
+        const k = s.soruKartiDokunus(cx, cy);
+        const on = { x: s.oyuncuX + Math.sin(s.yon) * ERISIM, z: s.oyuncuZ + Math.cos(s.yon) * ERISIM };
+        // Düğmenin seçtiği kart (başında 🧺) dokununca da toplanır; başka karta dokunuş seçileni toplamaz.
+        if (k && kartDokunusu(k, mq, hedefBul(), on) === "parla") { s.soruKartiParla(k.n); SES.pitir(); tazele(); return; }
+      }
+    }
     girdiEylem(hedefBul(), true);
     tazele();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Endless Mum'dan taşındığı gibi; bağımlılık eklemek davranışı değiştirir
   }, [bulmacaCozum, eylemYap, girdiEylem, hedefBul, oltaCek, sesiAc, tazele, kaydet]);
+  /**
+   * ↔️👆 Yatayda SOL yarıdan kalkan kısa dokunuş: sol yan yürütür, iş yapmaz; ama tarla ve kümes sorusunda KARTIN üstündeyse
+   * sağ yarıdaki gibi karta dokunmaktır (22 Aralık 2026: ekranın solundaki doğru karta dokunmak hiçbir şey yapmıyordu).
+   */
+  const joyYaniDokunus = useCallback((cx: number, cy: number) => {
+    if (kartaDokunulurMu(madenSoruRef.current) && sahneRef.current?.soruKartiDokunus(cx, cy)) dokunusYuru(cx, cy);
+  }, [dokunusYuru]);
 
   // ---- 🏗️ binalar: kur, büyüt, taşı (köydeki Marangoz) ------------------------------------------------------
   /**
@@ -5830,7 +5899,7 @@ function CiftlikOyunu() {
       // 🎬 Sinema (sabah gösterisi, köy ara sahnesi, anıt kutlaması): saat durur, kamera onu izler.
       // 🎚️ Panel açıkken ara sahne de bekler (kamera son odakta kalır).
       if (gs && gosteriRef.current === gs && !modalRef.current && !panel) {
-        gs.kare(dt);
+        gs.kare(dt, dtHam);
         s.kamOdak = gs.odak();
         if (gs.bitti()) gosteriBitir(false);
       }
@@ -6040,8 +6109,9 @@ function CiftlikOyunu() {
       // 🎯 Seçilecek şık önceden parlar (tarlada kartlı ekin, madende kartlı taş).
       {
         const hq = madenSoruRef.current;
-        s.madenSoruSeciliAyarla(!hq || hq.bitti ? -1 : hq.tarla && hd?.tur === "kare" ? hq.tarla.findIndex((c) => c.x === hd.x && c.z === hd.z) : hq.hayvan && hd?.tur === "hayvan" ? hq.hayvan.findIndex((c) => c.id === hd.id) : hq.kostebek ? oncelikliNokta(hq.kostebek.yer, s.oyuncuX, s.oyuncuZ, s.yon, 2.2) : hd?.tur === "magara" ? hq.hucreler.indexOf(hd.i) : -1);
+        s.madenSoruSeciliAyarla(hq?.kostebek && !hq.bitti ? oncelikliNokta(hq.kostebek.yer, s.oyuncuX, s.oyuncuZ, s.yon, 2.2) : seciliKart(hd, hq));
       }
+      bantYerlestir();
       // ⛏️ Madende de: dokunuş / E / tık HANGİ kayaya vuracak, vurmadan önce görünsün. Soru açıkken
       // (şıklar kayaların üstünde) çerçeve SARI — yanlış kayaya vurmak yanlış cevap demek.
       const mo = s.magarada && hd?.tur === "magara" ? s.magaraOnu() : null;
@@ -6260,7 +6330,7 @@ function CiftlikOyunu() {
         basili: (b: boolean) => { basiliRef.current = b; },
         gosteri: () => gosteriRef.current && gosteriRef.current.bilgi(),
         /** 🎬 Ara sahne: sürülen kişi sayısı, sinema yuvası, dokun ve geç (ölçüm/oynama). */
-        olay: () => ({ surulen: s.kisiSurucu.sayi, sinema: gosteriRef.current?.bilgi() ?? null, odak: s.kamOdak }),
+        olay: () => ({ surulen: s.kisiSurucu.sayi, sinema: gosteriRef.current?.bilgi() ?? null, odak: s.kamOdak, bekleten: { pencere: modalRef.current?.tur ?? null, panel: ayarPaneliAcik(), gizli: document.hidden } }),
         olayDokun: () => gosteriRef.current?.dokun?.(),
         olayGec: () => gosteriBitir(),
         av: () => avRef.current,
@@ -6563,6 +6633,7 @@ function CiftlikOyunu() {
     get yaricap() { return CIFTLIK_JOY.YARICAP; },
     onBasla: sesiAc,
     onDokunus: dokunusYuru,
+    onJoyDokunus: joyYaniDokunus,
     // ⚠️ PARMAK DEĞDİĞİ AN ZIPLAMA KALDIRILDI (`onBasis` yok). Denendi: joystick de parmağın ilk
     // değdiği yerde açıldığı için YÜRÜMEK İSTEYEN HER DOKUNUŞ önce zıplatıyordu (kullanıcı:
     // *"zıplıyor, ondan sonra joystick çıkıyor — joystick'i açmak için ekrana dokunmak lazım"*).
@@ -6905,7 +6976,7 @@ function CiftlikOyunu() {
       {canHud?.vurus && !modal && !soru ? <div key={`kenar-${canHud.vurus}`} aria-hidden className="ciftlik-kenar-parla pointer-events-none absolute inset-0" /> : null}
 
       {/* Bildirimler */}
-      <div className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
+      <div ref={bildirimElRef} className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
         {bildirimler.map((b) => (
           <div key={b.id} className="ciftlik-bildirim max-w-md rounded-2xl bg-white/95 px-3 py-2 text-center text-sm font-extrabold text-foreground shadow-elegant">
             <span className="mr-1 text-lg">{b.ikon}</span>{b.metin}
@@ -7066,7 +7137,7 @@ function CiftlikOyunu() {
         <div data-olay="" className="absolute inset-0 z-30 touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); }}>
           {/* Alt köşe: "Geç ⏭" bandın hemen üstünde (üstteki HUD rozetlerinin üstüne binmez). */}
-          <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
+          <div ref={olayBantAltRef} className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
             {!olayBant.tek && <div className="flex w-full max-w-lg justify-end">
               <button
                 onPointerDown={(e) => e.stopPropagation()}
@@ -7159,8 +7230,12 @@ function CiftlikOyunu() {
         </div>
       )}
 
+      {/* 📐 Yatay ekranda bant ALTTA, alet kutusunun üstünde durur: üstteyken ekinlerin ve hayvanların başındaki resimli
+          kartları örtüyordu (canlı kontrol, 19 Aralık 2026). Yatay TELEFONDA da (≤ 460 px: HUD küçülür, kutu alçalır): orada
+          bant kartların ve çocuğun tam üstündeydi (gözle kontrol, 22 Aralık 2026). Dikey ekranda üstte. Bu ASIL yeridir; kartları
+          orada örtüyorsa (`bantYerlestir`) karşı tarafa geçer: `data-yer="karsi"` (yatayda üst sıranın altı, dikeyde alt düğmelerin üstü). */}
       {madenHud && !soru && !modal && (
-        <div className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3">
+        <div ref={bantElRef} data-soru-bandi="" className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3 [@media(orientation:landscape)_and_(min-height:461px)]:bottom-[7.5rem] [@media(orientation:landscape)_and_(max-height:460px)]:bottom-[3.75rem] landscape:top-auto data-[yer=karsi]:portrait:!bottom-[8.5rem] data-[yer=karsi]:portrait:!top-auto data-[yer=karsi]:landscape:!bottom-auto data-[yer=karsi]:[@media(orientation:landscape)_and_(min-height:461px)]:!top-[5.5rem] data-[yer=karsi]:[@media(orientation:landscape)_and_(max-height:460px)]:!top-[2.75rem]">
           <div className={cn(
             "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
             madenHud.bitti ? (madenHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-sky-200 bg-gradient-to-b from-sky-50 to-indigo-100",

@@ -187,8 +187,10 @@ export function kutukKes(d: CiftlikDurum, i: number): number {
  * geri gelmez; yerinde kütük ve fidan kalır, `AGAC_BUYUME_GUN` gün sonra yeniden büyür. Her balta keser
  * (iyi balta daha az vuruşla, daha çok odunla). Enerji ağaç başına bir kez, ilk vuruşta harcanır.
  */
+// ⚠️ 5. ağaç (sıra 4) müzenin KAPISININ önündeydi (43, 15): kamera güneyden baktığı için tacı girişin yarısını örtüyordu
+// (canlı kontrol, 19 Aralık 2026); müzenin batısına alındı (39, 15). Sıra aynı: kayıttaki kesik ağaç numaraları değişmez.
 export const KOY_AGACLARI: Array<{ x: number; z: number }> = [
-  { x: KX(30), z: KZ(1) }, { x: KX(32), z: KZ(3) }, { x: KX(36), z: KZ(2) }, { x: KX(29), z: KZ(4) }, { x: KX(31), z: KZ(10) }, { x: KX(37), z: KZ(9) }, { x: KX(33), z: KZ(13) },
+  { x: KX(30), z: KZ(1) }, { x: KX(32), z: KZ(3) }, { x: KX(36), z: KZ(2) }, { x: KX(29), z: KZ(4) }, { x: KX(28), z: KZ(10) }, { x: KX(37), z: KZ(9) }, { x: KX(33), z: KZ(13) },
   { x: KX(36), z: KZ(16) }, { x: KX(24), z: KZ(18) }, { x: KX(9), z: KZ(16) }, { x: KX(12), z: KZ(18) }, { x: KX(1), z: KZ(13) }, { x: KX(0), z: KZ(7) }, { x: KX(14), z: KZ(15) },
   // 🌲 Doğu Korusu: sık ağaçlık
   { x: KX(40), z: KZ(2) }, { x: KX(42), z: KZ(3) }, { x: KX(45), z: KZ(1) }, { x: KX(47), z: KZ(3) }, { x: KX(41), z: KZ(8) }, { x: KX(46), z: KZ(9) },

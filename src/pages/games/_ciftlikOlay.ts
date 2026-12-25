@@ -1057,6 +1057,17 @@ export function olayIlerle(o: OlayOynatici, dt: number): void {
   for (const k of Object.keys(o.poz) as OlayKisi[]) { const q = o.poz[k]; if (!q.yuruyor) q.yon = bakis(q, o.olay.oyuncu); }
 }
 /**
+ * ⏱️ ARA SAHNENİN KARE SÜRESİ (canlı kontrol, 19 Aralık 2026): oyunun karesi en çok 0,1 sn sayılır (`dt`), yani saniyede 10
+ * kareden az çizen cihazda oyun ağırlaşır. Ara sahne ise dokunuşsuz izlenir: yavaş ekranda (saniyede 2-3 kare) dostun
+ * 5 sn'lik yürüyüşü 20 sn'yi aşıyor, ekranda yalnız "Geç" kalıyordu. Sahne bu yüzden GERÇEK geçen süreyle (`ham`)
+ * ilerler; yürüyüş yol üstünde ölçüyle sürdüğü için büyük adım duvardan geçirmez. `OLAY_KARE_AZAMI`'dan uzun boşluk
+ * (sekme arkadaydı, cihaz uyudu) gerçek bir duraklamadır: sahne atlamaz, olağan adımla sürer.
+ */
+export const OLAY_KARE_AZAMI = 1;
+export function olayKareSuresi(dt: number, ham?: number): number {
+  return ham !== undefined && ham > dt && ham <= OLAY_KARE_AZAMI ? ham : dt;
+}
+/**
  * TAZE DOKUNUŞ: replik ekrana geldikten sonra bu süre geçmeden gelen dokunuş onu geçmez (çocuk art arda
  * basıyor; yürüyüşte basan parmak yeni repliği okumadan atlatıyordu). Yürüyüşteki dokunuş hiçbir şey yapmaz.
  */

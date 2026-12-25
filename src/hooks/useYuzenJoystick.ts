@@ -46,6 +46,11 @@ export interface YuzenJoystickAyar {
    * parmak yine joystick olur (eskiden ilk parmak joystick'i tutuyor, ikincisi yürütemiyordu). null = eski tek yüzey.
    */
   bolge?: (x: number, y: number, tur: string) => "joy" | "eylem" | null;
+  /**
+   * Bölünmüş ekranın joystick yanından SÜRÜKLENMEDEN kalkan kısa dokunuş. Verilmezse yok sayılır (sol yan yalnız yürütür);
+   * verilirse yalnız gerçekten iş olan yerde iş yapmak çağırana kalır (çiftlikte: soru kartının üstü).
+   */
+  onJoyDokunus?: (x: number, y: number) => void;
 }
 
 export function useYuzenJoystick(ayar: YuzenJoystickAyar) {
@@ -53,7 +58,7 @@ export function useYuzenJoystick(ayar: YuzenJoystickAyar) {
   const ayarRef = useRef(ayar);
   ayarRef.current = ayar;
   const [joy, setJoy] = useState<JoyGorunum | null>(null);
-  const parmakRef = useRef<null | { id: number; sx: number; sy: number; t: number; aktif: boolean; tx: number; ty: number; yapildi: boolean }>(null);
+  const parmakRef = useRef<null | { id: number; sx: number; sy: number; t: number; aktif: boolean; tx: number; ty: number; yapildi: boolean; joyYani?: boolean }>(null);
   /** Bölünmüş ekranın eylem yanındaki parmaklar (joystick olmaz; kısa kalkış dokunuştur). */
   const eylemRef = useRef(new Map<number, { sx: number; sy: number; t: number }>());
 
@@ -66,8 +71,8 @@ export function useYuzenJoystick(ayar: YuzenJoystickAyar) {
     }
     if (b === "joy") {
       if (parmakRef.current) return;                    // sol yanda ikinci parmak: yok sayılır
-      // yapildi: true → bu parmak kalkınca dokunuş işlemez (sol yan yalnız yürütür).
-      parmakRef.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, t: performance.now(), aktif: false, tx: e.clientX, ty: e.clientY, yapildi: true };
+      // yapildi: true → bu parmak kalkınca `onDokunus` ÇAĞRILMAZ (sol yan yürütür); kısa dokunuşu `onJoyDokunus` alır.
+      parmakRef.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, t: performance.now(), aktif: false, tx: e.clientX, ty: e.clientY, yapildi: true, joyYani: true };
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* eski WebView */ }
       return;
     }
@@ -108,10 +113,11 @@ export function useYuzenJoystick(ayar: YuzenJoystickAyar) {
     if (!p || p.id !== e.pointerId) return;
     parmakRef.current = null;
     if (p.aktif) { ayarRef.current.girdiRef.current = { x: 0, z: 0 }; setJoy(null); return; }
-    if (iptal || p.yapildi || ayarRef.current.engelli?.()) return;
+    if (iptal || (p.yapildi && !p.joyYani) || ayarRef.current.engelli?.()) return;
     const esik = ayarRef.current.esik?.() ?? SURUKLEME_ESIGI;
     if (dokunusMu(Math.hypot(e.clientX - p.sx, e.clientY - p.sy), performance.now() - p.t, esik)) {
-      ayarRef.current.onDokunus?.(e.clientX, e.clientY);
+      if (p.joyYani) ayarRef.current.onJoyDokunus?.(e.clientX, e.clientY);
+      else ayarRef.current.onDokunus?.(e.clientX, e.clientY);
     }
   }, []);
   const onPointerUp = useCallback((e: PointerEvent<HTMLElement>) => birak(e, false), [birak]);
