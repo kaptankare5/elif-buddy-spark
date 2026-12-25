@@ -23,7 +23,7 @@ export const BOLUMLER: Bolum[] = [
     // 🌾 Serbest tarla: eskiden "8×6 tarla" (`tarlaSeviye` 2). Eski kayıtta o tarla göçle sürülü kalır (48 kare).
     { ikon: "🌱", metin: "Tarlan 24 kare olsun", metinEn: "Make your field 24 squares", tamam: (d) => tarlaKareSayisi(d) >= 24 },
     { ikon: "🏠", metin: "Üç komşunun kapısını çal", metinEn: "Knock on the doors of three neighbors", tamam: (d) => sayac(d, "komsu") >= 3 },
-    { ikon: "🌟", metin: "8 kelime yıldızı kazan", metinEn: "Earn 8 word stars", tamam: (d) => sayac(d, "kaynak:yildiz") >= 8 },
+    { ikon: "🌟", metin: "8 harf yıldızı kazan", metinEn: "Earn 8 letter stars", tamam: (d) => sayac(d, "kaynak:yildiz") >= 8 },
     anitHedefi("cesme"),
   ] },
   { no: 2, ikon: "⛏️", ad: "Dağın Kalbi", adEn: "Heart of the Mountain", anit: "kopru", hedefler: [

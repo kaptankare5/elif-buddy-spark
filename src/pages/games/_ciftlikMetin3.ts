@@ -187,7 +187,7 @@ export const M3 = {
   neYapalim: { tr: "🔨 Ne yapalım?", en: "🔨 What shall we build?" },
   yapiAciklama: { tr: "Her yapı bir kez kurulur — istediğin yere 🏗️", en: "Each building is built once — anywhere you like 🏗️" },
   defterBaslik: { tr: "📖 Defter", en: "📖 Notebook" },
-  defterAciklama: { tr: "Bulduğuna dokun, İngilizce adını dinle 🔊", en: "Tap what you found and hear its English name 🔊" },
+  defterAciklama: { tr: "Bulduğun her şey burada toplanır", en: "Everything you find is kept here" },
   dostGeldi: { tr: "🐾 Kapına bir dost geldi!", en: "🐾 A friend came to your door!" },
   hangisiKalsin: { tr: "Hangisi seninle kalsın? Peşinden gelir, sevince sevinir 💕", en: "Which one will stay with you? It follows you and is happy when you pet it 💕" },
   satisSandigi: { tr: "📦 Satış Sandığı", en: "📦 Selling Chest" },

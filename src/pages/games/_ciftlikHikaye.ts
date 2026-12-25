@@ -30,18 +30,18 @@ export const SAHNELER: Record<SahneId, Replik[]> = {
     { kim: "baykus", metin: "Hoş geldin! Burası Kelime Vadisi. Bu eski çiftlik artık senin.", metinEn: "Welcome! This is Word Valley. This old farm is yours now." },
     { kim: "baykus", metin: "Eskiden vadide her şeyin adı yüksek sesle söylenirdi. Sonra kelimeler unutuldu; renkler de onlarla birlikte soldu.", metinEn: "Long ago, people in the valley said the name of everything out loud. Then the words were forgotten, and the colors faded with them." },
     { kim: "baykus", metin: "Çayırı otlar ve taşlar sarmış, kümesin kapısı çivilenmiş. İstediğin yeri çapala, tohumunu ek ve sula.", metinEn: "Weeds and stones cover the farm, and the coop door is nailed shut. Dig any place you like, then plant your seed and water it." },
-    { kim: "baykus", metin: "Köprüden sonraki yol köye çıkar. Orada altı solgun anıt var. Doğru bildiğin her kelime bir yıldız olur; anıtları yıldızlar uyandırır.", metinEn: "The road after the bridge goes up to the village. There are six faded monuments there. Every word you know becomes a star, and stars wake up the monuments." },
+    { kim: "baykus", metin: "Köprüden sonraki yol köye çıkar. Orada altı solgun anıt var. Doğru bildiğin her harf bir yıldız olur; anıtları yıldızlar uyandırır.", metinEn: "The road after the bridge goes up to the village. There are six faded monuments there. Every letter you know becomes a star, and stars wake up the monuments." },
   ],
   koy: [
     { kim: "demirci", metin: "Hey! Yıllardır buraya çiftçi gelmemişti. Ben Demirci. Alet lazım olursa bana gel.", metinEn: "Hey! No farmer has come here for years. I am the Blacksmith. Come to me if you need a tool." },
     { kim: "manav", metin: "Ben Manav. Ürününü bana getir, sandıktan daha iyi fiyat veririm.", metinEn: "I am the Greengrocer. Bring me your crops, I pay a better price than the chest." },
     { kim: "asci", metin: "Pişirdiğini de bana getir! Ben Aşçı'yım.", metinEn: "Bring me your cooking too! I am the Cook." },
-    { kim: "demirci", metin: "Yoldaki anıtlara bak: eskiden pırıl pırıldı. İlki Meydan Çeşmesi. Onu onarırsan her sabah sana bir kelime yıldızı verir.", metinEn: "Look at the monuments on the road: they used to shine. The first one is the Square Fountain. If you fix it, it gives you a word star every morning." },
+    { kim: "demirci", metin: "Yoldaki anıtlara bak: eskiden pırıl pırıldı. İlki Meydan Çeşmesi. Onu onarırsan her sabah sana bir harf yıldızı verir.", metinEn: "Look at the monuments on the road: they used to shine. The first one is the Square Fountain. If you fix it, it gives you a letter star every morning." },
     { kim: "demirci", metin: "Kütükleri kesersen odun olur. Maden kuzeyde, ama kayaları kırmak için biraz güçlenmen lazım.", metinEn: "If you chop the logs, you get wood. The mine is in the north, but you need to get a little stronger to break the rocks." },
   ],
   "anit:cesme": [
     { kim: "baykus", metin: "Duyuyor musun? Su sesi! Meydan Çeşmesi uyandı.", metinEn: "Do you hear that? The sound of water! The Square Fountain woke up." },
-    { kim: "asci", metin: "Çeşme akıyor! Her sabah sana bir kelime yıldızı getirecek.", metinEn: "The fountain is flowing! It will bring you a word star every morning." },
+    { kim: "asci", metin: "Çeşme akıyor! Her sabah sana bir harf yıldızı getirecek.", metinEn: "The fountain is flowing! It will bring you a letter star every morning." },
     { kim: "baykus", metin: "Bir anıt tamam, beş anıt kaldı. Sıradaki Taş Kemer: taş ve bakır ister.", metinEn: "One monument is done, five are left. Next is the Stone Arch: it needs stone and copper." },
   ],
   "anit:kopru": [
@@ -117,7 +117,7 @@ export const DOST_SAHNELERI: Record<PitirId, Record<DostEsik, string[]>> = {
   },
   vizviz: {
     3: ["Vızz! Dost olduk. Kovanların artık her gün bal verecek.", "Üzüm getirirsen sana en tatlı dansımı yaparım."],
-    7: ["Arılar yön tarifini dans ederek verir, biliyor muydun?", "Ben de sana bir dans öğreteyim: doğru kelimeyi bulunca iki kere dön!"],
+    7: ["Arılar yön tarifini dans ederek verir, biliyor muydun?", "Ben de sana bir dans öğreteyim: doğru harfi bulunca iki kere dön!"],
     10: ["En iyi dostum! Kovandaki herkes seni tanıyor.", "Kovanların artık iki bal verecek. Çalışkan çiftçiye çalışkan arılar."],
   },
   kartopu: {
@@ -160,7 +160,7 @@ export const DOST_SAHNELERI_EN: Record<PitirId, Record<DostEsik, string[]>> = {
   },
   vizviz: {
     3: ["Bzzz! We are friends. Your beehives will give honey every day now.", "If you bring grapes, I will do my sweetest dance for you."],
-    7: ["Bees show the way with a dance, did you know?", "Let me teach you a dance too: when you find the right word, turn around two times!"],
+    7: ["Bees show the way with a dance, did you know?", "Let me teach you a dance too: when you find the right letter, turn around two times!"],
     10: ["My best friend! Everyone in the beehive knows you.", "Your beehives will give two jars of honey now. Busy bees for a busy farmer."],
   },
   kartopu: {

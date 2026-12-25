@@ -529,7 +529,7 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
   },
   {
     id: "elmaSoru", bolum: "D · Tarla ve bahçe", ikon: "🎯", ad: "Elma hasadı: düşerken soru",
-    gor: "Altın elmasız gün: yağmurun ortasında bir elma DÜŞERKEN sorulur. Yere yakın iki resimli tabla çıkar, elma tam ORTALARINA süzülür; doğru resmin tablasına geç — elma oraya kayar ve sepetine düşer (×3). Yanlışsa doğru tabla yeşil yanar, elma oraya iner. Soru elması düşerken öteki elmalar bekler. (Normal oyunda bunu soru temposu ayarlar; bu denemede ilk soru hep gelir.)",
+    gor: "Altın elmasız gün: yağmurun ortasında bir elma DÜŞERKEN sorulur. Yere yakın iki harfli tabla çıkar, elma tam ORTALARINA süzülür; doğru harfin tablasına geç — elma oraya kayar ve sepetine düşer (×3). Yanlışsa doğru tabla yeşil yanar, elma oraya iner. Soru elması düşerken öteki elmalar bekler. (Normal oyunda bunu soru temposu ayarlar; bu denemede ilk soru hep gelir.)",
     kur: (d) => {
       d.agacMeyve = {};
       const a = NOKTALAR.elmaAgaclari[0];
@@ -938,7 +938,7 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
   },
   {
     id: "hasatSoru", bolum: "🆕 Yeni · hasat sorusu", ikon: "🧺", ad: "Tarlada hasat sorusu",
-    gor: "Tarla olgun havuçla dolu. Bir saniye sonra üç ekinin üstünde resimli kart belirir, kelime sesle sorulur. Doğru resmin altındaki ekini topla → 3 ürün ve 🌟. Yanlışta 1 ürün (ceza yok), doğru kart yeşil yanar. Kartsız ekinler normal toplanır.",
+    gor: "Tarla olgun havuçla dolu. Bir saniye sonra üç ekinin üstünde harfli kart belirir, harf sesle sorulur. Doğru harfin altındaki ekini topla → 3 ürün ve 🌟. Yanlışta 1 ürün (ceza yok), doğru kart yeşil yanar. Kartsız ekinler normal toplanır.",
     kur: (d) => {
       // Serbest tarla: evin önündeki 24 kare olgun havuç (hasat sorusu `d.kareler`'deki olgunları tarar).
       const T = eveYakinTarla(d, 24);
@@ -959,7 +959,7 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
   },
   {
     id: "hayvanSoru", bolum: "🆕 Yeni · hasat sorusu", ikon: "🐔", ad: "Kümeste hayvan sorusu",
-    gor: "Kümeste yumurtası hazır 3 tavuk var. Bir saniye sonra tavukların başında resimli kart belirir, kelime sesle sorulur; kartlı tavuklar yerinde durur. Doğru resimli tavuğun yumurtasını topla → fazladan yumurta ve 🌟. Yanlışta normal yumurta (ceza yok), doğru kart yeşil yanar.",
+    gor: "Kümeste yumurtası hazır 3 tavuk var. Bir saniye sonra tavukların başında harfli kart belirir, harf sesle sorulur; kartlı tavuklar yerinde durur. Doğru harfli tavuğun yumurtasını topla → fazladan yumurta ve 🌟. Yanlışta normal yumurta (ceza yok), doğru kart yeşil yanar.",
     kur: (d) => {
       hayvanEkle(d, "tavuk", 3);
       for (const h of d.hayvanlar) h.urunHazir = h.tur === "tavuk";
@@ -1379,6 +1379,13 @@ export const GUNCELLEME_GORUNEN = 3;
 const CIFTLIK_AGAC_DENEME = { x: 22.5, z: 28.45 };
 export const GUNCELLEMELER: Guncelleme[] = [
   {
+    tur: 81, tarih: "25 Aralık 2026", baslik: "Soru açıkken harfler açıkta",
+    maddeler: [
+      { deneme: "elmaSoru", ad: "🎯 Elma sorusunda yazı kenarda", ne: "Elma düşerken sorulan sorunun yazısı harf kartlarını ve çocuğu örtmez." },
+      { deneme: "hasatSoru", ad: "📬 Haberler soruyu bekler", ne: "Harf kartları açıkken haber yazısı çıkmaz; soru kapanınca sırayla gelir, hiçbiri kaybolmaz." },
+    ],
+  },
+  {
     tur: 80, tarih: "25 Aralık 2026", baslik: "Dokunma, soru ve maden düzeltmeleri",
     maddeler: [
       { deneme: "hasatSoru", ad: "👆 Harf kartına dokun", ne: "Uzaktaki karta dokununca kart parlar, önündeki ekin toplanmaz. Seçili karta dokunmak toplar. Soru yazısı kartları örtmez." },
@@ -1776,7 +1783,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     maddeler: [
       { deneme: "anitBitti", ad: "🎬 Anıt sahnesi köyde oynuyor", ne: "Usta anıtı bitirince pencere açılmıyor: anıt ışıldarken o sahnede konuşan köylüler tezgâhından yürüyüp anıtın önüne geliyor, Bilge Baykuş gökten süzülüp anıta konuyor. Başlarında simge balonu, alttaki bantta sözleri; dokun: sıradaki, Geç: bitir. Sonunda köylüler tezgâhına yürüyor, baykuş uçup gidiyor." },
       { deneme: "kuleBitti", ad: "🗼 Bitiş sahnesi de köyde", ne: "Işık Kulesi bitince bitiş konuşması (Baykuş, Manav, Demirci) kulenin önünde oynuyor." },
-      { deneme: "anitBitti", ad: "⛲ Çeşmenin sözü düzeldi", ne: "Aşçı artık 'kaplıca doldu' demiyor: çeşmenin her sabah bir kelime yıldızı getirdiğini söylüyor (köye ilk girişte Demirci de öyle anlatıyor)." },
+      { deneme: "anitBitti", ad: "⛲ Çeşmenin sözü düzeldi", ne: "Aşçı artık 'kaplıca doldu' demiyor: çeşmenin her sabah bir harf yıldızı getirdiğini söylüyor (köye ilk girişte Demirci de öyle anlatıyor)." },
     ],
   },
   {
@@ -1790,7 +1797,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
   {
     tur: 33, tarih: "17 Kasım 2026", baslik: "Kümeste de soru: doğru resimli tavuğun yumurtası",
     maddeler: [
-      { deneme: "hayvanSoru", ad: "🐔 Hayvanların üstünde kart", ne: "Tarladaki hasat sorusunun aynısı hayvanlarda: ürünü hazır hayvanların başında resimli kart, kelime sesle sorulur. Doğru kartlı hayvanın ürününü toplayan fazladan ürün ve yıldız alır; yanlışta normal ürün, doğru kart yeşil yanar. Kartlı hayvanlar soru boyunca yerinde durur, öteki hayvanlar onlara yaklaşmaz." },
+      { deneme: "hayvanSoru", ad: "🐔 Hayvanların üstünde kart", ne: "Tarladaki hasat sorusunun aynısı hayvanlarda: ürünü hazır hayvanların başında harfli kart, harf sesle sorulur. Doğru kartlı hayvanın ürününü toplayan fazladan ürün ve yıldız alır; yanlışta normal ürün, doğru kart yeşil yanar. Kartlı hayvanlar soru boyunca yerinde durur, öteki hayvanlar onlara yaklaşmaz." },
     ],
   },
   {
@@ -1892,7 +1899,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
       { deneme: "usta", ad: "🔨 Anıtı usta onarır", ne: "Anıt artık bir dokunuşta onarılmıyor: bedeli verince usta gelir, iskele kurar ve günlerce çekiç vurur (çeşme 2 gün … Işık Kulesi 7 gün). Aynı anda tek anıt." },
       { deneme: "anitBitti", ad: "✨ Biten anıt ışıldar", ne: "Usta bitirince köye geldiğinde anıttan gökyüzüne ışık sütunu yükselir, konfeti patlar. Onarılan anıt daha uzun ve hep ışıklı kalır." },
       { deneme: "kuleBitti", ad: "🗼 Işık Kulesi gerçek bir kule", ne: "Son anıt bitince taş kule yükselir, tepesinden kalın bir ışık çıkar." },
-      { deneme: "anit", ad: "⛲ Çeşmenin yeni ödülü", ne: "Meydan Çeşmesi onarılınca her sabah bir kelime yıldızı gelir (eskiden kaplıcaya su getiriyordu)." },
+      { deneme: "anit", ad: "⛲ Çeşmenin yeni ödülü", ne: "Meydan Çeşmesi onarılınca her sabah bir harf yıldızı gelir (eskiden kaplıcaya su getiriyordu)." },
     ],
   },
   {
@@ -1984,7 +1991,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
   {
     tur: 8, tarih: "12 Kasım 2026", baslik: "Alet merdiveni ve seviye 13-20 açılımları",
     maddeler: [
-      { deneme: "atolye", ad: "🌟 Aletler yıldız ister", ne: "Kazma ve balta kademeleri altın ve cevherin yanında kelime yıldızı ister (bakır kazma 5, gümüş 10, altın 20). Alet bilgiyle büyür." },
+      { deneme: "atolye", ad: "🌟 Aletler yıldız ister", ne: "Kazma ve balta kademeleri altın ve cevherin yanında harf yıldızı ister (bakır kazma 5, gümüş 10, altın 20). Alet bilgiyle büyür." },
       { deneme: "atolye", ad: "🪜 Yeni kademeler", ne: "Gümüş balta (⭐13, kütükten 4 odun), altın balta (⭐15, 6 odun), kristal kazma (⭐17, on iki kat güç), hasat eldiveni (⭐18), yıldız madalyonu (⭐19)." },
       { deneme: "kumesOnar", ad: "🐔 Kümes ve ahırın üçüncü katı", ne: "⭐14 olunca kümes 12 tavuğa, ⭐16 olunca ahır 9 inek ve 9 koyuna çıkar (dükkân, Hayvan sekmesi). Seviye atlayınca neyin açıldığı yazar." },
     ],
@@ -1992,7 +1999,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
   {
     tur: 7, tarih: "12 Kasım 2026", baslik: "Tarlada hasat sorusu ve hızlı pişirme",
     maddeler: [
-      { deneme: "hasatSoru", ad: "🧺 Hasat sorusu", ne: "Tarlada 3 olgun ekinin üstünde resimli kart belirir, kelime sesle sorulur (pencere açılmaz). Doğru resmin altındaki ekini toplayan 3 ürün ve yıldız alır; yanlışta ceza yok." },
+      { deneme: "hasatSoru", ad: "🧺 Hasat sorusu", ne: "Tarlada 3 olgun ekinin üstünde harfli kart belirir, harf sesle sorulur (pencere açılmaz). Doğru harfin altındaki ekini toplayan 3 ürün ve yıldız alır; yanlışta ceza yok." },
       { deneme: "mutfak", ad: "⚡ Hızlı pişirme", ne: "Bir tarif ilk kez elle (malzemeler sırayla) pişirilir. Bir kez sırayı tutturunca o tarifte tek dokunuşluk ⚡ Hızlı açılır; ✨ Elle yine iki tane verir." },
     ],
   },
@@ -2016,11 +2023,11 @@ export const GUNCELLEMELER: Guncelleme[] = [
     ],
   },
   {
-    tur: 4, tarih: "12 Kasım 2026", baslik: "Odun, taş, kelime yıldızı ve Anıt Yolu",
+    tur: 4, tarih: "12 Kasım 2026", baslik: "Odun, taş, harf yıldızı ve Anıt Yolu",
     maddeler: [
       { deneme: "koyKutuk", ad: "🪓 Kütük kesmek", ne: "Köyde 10 kütük var; her biri günde bir kez kesilir, 2 odun verir (bakır baltayla 3) ve enerji ister." },
       { deneme: "magara1", ad: "🪨 Madenden taş", ne: "Madende kırılan her düz taş 1 taş verir (sağ üstte 🪨 sayacı artar)." },
-      { deneme: "elmaSoru", ad: "🌟 Kelime yıldızı", ne: "Bir kart o gün ilk kez doğru bilinince +1 🌟. Aynı kart aynı gün ikinci kez vermez; yanlış cevap yıldız götürmez." },
+      { deneme: "elmaSoru", ad: "🌟 Harf yıldızı", ne: "Bir kart o gün ilk kez doğru bilinince +1 🌟. Aynı kart aynı gün ikinci kez vermez; yanlış cevap yıldız götürmez." },
       { deneme: "anit", ad: "🗿 Anıt Yolu", ne: "Altı anıt sırayla onarılır; altın, malzeme ve yıldız ister. Her biri kalıcı bir şey açar." },
     ],
   },

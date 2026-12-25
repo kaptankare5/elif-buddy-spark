@@ -105,6 +105,8 @@ import {
 const MADEN_KART_Y = 1.75;
 /** Yerine konmuş soru kartının boyu (blok; `ol` ile çarpılır). Kamera odanın tamamını gösteriyor: kart taştan büyük. */
 const SORU_KART_BOY = 1.15;
+/** 🎯 Elma sorusunun tablasındaki kart: direkteki yeri (tablanın ortasına göre) ve boyu. */
+const TABLA_KART = { y: 2.4, z: -TABLA_YARICAP * 0.55, boy: 1.5, dogruBoy: 1.85 } as const;
 /** 👆 Dokunulan uzak soru kartının parlama süresi (sn; `soruKartiParla`). */
 const KART_PARLA_SN = 0.9;
 /** 🪚 Marangoz çiftlikte değilken (iş yok ya da gece) yeri: haritanın çok dışı (çarpışma, ses uzaklığı onu bulmaz). */
@@ -4439,11 +4441,19 @@ export class CiftlikSahne {
   soruKartiKutulari(): EkranKutusu[] {
     const el = this.renderer.domElement, tan = Math.tan((this.camera.fov * Math.PI) / 360), v = new THREE.Vector3();
     const out: EkranKutusu[] = [];
-    for (const k of this.madenKartlar) {
-      v.set(k.x, ZEMIN_Y + k.ky, k.z).applyMatrix4(this.camera.matrixWorldInverse);
+    const kartlar = [
+      ...this.madenKartlar.map((k) => ({ x: k.x, y: ZEMIN_Y + k.ky, z: k.z, boy: SORU_KART_BOY * 1.2 * k.ol })),
+      // 🎯 Elma sorusu: direkte asılı kart (doğru kart büyür: o boy) ve altındaki tabla (çocuk oraya dokunur, orada durur).
+      ...this.tablalar.flatMap((t) => [
+        { x: t.x, y: ZEMIN_Y + TABLA_KART.y, z: t.z + TABLA_KART.z, boy: TABLA_KART.dogruBoy },
+        { x: t.x, y: ZEMIN_Y + 0.5, z: t.z, boy: TABLA_YARICAP * 2 },
+      ]),
+    ];
+    for (const k of kartlar) {
+      v.set(k.x, k.y, k.z).applyMatrix4(this.camera.matrixWorldInverse);
       const uzak = -v.z;
       if (uzak <= 0.1) continue;
-      const px = el.clientHeight / (2 * uzak * tan), r = (SORU_KART_BOY * 1.2 * k.ol * px) / 2;
+      const px = el.clientHeight / (2 * uzak * tan), r = (k.boy * px) / 2;
       const x = el.clientWidth / 2 + v.x * px, y = el.clientHeight / 2 - v.y * px;
       out.push({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
     }
@@ -6004,8 +6014,8 @@ export class CiftlikSahne {
       const tex = yukle.load(resimler[i] ?? "");
       tex.colorSpace = THREE.SRGBColorSpace;
       const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false }));
-      kart.scale.setScalar(1.5);   // 🔍 1.05 idi: çiftlikte resim küçük kalıyordu (23 Kasım 2026)
-      kart.position.set(0, 2.4, -TABLA_YARICAP * 0.55);
+      kart.scale.setScalar(TABLA_KART.boy);   // 🔍 1.05 idi: çiftlikte resim küçük kalıyordu (23 Kasım 2026)
+      kart.position.set(0, TABLA_KART.y, TABLA_KART.z);
       kart.renderOrder = 3;
       g.add(disk, halka, direk, kart);
       g.scale.setScalar(0.001);
@@ -6062,8 +6072,8 @@ export class CiftlikSahne {
       t.g.scale.setScalar(Math.max(0.001, s));
       // Kart süzülür; açıkken halka nabız atar; doğru kart büyür.
       const sal = Math.sin(this.zaman * 2.2 + i * 1.7) * 0.06 * rz;
-      t.kart.position.y = 2.4 + sal;
-      t.kart.scale.setScalar(t.durum === "dogru" ? 1.85 : t.durum === "acik" ? 1.5 + 0.05 * Math.sin(this.zaman * 5 + i) : 1.5);
+      t.kart.position.y = TABLA_KART.y + sal;
+      t.kart.scale.setScalar(t.durum === "dogru" ? TABLA_KART.dogruBoy : t.durum === "acik" ? TABLA_KART.boy + 0.05 * Math.sin(this.zaman * 5 + i) : TABLA_KART.boy);
       const hm = t.halka.material as THREE.MeshBasicMaterial;
       if (t.durum === "acik") hm.opacity = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(this.zaman * 6 + i));
       // Çocuk tablanın üstündeyse disk hafif çöker (basıldığını hisseder).

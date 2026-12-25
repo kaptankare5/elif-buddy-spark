@@ -144,8 +144,8 @@ export const KOMSULAR: Record<KomsuId, { ikon: string; ad: string; adEn: string;
   },
   nine: {
     ikon: "🧕", ad: "Gülsüm Nine", adEn: "Granny Gülsüm", ev: { x0: KX(2), z0: KZ(8), x1: KX(2) + 2, z1: KZ(8) + 1 }, hediye: "🥕 1 havuç tohumu", hediyeEn: "🥕 1 carrot seed",
-    sozler: ["Hoş geldin yavrum. Bahçemden bir tohum al, toprağına ek.", "Eskiden bu vadide her şeyin adını yüksek sesle söylerdik.", "Doğru bildiğin her kelime bir yıldız olur; anıtları onlar uyandırır."],
-    sozlerEn: ["Welcome, my dear. Take a seed from my garden and plant it in your soil.", "Long ago in this valley, we said the name of everything out loud.", "Every word you know becomes a star; the stars wake up the monuments."],
+    sozler: ["Hoş geldin yavrum. Bahçemden bir tohum al, toprağına ek.", "Eskiden bu vadide her şeyin adını yüksek sesle söylerdik.", "Doğru bildiğin her harf bir yıldız olur; anıtları onlar uyandırır."],
+    sozlerEn: ["Welcome, my dear. Take a seed from my garden and plant it in your soil.", "Long ago in this valley, we said the name of everything out loud.", "Every letter you know becomes a star; the stars wake up the monuments."],
   },
   balikci: {
     ikon: "🎣", ad: "Balıkçı Deniz", adEn: "Fisher Deniz", ev: { x0: KX(2), z0: KZ(14), x1: KX(2) + 2, z1: KZ(14) + 1 }, hediye: "🪙 5 altın", hediyeEn: "🪙 5 gold",
@@ -153,9 +153,9 @@ export const KOMSULAR: Record<KomsuId, { ikon: string; ad: string; adEn: string;
     sozlerEn: ["Hello! At the pond you need to be patient. Take this for the road.", "On a rainy day, you catch more fish. Remember that.", "Did you go to the pond in the east of the village? It is just below the museum."],
   },
   ogretmen: {
-    ikon: "📚", ad: "Öğretmen Ayla", adEn: "Teacher Ayla", ev: { x0: KX(6), z0: KZ(8), x1: KX(6) + 2, z1: KZ(8) + 1 }, hediye: "🌟 1 kelime yıldızı", hediyeEn: "🌟 1 word star",
-    sozler: ["Hoş geldin! Bugün yeni bir kelime öğrendin mi? Al, bu yıldız senin.", "Bir kelimeyi her gün bir kez doğru bilmek, bir günde on kez bilmekten iyidir.", "Anıtlar yıldız ister. Yıldız da doğru bilinen kelimelerden gelir."],
-    sozlerEn: ["Welcome! Did you learn a new word today? Here, this star is yours.", "Knowing a word right once every day is better than ten times in one day.", "The monuments need stars. And stars come from the words you know."],
+    ikon: "📚", ad: "Öğretmen Ayla", adEn: "Teacher Ayla", ev: { x0: KX(6), z0: KZ(8), x1: KX(6) + 2, z1: KZ(8) + 1 }, hediye: "🌟 1 harf yıldızı", hediyeEn: "🌟 1 letter star",
+    sozler: ["Hoş geldin! Bugün yeni bir harf öğrendin mi? Al, bu yıldız senin.", "Bir harfi her gün bir kez doğru bilmek, bir günde on kez bilmekten iyidir.", "Anıtlar yıldız ister. Yıldız da doğru bilinen harflerden gelir."],
+    sozlerEn: ["Welcome! Did you learn a new letter today? Here, this star is yours.", "Knowing a letter right once every day is better than ten times in one day.", "The monuments need stars. And stars come from the letters you know."],
   },
   coban: {
     ikon: "🐑", ad: "Çoban Kerem", adEn: "Shepherd Kerem", ev: { x0: KX(6), z0: KZ(14), x1: KX(6) + 2, z1: KZ(14) + 1 }, hediye: "🥚 1 yumurta", hediyeEn: "🥚 1 egg",

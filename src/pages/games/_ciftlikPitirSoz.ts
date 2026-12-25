@@ -14,7 +14,7 @@ export const PITIR_SOZLERI: Record<PitirId, { misafir: PitirSoz[]; dost: PitirSo
   damla: {
     misafir: [
       { tr: "Şıp! Merhaba. Ben Damla. Bu tarla susamış mı?", en: "Drip! Hello. I am Damla. Is this field thirsty?" },
-      { tr: "Doğru kelimeyi bil, seninle dost olalım.", en: "Know the right word, and we can be friends." },
+      { tr: "Doğru harfi bil, seninle dost olalım.", en: "Know the right letter, and we can be friends." },
     ],
     dost: [
       { tr: "Bu sabah ekinleri suladım. Şıp şıp!", en: "This morning I watered the crops. Drip drip!" },
@@ -52,7 +52,7 @@ export const PITIR_SOZLERI: Record<PitirId, { misafir: PitirSoz[]; dost: PitirSo
     dost: [
       { tr: "Bugün bir ekini parıl parıl yaptım!", en: "Today I made a crop sparkly!" },
       { tr: "Domates kırmızı ve parlak. Çok güzel!", en: "Tomatoes are red and shiny. So nice!" },
-      { tr: "Bir kelime öğrenince gözlerin parlıyor.", en: "Your eyes shine when you learn a word." },
+      { tr: "Bir harf öğrenince gözlerin parlıyor.", en: "Your eyes shine when you learn a letter." },
     ],
   },
   kipir: {

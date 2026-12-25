@@ -159,6 +159,7 @@ import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dost
 import { PencereKabugu } from "./_ciftlikPencere";
 import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta, seciliKart, kartDokunusu, kartaDokunulurMu } from "./_ciftlikHasatSoru";
 import { bantBedeli, bantKaymasi, bantYeriSec, type BantYeri } from "./_ciftlikBantYeri";
+import { siradanAl, sirayaKoy, type BekleyenBildirim } from "./_ciftlikBildirim";
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
 import { kovanSoruAdaylari, kovanSoruBitmeli, kovanToplamaKarari, oncelikliKovan } from "./_ciftlikKovanSoru";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -919,7 +920,7 @@ function CiftlikOyunu() {
   const binisDegistirRef = useRef<() => void>(() => {});
   const [, yenile] = useState(0);
   const tazele = useCallback(() => yenile((n) => n + 1), []);
-  /** 🌟 Kelime yıldızı: kart bugün İLK KEZ doğru bilindiyse 1 yıldız (`_ciftlikKaynak.ts`). */
+  /** 🌟 Harf yıldızı: kart bugün İLK KEZ doğru bilindiyse 1 yıldız (`_ciftlikKaynak.ts`). */
   const yildizVer = useCallback((kartId: string) => {
     const d = durumRef.current, s = sahneRef.current;
     if (!yildizKazan(d, kartId)) return;
@@ -1128,25 +1129,18 @@ function CiftlikOyunu() {
   }, [setModal]);
 
   // ---- küçük geri bildirimler ------------------------------------------------
-  /** 🎬 Ara sahne sürerken (ve kapanış ekranı açıkken) bekleyen bildirimler: sahneyi örtmez, kaybolmaz, bitince çıkar. */
-  const bekleyenBildirimRef = useRef<Array<{ ikon: string; metin: string }>>([]);
+  /** 📬 Ara sahne sürerken, kapanış ekranında ve kartlı soru açıkken bekleyen bildirimler: örtmez, kaybolmaz, bitince sırayla çıkar (`_ciftlikBildirim.ts`). */
+  const bekleyenBildirimRef = useRef<BekleyenBildirim[]>([]);
   const bildirimBeklet = useCallback((ikon: string, metin: string) => {
-    const l = bekleyenBildirimRef.current;
-    if (!l.some((x) => x.metin === metin)) bekleyenBildirimRef.current = [...l.slice(-2), { ikon, metin }];
+    bekleyenBildirimRef.current = sirayaKoy(bekleyenBildirimRef.current, { ikon, metin });
   }, []);
   const bildir = useCallback((ikon: string, metin: string) => {
-    if (gosteriRef.current?.araSahne) { bildirimBeklet(ikon, metin); return; }
+    if (gosteriRef.current?.araSahne || madenSoruRef.current || tablaRef.current) { bildirimBeklet(ikon, metin); return; }
     const id = ++ucanNo.current;
     // Aynı pankart ekrandayken yenisi eklenmez (art arda basınca üç kopya üst üste biniyordu).
     setBildirimler((b) => (b.some((x) => x.metin === metin) ? b : [...b.slice(-2), { id, ikon, metin }]));
     setTimeout(() => setBildirimler((b) => b.filter((x) => x.id !== id)), 2800);
   }, [bildirimBeklet]);
-  useEffect(() => {
-    if (araSahne || modal || !bekleyenBildirimRef.current.length) return;
-    const l = bekleyenBildirimRef.current;
-    bekleyenBildirimRef.current = [];
-    for (const b of l) bildir(b.ikon, b.metin);
-  }, [araSahne, modal, bildir]);
   const ucur = useCallback((x: number, y: number, z: number, metin: string, renk?: string) => {
     const s = sahneRef.current;
     if (!s) return;
@@ -2053,11 +2047,10 @@ function CiftlikOyunu() {
   } : null), []);
   /** 📐 Soru bandı kartları örtmez: kartların ekrandaki yerine göre asıl yerinde ya da karşı tarafta durur (`_ciftlikBantYeri.ts`). */
   const bantElRef = useRef<HTMLDivElement>(null);
-  const bildirimElRef = useRef<HTMLDivElement>(null);
   const bantRef = useRef<{ el: HTMLElement; yer: BantYeri; t: number } | null>(null);
   const bantYerlestir = useCallback(() => {
-    const el = bantElRef.current, ic = el?.firstElementChild as HTMLElement | null | undefined, s = sahneRef.current, bil = bildirimElRef.current;
-    if (!el || !ic || !s) { bantRef.current = null; if (bil) bil.style.top = ""; return; }
+    const el = bantElRef.current, ic = el?.firstElementChild as HTMLElement | null | undefined, s = sahneRef.current;
+    if (!el || !ic || !s) { bantRef.current = null; return; }
     const kok = s.renderer.domElement.getBoundingClientRect(), en = kok.width, boy = kok.height;
     // İki yerin kutusu da ölçülür (yer CSS'te; iç kutunun giriş animasyonu `offset*` ölçüsüne karışmaz). Arada çizim olmaz.
     const kutu = (yer: BantYeri) => {
@@ -2077,14 +2070,20 @@ function CiftlikOyunu() {
     if (!b || b.yer !== yer) bantRef.current = { el, yer, t: simdi };
     el.dataset.yer = yer;
     if (yer === "karsi" && kay) el.style.transform = `translateX(${kay}px)`;
-    // Bant bildirimlerin yerine geldiyse bildirimler bandın ALTINA iner (altında kalıp okunmaz olmasın).
-    if (bil) {
-      bil.style.top = "";
-      const k = yer === "karsi" ? karsi : asil, ust = bil.getBoundingClientRect().top - kok.top;
-      if (k.y0 < ust + 44 && k.y1 > ust) bil.style.top = `${Math.round(k.y1 + 6)}px`;
-    }
   }, []);
-  useLayoutEffect(() => { bantYerlestir(); }, [madenHud, bantYerlestir]);
+  useLayoutEffect(() => { bantYerlestir(); }, [madenHud, tablaHud, bantYerlestir]);
+  // 📬 Kartlı soru açılınca ekrandaki bildirimler çekilir (kartları örtüyordu); soru kapanınca sırayla çıkar.
+  const kartliSoru = !!madenHud || !!tablaHud;
+  useLayoutEffect(() => {
+    if (kartliSoru) setBildirimler((b) => { for (const x of b) bildirimBeklet(x.ikon, x.metin); return b.length ? [] : b; });
+  }, [kartliSoru, bildirimBeklet]);
+  useEffect(() => {
+    if (araSahne || modal || kartliSoru) return;
+    const { cikan, kalan } = siradanAl(bekleyenBildirimRef.current, bildirimler.length);
+    if (!cikan.length) return;
+    bekleyenBildirimRef.current = kalan;
+    for (const b of cikan) bildir(b.ikon, b.metin);
+  }, [araSahne, modal, kartliSoru, bildirimler.length, bildir]);
   const madenSesi = useCallback((m: MadenSoru) => {
     const no = ++m.sesNo;
     m.sesBitis = null;
@@ -7056,7 +7055,7 @@ function CiftlikOyunu() {
       {canHud?.vurus && !modal && !soru ? <div key={`kenar-${canHud.vurus}`} aria-hidden className="ciftlik-kenar-parla pointer-events-none absolute inset-0" /> : null}
 
       {/* Bildirimler */}
-      <div ref={bildirimElRef} className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
+      <div className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
         {bildirimler.map((b) => (
           <div key={b.id} className="ciftlik-bildirim max-w-md rounded-2xl bg-white/95 px-3 py-2 text-center text-sm font-extrabold text-foreground shadow-elegant">
             <span className="mr-1 text-lg">{b.ikon}</span>{b.metin}
@@ -7289,52 +7288,50 @@ function CiftlikOyunu() {
         </div>
       )}
 
-      {/* 🎯 Tabla sorusu şeridi (düşerken soru): ad YAZILMAZ — 🔊 tekrar + "doğru resmin tablasına geç". Oyun durmaz. */}
-      {tablaHud && !soru && !modal && (
-        <div className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3">
-          <div className={cn(
-            "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
-            tablaHud.bitti ? (tablaHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-amber-200 bg-gradient-to-b from-amber-50 to-yellow-100",
-          )}>
-            {!tablaHud.bitti && (
-              <button onClick={tablaTekrar} aria-label={t3(M3.soruyuTekrar, lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-amber-700 shadow-soft active:scale-90">
-                <Volume2 className="h-6 w-6" />
-              </button>
-            )}
-            <span className="text-base font-extrabold text-amber-900">
-              {tablaHud.bitti
-                ? t3(tablaHud.dogru ? S3.tablaDogru(!!tablaHud.altin, meyveAdi(tablaHud.meyve), meyveAdiEn(tablaHud.meyve)) : S3.tablaYanlis(meyveAdi(tablaHud.meyve), meyveAdiEn(tablaHud.meyve)), lang)
-                : t3(tablaHud.acik ? M3.tablaGec : M3.dinleNokta, lang)}
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* 📐 Yatay ekranda bant ALTTA, alet kutusunun üstünde durur: üstteyken ekinlerin ve hayvanların başındaki resimli
           kartları örtüyordu (canlı kontrol, 19 Aralık 2026). Yatay TELEFONDA da (≤ 460 px: HUD küçülür, kutu alçalır): orada
           bant kartların ve çocuğun tam üstündeydi (gözle kontrol, 22 Aralık 2026). Dikey ekranda üstte. Bu ASIL yeridir; kartları
-          orada örtüyorsa (`bantYerlestir`) karşı tarafa geçer: `data-yer="karsi"` (yatayda üst sıranın altı, dikeyde alt düğmelerin üstü). */}
-      {madenHud && !soru && !modal && (
+          orada örtüyorsa (`bantYerlestir`) karşı tarafa geçer: `data-yer="karsi"` (yatayda üst sıranın altı, dikeyde alt düğmelerin üstü).
+          🎯 Elma sorusu da (düşerken soru; oyun durmaz) AYNI kabı kullanır: kendi sabit bandı harf kartlarını örtüyordu (25 Aralık 2026). */}
+      {kartliSoru && !soru && !modal && (
         <div ref={bantElRef} data-soru-bandi="" className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3 [@media(orientation:landscape)_and_(min-height:461px)]:bottom-[7.5rem] [@media(orientation:landscape)_and_(max-height:460px)]:bottom-[3.75rem] landscape:top-auto data-[yer=karsi]:portrait:!bottom-[8.5rem] data-[yer=karsi]:portrait:!top-auto data-[yer=karsi]:landscape:!bottom-auto data-[yer=karsi]:[@media(orientation:landscape)_and_(min-height:461px)]:!top-[5.5rem] data-[yer=karsi]:[@media(orientation:landscape)_and_(max-height:460px)]:!top-[2.75rem]">
-          <div className={cn(
-            "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
-            madenHud.bitti ? (madenHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-sky-200 bg-gradient-to-b from-sky-50 to-indigo-100",
-          )} data-test="maden-soru">
-            {!madenHud.bitti && (
-              <button onClick={madenTekrar} aria-label={t3(M3.soruyuTekrar, lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-indigo-700 shadow-soft active:scale-90">
-                <Volume2 className="h-6 w-6" />
-              </button>
-            )}
-            <span className="text-base font-extrabold text-indigo-950">
-              {madenHud.kostebek
-                ? t3(madenHud.bitti ? (madenHud.dogru ? M3.kostebekDogru : M3.kostebekYesil) : madenHud.acik ? M3.kostebekAcik : M3.dinleNokta, lang)
-                : madenHud.bitti
-                ? t3(madenHud.tarla ? (madenHud.dogru ? M3.madenTarlaDogru : M3.madenKartYesil)
-                  : madenHud.hayvan || madenHud.kovan ? (madenHud.dogru ? M3.madenHayvanDogru : M3.madenKartYesil)
-                  : madenHud.dogru ? M3.madenDogru : madenHud.dogru === false ? M3.madenTasYesil : M3.madenTasBuydu, lang)
-                : t3(madenHud.acik ? (madenHud.tarla ? M3.madenTarlaAcik : madenHud.hayvan ? M3.madenHayvanAcik : madenHud.kovan ? M3.madenKovanAcik : madenHud.dovus ? M3.madenDovusAcik : M3.madenAcik) : M3.dinleNokta, lang)}
-            </span>
-          </div>
+          {tablaHud ? (
+            <div key="tabla" className={cn(
+              "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
+              tablaHud.bitti ? (tablaHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-amber-200 bg-gradient-to-b from-amber-50 to-yellow-100",
+            )} data-test="tabla-soru">
+              {!tablaHud.bitti && (
+                <button onClick={tablaTekrar} aria-label={t3(M3.soruyuTekrar, lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-amber-700 shadow-soft active:scale-90">
+                  <Volume2 className="h-6 w-6" />
+                </button>
+              )}
+              <span className="text-base font-extrabold text-amber-900">
+                {tablaHud.bitti
+                  ? t3(tablaHud.dogru ? S3.tablaDogru(!!tablaHud.altin, meyveAdi(tablaHud.meyve), meyveAdiEn(tablaHud.meyve)) : S3.tablaYanlis(meyveAdi(tablaHud.meyve), meyveAdiEn(tablaHud.meyve)), lang)
+                  : t3(tablaHud.acik ? M3.tablaGec : M3.dinleNokta, lang)}
+              </span>
+            </div>
+          ) : madenHud && (
+            <div key="maden" className={cn(
+              "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
+              madenHud.bitti ? (madenHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-sky-200 bg-gradient-to-b from-sky-50 to-indigo-100",
+            )} data-test="maden-soru">
+              {!madenHud.bitti && (
+                <button onClick={madenTekrar} aria-label={t3(M3.soruyuTekrar, lang)} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-indigo-700 shadow-soft active:scale-90">
+                  <Volume2 className="h-6 w-6" />
+                </button>
+              )}
+              <span className="text-base font-extrabold text-indigo-950">
+                {madenHud.kostebek
+                  ? t3(madenHud.bitti ? (madenHud.dogru ? M3.kostebekDogru : M3.kostebekYesil) : madenHud.acik ? M3.kostebekAcik : M3.dinleNokta, lang)
+                  : madenHud.bitti
+                  ? t3(madenHud.tarla ? (madenHud.dogru ? M3.madenTarlaDogru : M3.madenKartYesil)
+                    : madenHud.hayvan || madenHud.kovan ? (madenHud.dogru ? M3.madenHayvanDogru : M3.madenKartYesil)
+                    : madenHud.dogru ? M3.madenDogru : madenHud.dogru === false ? M3.madenTasYesil : M3.madenTasBuydu, lang)
+                  : t3(madenHud.acik ? (madenHud.tarla ? M3.madenTarlaAcik : madenHud.hayvan ? M3.madenHayvanAcik : madenHud.kovan ? M3.madenKovanAcik : madenHud.dovus ? M3.madenDovusAcik : M3.madenAcik) : M3.dinleNokta, lang)}
+              </span>
+            </div>
+          )}
         </div>
       )}
 

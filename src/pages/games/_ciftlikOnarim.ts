@@ -24,7 +24,7 @@ export interface Onarim {
   odulEn: string;
 }
 export const ONARIMLAR: Onarim[] = [
-  { id: "cesme", ikon: "⛲", ad: "Meydan Çeşmesi", adEn: "Square Fountain", renk: "#4fc3f7", altin: 500, bedel: { yildiz: 8 }, urun: { id: "havuc", adet: 10 }, odul: "Çeşme akar: her sabah bir kelime yıldızı gelir", odulEn: "The fountain flows: a word star comes every morning" },
+  { id: "cesme", ikon: "⛲", ad: "Meydan Çeşmesi", adEn: "Square Fountain", renk: "#4fc3f7", altin: 500, bedel: { yildiz: 8 }, urun: { id: "havuc", adet: 10 }, odul: "Çeşme akar: her sabah bir harf yıldızı gelir", odulEn: "The fountain flows: a letter star comes every morning" },
   { id: "kopru", ikon: "🌉", ad: "Taş Kemer", adEn: "Stone Arch", renk: "#ffb74d", altin: 1500, bedel: { tas: 40, bakir: 12, yildiz: 15 }, odul: "Madenci cevher ve kristale %25 fazla öder", odulEn: "The Miner pays 25% more for ore and crystals" },
   { id: "fener", ikon: "🏮", ad: "Yol Feneri", adEn: "Road Lamp", renk: "#fff176", altin: 4000, bedel: { odun: 80, mavi: 8, yildiz: 25 }, odul: "En çok enerjin kalıcı +10", odulEn: "Your top energy goes up by 10 forever" },
   { id: "orman", ikon: "🌲", ad: "Orman Kapısı", adEn: "Forest Gate", renk: "#81c784", altin: 9000, bedel: { odun: 120, gumus: 20, yildiz: 40 }, odul: "Her kütükten iki kat odun", odulEn: "Two times more wood from every log" },

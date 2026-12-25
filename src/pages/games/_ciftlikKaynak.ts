@@ -22,7 +22,7 @@ export const KAYNAK_SIRASI: KaynakId[] = ["odun", "tas", "yildiz"];
 export const KAYNAKLAR: Record<KaynakId, { ikon: string; ad: string; adEn: string }> = {
   odun: { ikon: "🪵", ad: "Odun", adEn: "Wood" },
   tas: { ikon: "🪨", ad: "Taş", adEn: "Stone" },
-  yildiz: { ikon: "🌟", ad: "Kelime yıldızı", adEn: "Word star" },
+  yildiz: { ikon: "🌟", ad: "Harf yıldızı", adEn: "Letter star" },
 };
 
 export interface KaynakDurum {
