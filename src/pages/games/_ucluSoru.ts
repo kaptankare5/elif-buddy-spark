@@ -165,21 +165,44 @@ export function planTahtaDisi(plan: SoruPlani, tahta: readonly ContentItem[]): b
   return plan.secenekler.every((o) => !idler.has(o.id) && !yuzler.has(o.emoji ?? ""));
 }
 
+/** Kartın konusu: çeldiriciler aynı konudan seçilir (`distractorKey`). */
+const konuOf = (it: ContentItem): string => it.distractorKey ?? "";
+
+/**
+ * TAHTA DIŞI sorunun şıkları. Çeldiriciler hedefin KONUSUNDAN; önce GÖRÜLMÜŞ olanlar, yetmezse görülmemişler. ⚠️ En az bir
+ * görülmüş çeldirici şart: hepsi hiç görülmemişse çocuk harfi bilmeden "tanıdığını" seçerek bulur. Yoksa null.
+ */
+function disariSecenekler(g: SoruPlaniGirdisi, hedef: ContentItem, disari: readonly ContentItem[], k: number): ContentItem[] | null {
+  const obur = disari.filter((x) => x.id !== hedef.id), konudan = obur.filter((x) => konuOf(x) === konuOf(hedef));
+  const taban = konudan.length ? konudan : obur, tanidik = taban.filter(g.goruldu), yeni = taban.filter((x) => !g.goruldu(x));
+  const secilen: ContentItem[] = [hedef];
+  for (const pool of [tanidik, yeni]) {
+    if (!pool.length || secilen.length >= k) continue;
+    for (const c of g.yanlisSec(pool, hedef, k - secilen.length)) {
+      if (secilen.length < k && pool.includes(c) && !secilen.some((s) => s.id === c.id || (s.emoji ?? "") === (c.emoji ?? ""))) secilen.push(c);
+    }
+    if (secilen.length < 2) return null;
+  }
+  return secilen.length >= 2 ? g.karistir(secilen) : null;
+}
+
 const sikSiniri = (n: number) => Math.min(Math.max(2, n), 4);
 
 /**
- * Bir sorunun planı. HEDEF görülmüş bir TAHTA DIŞI öğedir; çeldiriciler tahta dışından (görülmüşler
- * şıklara yetmiyorsa görülmemişler de). Kurulamazsa (görülmüş tahta dışı yok ya da hiç çeldirici
- * yok) `tahtayaDus` açıksa tahtadaki türlerden sorulur (`tahtaDisi:false`), kapalıysa null.
+ * Bir sorunun planı. HEDEF görülmüş bir TAHTA DIŞI öğedir; çeldiriciler `disariSecenekler`den. Kurulamazsa (tanıdık
+ * çeldiricisi olan görülmüş kart yok) `tahtayaDus` açıksa tahtadaki türlerden sorulur (`tahtaDisi:false`), kapalıysa null.
  */
 export function soruPlaniKur(g: SoruPlaniGirdisi): SoruPlani | null {
   const disari = tahtaDisiHavuz(g.havuz, g.tahta, () => false, 1) ?? [];
-  const gorulen = disari.filter(g.goruldu);
+  // Yalnız yanında tanıdık bir çeldirici bulunabilen görülmüş kartlar sorulabilir.
+  const gorulen = disari.filter((x) => {
+    if (!g.goruldu(x)) return false;
+    const obur = disari.filter((y) => y !== x), konudan = obur.filter((y) => konuOf(y) === konuOf(x));
+    return (konudan.length ? konudan : obur).some(g.goruldu);
+  });
   if (gorulen.length) {
     const hedef = g.hedefSec(gorulen) ?? gorulen[0];
-    const k = sikSiniri(g.sikSayisi(hedef));
-    const pool = gorulen.length >= k ? gorulen : disari;
-    const s = secenekleriKur(g, hedef, pool, k);
+    const s = disariSecenekler(g, hedef, disari, sikSiniri(g.sikSayisi(hedef)));
     if (s) return { hedef, secenekler: s, tahtaDisi: true };
   }
   if (g.tahtayaDus === false || g.tahta.length < 2) return null;

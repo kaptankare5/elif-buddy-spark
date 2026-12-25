@@ -1096,7 +1096,7 @@ export class UcluMotor {
    * Bonus soruyu tahtada kur: her tür için bir sıradan, hazır şeker seçer (birbirinden olabildiğince
    * uzak). Bir tür tahtada yoksa null (soru sorulmaz). Seçilenler soru boyunca kilitlenir.
    */
-  soruKur(turler: number[], cevap: (i: number) => void): Hucre[] | null {
+  soruKur(turler: number[], cevap: (i: number) => void, bekle = 0): Hucre[] | null {
     if (this.soru) return null;
     const secilen: Hucre[] = [];
     for (const tur of turler) {
@@ -1111,7 +1111,7 @@ export class UcluMotor {
       secilen.push(en);
     }
     for (const [r, c] of secilen) this.grid[r][c]!.kilit++;
-    this.soru = { hucreler: secilen, acik: false, sonuc: null, cevap, yuzler: null, bekle: 0, acikSaat: 0, yanki: null };
+    this.soru = { hucreler: secilen, acik: false, sonuc: null, cevap, yuzler: null, bekle, acikSaat: 0, yanki: null };
     this.kilitli = true; this.secili = null; this.ipucu = null; this.soruBekliyor = false;
     return secilen;
   }

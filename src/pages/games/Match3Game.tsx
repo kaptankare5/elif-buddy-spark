@@ -310,7 +310,7 @@ const Match3Game = () => {
     }
     const { hedef, secenekler } = yedekPlan.current;
     const turler = secenekler.map((o) => turlarRef.current.indexOf(o));
-    const hucreler = m.soruKur(turler, (i) => cevaplaRef.current(i));
+    const hucreler = m.soruKur(turler, (i) => cevaplaRef.current(i), ACILIS_BEKLE_SN);
     if (!hucreler) return false;   // bir seçenek tahtada hazır değil: soru sorulmaz (plan saklı)
     yedekPlan.current = null;
     soruSoruldu();
@@ -422,7 +422,10 @@ const Match3Game = () => {
    */
   zamanAsimiRef.current = (q: Sinav, j: number) => {
     oturum.zamanla(() => {
-      if (!oturum.gecerli(j) || sinavRef.current !== q || q.secilen) return;
+      // ⚠️ `ac` ekrana KOPYA yazar (`setSinav({ ...q })`): nesne karşılaştırması hiç tutmuyor, soru hiç kapanmıyordu. Açılış
+      // anı da aynı olmalı: aynı harf kısa sürede yeniden sorulursa eski sayaç yeni soruyu kapatmasın.
+      const acikSoru = sinavRef.current;
+      if (!oturum.gecerli(j) || !soruAyniMi(acikSoru, q) || acikSoru?.acikAt !== q.acikAt) return;
       soruZamanAsimi();
       olc("soru_zaman_asimi", { bilinen: q.bilinen });
       sinavKapat();
