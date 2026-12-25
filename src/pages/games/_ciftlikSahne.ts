@@ -49,6 +49,7 @@ import {
   binaKareleri, binaBahcesindeMi, binaCitGirisi, binaCitKareleri, binaCitiCiziliMi, binaGirisOnu, binaKurulumda, binaOnSeridi, binaUstaYeri, binaYapimKalan, binaYerAlani, binaYerKademesi, yerelAlan, yerelNokta, yonAcisi, yonOku, kuruluYapilar, yapiKareleri, yapiOnKareleri,
   type BinaKaydi, type BinaTur, type BinaYon,
 } from "./_ciftlikBina";
+import { kartBoySiniri } from "./_ciftlikKartKoru";
 import { PERDE, perdeUniformlari, perdeTak, perdeGuncelle, siluetEkle, siluetGoster, tabelaHudGorunurlugu, type PerdeUniform, type EkranKutusu } from "./_ciftlikGorunurluk";
 import {
   BL, D, H, W, ZEMIN_Y, blokAl, caprazMi, citMi, delikliMi, aoMi, opakMi, evBloklari,
@@ -79,7 +80,7 @@ import { MagaraCizim } from "./_ciftlikMagaraCizim";
 import { TASCIK, TASCIK_OLCEK, KALP, tascikOlcegi, type TascikTuru } from "./_ciftlikZipla";
 import { acilisVarMi, KOY_FENERI } from "./_ciftlikSepet";
 import { YAYLA, YAYLA_BAS, CAYIR_Z, yolHucre, yolYurunur, huyOf, kurtDevriyeYeri, koyunHedefi, koyunYuru, comarSec, yaylaGecer, IZ_ADIM, IZ_AZAMI, IZ_ARALIK, type Yol, type Huy } from "./_ciftlikCoban";
-import { elmaSoruluMu, TABLA_YARICAP, TABLA_LEVHA, tablaLevhalari, kotuMu, YAGMUR_AYAR, SERIT, SORU_SUZ_KAT, SORU_SUZ_Y_MIN, soruHedefi, tablaIcinde, ELMA_SUZ_Y, ELMA_POP_SN, POP_SN, BAHCE_DEV_OLCEK, bahceSuzY, kargaYeni, kargaAdim, kargaUcur, kargaYerdeMi, KARGA, type KargaBeyin, type DusenElma } from "./_ciftlikBahce";
+import { elmaSoruluMu, TABLA_YARICAP, TABLA_LEVHA, tablaLevhalari, tablaKamerasi, kotuMu, YAGMUR_AYAR, SERIT, SORU_SUZ_KAT, SORU_SUZ_Y_MIN, soruHedefi, tablaIcinde, ELMA_SUZ_Y, ELMA_POP_SN, POP_SN, BAHCE_DEV_OLCEK, bahceSuzY, kargaYeni, kargaAdim, kargaUcur, kargaYerdeMi, KARGA, type KargaBeyin, type DusenElma } from "./_ciftlikBahce";
 import { TEZGAHLAR, PARKUR, SENLIK_DIREKLERI, KARDAN, KARDAN_KAIDE_Y, KARDAN_KAIDE_YARI, LABIRENT, kardanAltlar, lix, type Labirent } from "./_ciftlikSenlik";
 import {
   GOLGE, GOLGE_GIRIS, KORU, KORU_GIRIS, KORU_PINAR, golgeGecer, gix, golgeAdim, fenerVurur, isikVer, yeniGolgecik, uyariSuresi,
@@ -105,6 +106,10 @@ import {
 const MADEN_KART_Y = 1.75;
 /** Yerine konmuş soru kartının boyu (blok; `ol` ile çarpılır). Kamera odanın tamamını gösteriyor: kart taştan büyük. */
 const SORU_KART_BOY = 1.15;
+/** 🪧 Soru kartları sahnede EN SON çizilir (simge, ok ve tabelalar 20-22): harfin ve noktasının üstüne hiçbir şey binmez. */
+const KART_SIRASI = 30;
+/** Ses bitene dek kart SÖNÜK ama saydam değil: arkasındaki parıltı ve taş harfin içinden görünüp nokta sanılmasın. */
+const KART_KAPALI = 0xc8c8c8;
 /** 🎯 Elma sorusunun tablasındaki kart: direkteki yeri (tablanın ortasına göre) ve boyu. */
 const TABLA_KART = { y: 1.9, boy: TABLA_LEVHA.boy, dogruBoy: 1.65 } as const;
 /** 👆 Dokunulan uzak soru kartının parlama süresi (sn; `soruKartiParla`). */
@@ -3415,7 +3420,8 @@ export class CiftlikSahne {
    * (kilit dışında) çizik: NEYİN eksik olduğunu gösterir (boş tohum, boş kova). `bekle`: soluk. Yazı yok.
    */
   hedefSimge(h: { ikon: string; durum: HedefDurum; x: number; y: number; z: number } | null) {
-    if (!h) { if (this.hedefSimgeSp) this.hedefSimgeSp.visible = false; return; }
+    // 🪧 Kartlı soruda simge yok: seçili kartın tam üstüne düşüp harfin noktasını örtüyordu (seçimi kartın büyümesi ve halkası gösterir).
+    if (!h || this.kartliSoruVar()) { if (this.hedefSimgeSp) this.hedefSimgeSp.visible = false; return; }
     const anahtar = `${h.durum}:${h.ikon}`;
     let mat = this.hedefSimgeMat.get(anahtar);
     if (!mat) {
@@ -3476,6 +3482,7 @@ export class CiftlikSahne {
     // Alan değişince (köy, ev, maden, iç mekân…) eski alanın simgesi AYNI karede gizlenir (HUD tikini beklemez).
     const alan = this.alanAnahtari();
     if (alan !== this.hedefAlan) { this.hedefAlan = alan; if (this.hedefSimgeSp) this.hedefSimgeSp.visible = false; }
+    if (this.hedefSimgeSp && this.kartliSoruVar()) this.hedefSimgeSp.visible = false;   // soru iki HUD tikinin arasında açılmış olabilir
     if (this.hedefCizgi.visible) {
       const o = this.hedefCizgiTaban * net;
       this.hedefDuz.opacity = this.hedefKesikMat.opacity = o;
@@ -3559,7 +3566,7 @@ export class CiftlikSahne {
    */
   okGoster(x: number | null, y = 0, z = 0, simge: string | null = null) {
     this.okHedef = x === null ? null : new THREE.Vector3(x, y, z);
-    this.ok.visible = !!this.okHedef;
+    this.ok.visible = !!this.okHedef && !this.kartliSoruVar();
     this.okSimge = this.okHedef ? simge : null;
     if (this.okSimge) {
       let mat = this.okSimgeMat.get(this.okSimge);
@@ -4269,8 +4276,8 @@ export class CiftlikSahne {
       const p = this.magaraDunya(i);
       const tex = yukle.load(resimler[n] ?? "");
       tex.colorSpace = THREE.SRGBColorSpace;
-      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false }));
-      kart.renderOrder = 6;
+      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, color: KART_KAPALI, depthWrite: false, depthTest: false }));
+      kart.renderOrder = KART_SIRASI;
       kart.scale.setScalar(0.001);
       kart.position.set(ys.x, ZEMIN_Y + 1, ys.z);
       const halka = new THREE.Mesh(this.madenHalkaGeo!, new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0, depthWrite: false }));
@@ -4295,8 +4302,8 @@ export class CiftlikSahne {
       const ky = (p.y ?? MADEN_KART_Y) + (ol - 1) * 0.6;
       const tex = yukle.load(resimler[n] ?? "");
       tex.colorSpace = THREE.SRGBColorSpace;
-      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false }));
-      kart.renderOrder = 6;
+      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, color: KART_KAPALI, depthWrite: false, depthTest: false }));
+      kart.renderOrder = KART_SIRASI;
       kart.scale.setScalar(0.001);
       kart.position.set(bas.x, ZEMIN_Y + 1, bas.z);
       const halka = new THREE.Mesh(this.madenHalkaGeo!, new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 0, depthWrite: false }));
@@ -4455,16 +4462,40 @@ export class CiftlikSahne {
    * Kartın DURDUĞU yer, seçiliye yakın boy (× 1.2): uçuş, sallanma, nabız ve seçim sayılmaz (bant onlarla kıpırdamasın).
    */
   soruKartiKutulari(): EkranKutusu[] {
-    const el = this.renderer.domElement, tan = Math.tan((this.camera.fov * Math.PI) / 360), v = new THREE.Vector3();
-    const out: EkranKutusu[] = [];
-    const kartlar = [
+    return this.noktaKutulari([
       ...this.madenKartlar.map((k) => ({ x: k.x + k.dx, y: ZEMIN_Y + k.ky, z: k.z + k.dz, boy: SORU_KART_BOY * 1.2 * k.ol })),
       // 🎯 Elma sorusu: direkte asılı kart (doğru kart büyür: o boy) ve altındaki tabla (çocuk oraya dokunur, orada durur).
       ...this.tablalar.flatMap((t) => [
         { x: t.x + t.levha.dx, y: ZEMIN_Y + TABLA_KART.y, z: t.z + t.levha.dz, boy: TABLA_KART.dogruBoy },
         { x: t.x, y: ZEMIN_Y + 0.5, z: t.z, boy: TABLA_YARICAP * 2 },
       ]),
-    ];
+    ]);
+  }
+  /** Kartlı soru (tarla, kümes, kovan, köstebek, levhalı taşçık, elma) ekranda mı: kartlar silinene dek. */
+  kartliSoruVar(): boolean { return this.madenKartlar.length > 0 || this.tablalar.length > 0; }
+  /**
+   * 🪧 Harf kartlarının kaplayabileceği EN GENİŞ kutular (seçili / doğru kartın boyu, yükselişi, sallanması dahil; tabla sayılmaz):
+   * ekranın üstüne çizilenler (uçan yazı, ödül, ritim) buraya hiç girmez (`_ciftlikKartKoru.ts`).
+   */
+  harfKutulari(): EkranKutusu[] {
+    return this.noktaKutulari([
+      ...this.madenKartlar.flatMap((k) => (k.direk ? [0, 0.75] : [0]).map((yuk) => ({ x: k.x + k.dx, y: ZEMIN_Y + k.ky + yuk, z: k.z + k.dz, boy: SORU_KART_BOY * 1.45 * k.ol }))),
+      ...this.tablalar.flatMap((t) => [0, 0.4].map((yuk) => ({ x: t.x + t.levha.dx, y: ZEMIN_Y + TABLA_KART.y + yuk, z: t.z + t.levha.dz, boy: TABLA_KART.dogruBoy + 0.1 }))),
+    ]);
+  }
+  /** Bekçi/ölçüm: ekranda O AN çizilen kartlar ve onlardan sonra (üstlerine) çizilebilecek görünür işaretler. */
+  kartUstuDenetimi(): { kartlar: EkranKutusu[]; ustundekiler: EkranKutusu[] } {
+    const kartlar = [...this.madenKartlar, ...this.tablalar].map((k) => k.kart), kume = new Set<THREE.Object3D>(kartlar), ust: THREE.Sprite[] = [];
+    this.scene.traverseVisible((o) => { if (o instanceof THREE.Sprite && !kume.has(o) && o.renderOrder >= Math.min(...kartlar.map((k) => k.renderOrder))) ust.push(o); });
+    if (this.hedefSimgeSp?.visible) ust.push(this.hedefSimgeSp);
+    if (this.ok.visible) ust.push(this.ok);
+    const kutu = (sp: THREE.Sprite) => { const p = sp.getWorldPosition(new THREE.Vector3()), b = sp.getWorldScale(new THREE.Vector3()).y; return { x: p.x, y: p.y, z: p.z, boy: b }; };
+    return { kartlar: this.noktaKutulari(kartlar.map(kutu)), ustundekiler: this.noktaKutulari(ust.map(kutu)) };
+  }
+  /** Kameraya dönük karelerin (orta, boy) ekran kutuları; kameranın arkasındakiler atlanır. */
+  private noktaKutulari(kartlar: ReadonlyArray<{ x: number; y: number; z: number; boy: number }>): EkranKutusu[] {
+    const el = this.renderer.domElement, tan = Math.tan((this.camera.fov * Math.PI) / 360), v = new THREE.Vector3();
+    const out: EkranKutusu[] = [];
     for (const k of kartlar) {
       v.set(k.x, k.y, k.z).applyMatrix4(this.camera.matrixWorldInverse);
       const uzak = -v.z;
@@ -4489,7 +4520,7 @@ export class CiftlikSahne {
   madenSoruAc() {
     for (const k of this.madenKartlar) if (k.durum === "kapali") {
       k.durum = "acik";
-      (k.kart.material as THREE.SpriteMaterial).opacity = 1;
+      (k.kart.material as THREE.SpriteMaterial).color.set(0xffffff);
       this.parcacik("parilti", k.x + k.dx, ZEMIN_Y + 1.3, k.z + k.dz, 5);
     }
   }
@@ -4501,6 +4532,7 @@ export class CiftlikSahne {
       hm.color.set(n === dogru ? 0x4cd964 : n === secilen ? 0xff6b6b : 0xffffff);
       hm.opacity = n === dogru ? 1 : n === secilen ? 0.8 : 0.12;
       (k.kart.material as THREE.SpriteMaterial).opacity = n === dogru ? 1 : 0.3;
+      (k.kart.material as THREE.SpriteMaterial).color.set(0xffffff);
       if (k.direk && n === dogru) this.parcacik("altin", k.x + k.dx, ZEMIN_Y + k.ky, k.z + k.dz, 16);
       k.t = 0;
     });
@@ -4520,6 +4552,15 @@ export class CiftlikSahne {
   }
   /** Şık taşlarının hücreleri (oyun hangi taşa vurulduğunu buradan değil kendi kaydından bilir; bekçi/ölçüm için). */
   madenSoruHucreleri() { return this.madenKartlar.map((k) => ({ i: k.i, durum: k.durum })); }
+  /** Kartın yerinde, seçiliyken ve doğruyken komşusunun harfine değmeyen en büyük boyu (`kartBoySiniri`; ekran yönünde uzaklıkla). */
+  private kartSiniri(n: number, boy: number): number {
+    const k = this.madenKartlar[n], c = Math.cos(this.kamYaw), s = Math.sin(this.kamYaw), eg = CIFTLIK_KAMERA.EGIM;
+    const ara = this.madenKartlar.filter((o) => o !== k).map((o) => {
+      const dx = o.x + o.dx - k.x - k.dx, dz = o.z + o.dz - k.z - k.dz;
+      return Math.max(Math.abs(dx * c - dz * s), Math.abs((dx * s + dz * c) * Math.sin(eg) - (o.ky - k.ky) * Math.cos(eg)));
+    });
+    return kartBoySiniri(boy, SORU_KART_BOY * k.ol, ara);
+  }
   private madenSoruKare(dt: number) {
     this.kostebekKare(dt);
     if (!this.madenKartlar.length) return;
@@ -4550,8 +4591,9 @@ export class CiftlikSahne {
           k.halka.scale.setScalar(Math.max(k.halka.scale.x, 1 + 0.6 * p));
           hm.opacity = 1;
         }
+        if (u >= 1) k.kart.scale.setScalar(this.kartSiniri(n, k.kart.scale.y));   // 🪧 büyüyen kart komşusunun harfini (ب'nin noktasını) örtmesin
       } else if (k.durum === "dogru") {
-        k.kart.scale.setScalar((1.3 + 0.18 * Math.max(0, 1 - k.t * 2) * Math.sin(k.t * 18)) * k.ol);
+        k.kart.scale.setScalar(this.kartSiniri(n, (1.3 + 0.18 * Math.max(0, 1 - k.t * 2) * Math.sin(k.t * 18)) * k.ol));
         // 🪧 Levhadaki doğru harf parlayıp YÜKSELİR.
         if (k.direk) k.kart.position.y = ZEMIN_Y + k.ky + 0.75 * (1 - Math.pow(1 - Math.min(1, k.t / 0.6), 3));
       } else if (k.direk) {
@@ -6048,10 +6090,10 @@ export class CiftlikSahne {
       direk.position.set(levha.dx, 0, levha.dz);
       const tex = yukle.load(resimler[i] ?? "");
       tex.colorSpace = THREE.SRGBColorSpace;
-      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false }));
+      const kart = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, color: KART_KAPALI, depthWrite: false, depthTest: false }));
       kart.scale.setScalar(TABLA_KART.boy);   // 🔍 1.05 idi: çiftlikte resim küçük kalıyordu (23 Kasım 2026)
       kart.position.set(levha.dx, TABLA_KART.y, levha.dz);
-      kart.renderOrder = 3;
+      kart.renderOrder = KART_SIRASI;   // düşen elma ve çocuk harfin önünden geçmesin
       g.add(disk, halka, direk, kart);
       g.scale.setScalar(0.001);
       this.scene.add(g);
@@ -6063,7 +6105,7 @@ export class CiftlikSahne {
   tablaAc() {
     for (const t of this.tablalar) if (t.durum === "kapali") {
       t.durum = "acik";
-      (t.kart.material as THREE.SpriteMaterial).opacity = 1;
+      (t.kart.material as THREE.SpriteMaterial).color.set(0xffffff);
       this.parcacik("parilti", t.x, ZEMIN_Y + 0.4, t.z, 5);
     }
     this.tablaAcikT = 0.001;
@@ -6076,6 +6118,7 @@ export class CiftlikSahne {
       hm.color.set(i === dogru ? 0x4cd964 : i === secilen ? 0xff6b6b : 0xffffff);
       hm.opacity = i === dogru ? 1 : i === secilen ? 0.9 : 0.15;
       (t.kart.material as THREE.SpriteMaterial).opacity = i === dogru ? 1 : 0.35;
+      (t.kart.material as THREE.SpriteMaterial).color.set(0xffffff);
       t.t = 0;
     });
     const d = this.tablalar[dogru];
@@ -9415,7 +9458,7 @@ export class CiftlikSahne {
       if (k.t > 1.1) k.s.visible = false;
     }
     const okKenar = !!this.okHedef && (this.magarada || this.okKenarDisarida) && this.okKenarda(z);
-    this.ok.visible = !!this.okHedef && !(okKenar && this.okKenarGizli);
+    this.ok.visible = !!this.okHedef && !(okKenar && this.okKenarGizli) && !this.kartliSoruVar();   // 🪧 ok harfin üstüne binmesin
     if (this.okHedef && !okKenar) {
       // Simgeli (çözüm) ok zıplamaz: yerinde hafifçe süzülür (tur 65: "sabit, hafif hareketli").
       const sal = this.okSimge ? 0.08 + Math.sin(z * 2.2) * 0.08 : Math.abs(Math.sin(z * 3.2)) * 0.35;
@@ -9740,6 +9783,8 @@ export class CiftlikSahne {
     return yerOfsetiHesapla(uzak, oran, CIFTLIK_KAMERA.EGIM, (this.camera.fov * Math.PI) / 360);
   }
 
+  /** Elma sorusunda kameranın ek uzaklaşması (yumuşak). */
+  private tablaKat = 1;
   private kameraGuncelle(dt: number) {
     // 🎚️ Sayılar `CIFTLIK_KAMERA`dan (ayar paneli, `_ciftlikAyar.ts`; varsayılanlar eski satır içi sayılar).
     if (this.camera.fov !== CIFTLIK_KAMERA.FOV) { this.camera.fov = CIFTLIK_KAMERA.FOV; this.camera.updateProjectionMatrix(); }
@@ -9778,14 +9823,20 @@ export class CiftlikSahne {
     if (!this.kamOdak && !oda) for (const ag of this.devAgaclar.values()) if (ag.b > hk) { hk = ag.b; hsx = ag.cx; hsz = ag.cz + ag.seritZ; }
     hk = hk * hk * (3 - 2 * hk);
     uzak *= 1 + HASAT_UZAK * hk;
+    let ox = this.kamOdak?.x ?? this.oyuncuX, oz = this.kamOdak?.z ?? this.oyuncuZ;
+    // 🎯 Elma sorusu: harf levhalarının HEPSİ ve çocuk aynı karede (dar ekranda soldaki levha dışarıda kalıyordu).
+    const tk = this.tablalar.length && !this.kamOdak && !oda
+      ? tablaKamerasi(hk > 0 ? ox + (hsx - ox) * HASAT_KAM * hk : ox, uzak * yarim * this.camera.aspect, this.tablalar.map((t) => t.x + t.levha.dx), this.oyuncuX) : null;
+    this.tablaKat += ((tk?.kat ?? 1) - this.tablaKat) * (1 - Math.exp(-dt * 8));
+    uzak *= this.tablaKat;
     // ⚠️ KENAR SINIRI GÖRÜŞ GENİŞLİĞİNDEN: sabit "W − 9" telefonda (görüş ±5.5
     // blok) iskelenin ucundaki çocuğu ekranın DIŞINDA bırakıyordu — oltası da.
     // Haritanın dışında okyanus düzlemi var: 2 blok taşmak serbest (şamandıra görünsün).
     const yariGen = Math.min(W / 2, uzak * yarim * this.camera.aspect - 1.5);
-    let ox = this.kamOdak?.x ?? this.oyuncuX, oz = this.kamOdak?.z ?? this.oyuncuZ;
     // 🏗️ Yerleştirme gölgesi açıkken kamera çocukla gölgenin ortasına bakar (güneye bakınca 6×6 ağıl ekranın altında kalıyordu).
     if (!this.kamOdak && this.binaGolge?.visible && this.binaGolgeMerkez) { ox = (ox + this.binaGolgeMerkez.x) / 2; oz = (oz + this.binaGolgeMerkez.z) / 2; }
     if (hk > 0) { ox += (hsx - ox) * HASAT_KAM * hk; oz += (hsz - HASAT_KAM_GERI - oz) * HASAT_KAM * hk; }
+    if (tk) ox = tk.x;
     const mk = pilot ? this.magaraKamHedefi(ox, oz, uzak, yf) : null;
     // 📷 Kenarda duran kamera (`yerUzanim`): kuzeyde yalnız köy yolu tarafında (x ≳ 38), güneyde her yerde.
     const uz = this.yerUzanim(uzak);

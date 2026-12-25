@@ -133,7 +133,7 @@ export const M3 = {
   tamam: { tr: "Tamam ✓", en: "OK ✓" },
   devam: { tr: "Devam ▶", en: "Next ▶" },
   anitYolu: { tr: "🗿 Anıt Yolu", en: "🗿 Monument Road" },
-  anitAciklama: { tr: "Vadi kelimelerini unutunca anıtlar soldu. Sırayla onar: bedeli verince usta gelir, günlerce çalışır; bitince anıt ışıldar ve kalıcı bir şey açar. 🌟 doğru bildiğin her yeni karttan gelir (günde kart başına bir).", en: "The monuments faded when the valley forgot its words. Fix them in order: pay the cost and the builder comes and works for days; when it is done, the monument shines and opens something forever. 🌟 comes from every new card you know (one per card each day)." },
+  anitAciklama: { tr: "Vadi harflerini unutunca anıtlar soldu. Sırayla onar: bedeli verince usta gelir, günlerce çalışır; bitince anıt ışıldar ve kalıcı bir şey açar. 🌟 doğru bildiğin her yeni karttan gelir (günde kart başına bir).", en: "The monuments faded when the valley forgot its letters. Fix them in order: pay the cost and the builder comes and works for days; when it is done, the monument shines and opens something forever. 🌟 comes from every new card you know (one per card each day)." },
   onarildi: { tr: "✓ Onarıldı", en: "✓ Fixed" },
   sirada: { tr: "🔒 Sırada", en: "🔒 Waiting" },
   asansor: { tr: "🛗 Maden asansörü", en: "🛗 Mine elevator" },

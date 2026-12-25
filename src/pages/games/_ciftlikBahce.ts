@@ -327,6 +327,18 @@ export function tablaLevhalari(yerler: ReadonlyArray<{ x: number; z: number }>):
   });
 }
 /**
+ * 📷 Elma sorusunda kamera (yatay): bütün harf levhaları ve çocuk aynı karede kalsın. `x`: kameranın bakmak istediği yer, `yari`:
+ * ekranın yarısına sığan blok (levha havada ve öndedir, orada `yakin` kadarı sığar), `levhalar`: levhaların x'i. Sığmıyorsa kamera `kat` kat uzaklaşır (en çok `TABLA_KAMERA.azami`;
+ * o da yetmezse çocuk karede kalır).
+ */
+export const TABLA_KAMERA = { pay: 1.15, cocuk: 0.8, azami: 1.9, yakin: 0.85 } as const;
+export function tablaKamerasi(x: number, yari: number, levhalar: readonly number[], kx: number): { x: number; kat: number } {
+  const sol = Math.min(kx - TABLA_KAMERA.cocuk, ...levhalar.map((l) => l - TABLA_KAMERA.pay)), sag = Math.max(kx + TABLA_KAMERA.cocuk, ...levhalar.map((l) => l + TABLA_KAMERA.pay));
+  const kat = Math.min(TABLA_KAMERA.azami, Math.max(1, (sag - sol) / 2 / (yari * TABLA_KAMERA.yakin))), y = yari * TABLA_KAMERA.yakin * kat;
+  const kis = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
+  return { x: kis(kis(x, sag - y, sol + y), kx + TABLA_KAMERA.cocuk - y, kx - TABLA_KAMERA.cocuk + y), kat };
+}
+/**
  * Soru elmasının o anki hedefi: şıklar AÇIKKEN çocuk bir tablanın içindeyse o tabla, değilse orta
  * nokta. Hep ÇOCUĞUN seçimini izler — doğru cevabı ele vermez.
  */

@@ -159,6 +159,7 @@ import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dost
 import { PencereKabugu } from "./_ciftlikPencere";
 import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta, seciliKart, kartDokunusu, kartaDokunulurMu } from "./_ciftlikHasatSoru";
 import { bantBedeli, bantKaymasi, bantYeriSec, type BantYeri } from "./_ciftlikBantYeri";
+import { kartaBineniGizle, kartsizYer, odulKutulari, ritimKutusu, yaziKutusu } from "./_ciftlikKartKoru";
 import { siradanAl, sirayaKoy, type BekleyenBildirim } from "./_ciftlikBildirim";
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
 import { kovanSoruAdaylari, kovanSoruBitmeli, kovanToplamaKarari, oncelikliKovan } from "./_ciftlikKovanSoru";
@@ -893,6 +894,8 @@ function CiftlikOyunu() {
   const soruRef = useRef<SoruUI | null>(null);
   const setSoru = useCallback((s: SoruUI | null) => { soruRef.current = s; setSoruState(s); }, []);
   const [ucanlar, setUcanlar] = useState<Ucan[]>([]);
+  /** 🪧 Uçan yazıların ve ödül resimlerinin kapları (kartlı soruda harfin üstüne kayan gizlenir). */
+  const ucanKabiRef = useRef<HTMLDivElement>(null), odulKabiRef = useRef<HTMLDivElement>(null);
   const [bildirimler, setBildirimler] = useState<Bildirim[]>([]);
   const [tepsi, setTepsi] = useState(false);
   const [seciliTohum, setSeciliTohumState] = useState<EkinId | null>("havuc");
@@ -1147,8 +1150,11 @@ function CiftlikOyunu() {
   const ucur = useCallback((x: number, y: number, z: number, metin: string, renk?: string) => {
     const s = sahneRef.current;
     if (!s) return;
-    const p = s.ekranKonumu(x, y, z);
-    if (!p.gorunur) return;
+    const e = s.ekranKonumu(x, y, z);
+    if (!e.gorunur) return;
+    // 🪧 Yazı harf kartının üstünden geçmez: yanına kayar, yer yoksa çıkmaz.
+    const p = kartsizYer(e, (q) => [yaziKutusu(q, metin)], s.harfKutulari(), window.innerWidth, window.innerHeight);
+    if (!p) return;
     const id = ++ucanNo.current;
     setUcanlar((u) => [...u.slice(-7), { id, x: p.x, y: p.y, metin, renk }]);
     setTimeout(() => setUcanlar((u) => u.filter((q) => q.id !== id)), 1100);
@@ -1219,11 +1225,14 @@ function CiftlikOyunu() {
     const ty = r && r.width ? r.top + r.height / 2 : ust ? 32 : H0 - 60;
     const n = Math.max(1, Math.min(6, Math.round(adet)));
     const yeni: Odul[] = [];
+    // 🪧 Ödül resmi harf kartının üstünden uçmaz: yolu kartlara değmeyen bir yerden çıkar; yol yoksa çizilmez (HUD'daki yeri yine zıplar).
+    const p = kartsizYer({ x: sx, y: sy }, (q) => odulKutulari(q, { x: tx, y: ty }, n), sahneRef.current?.harfKutulari() ?? [], W0, H0);
+    const cx = p?.x ?? sx, cy = p?.y ?? sy;
     for (let i = 0; i < n; i++) {
       const ox = (i - (n - 1) / 2) * 24;
-      yeni.push({ id: ++ucanNo.current, ikon, x: sx + ox, y: sy, dx: tx - sx - ox, dy: ty - sy, gecikme: i * ODUL_ARA_MS });
+      yeni.push({ id: ++ucanNo.current, ikon, x: cx + ox, y: cy, dx: tx - cx - ox, dy: ty - cy, gecikme: i * ODUL_ARA_MS });
     }
-    setOduller((o) => [...o.slice(-30), ...yeni]);
+    if (p) setOduller((o) => [...o.slice(-30), ...yeni]);
     yeni.forEach((_, i) => setTimeout(() => {
       SES.varis(i);
       hedefEl.current[hedef]?.animate(
@@ -4555,7 +4564,11 @@ function CiftlikOyunu() {
         if (a.urunHazir && a.tur !== "tavuk") {
           if (!rt || rt.id !== a.id) {
             if (!enerjiYeterMi(d, "hayvan")) { enerjiIste("hayvan", g.x, g.z); break; }
-            const p = s.ekranKonumu(g.x, ZEMIN_Y + 2.1, g.z);
+            const e = s.ekranKonumu(g.x, ZEMIN_Y + 2.1, g.z);
+            // 🪧 Çubuk harf kartının ve soru bandının üstüne/altına girmez.
+            const kr = s.harfKutulari(), bant = kr.length ? bantElRef.current?.firstElementChild?.getBoundingClientRect() : undefined;
+            if (bant?.width) kr.push({ x0: bant.left, y0: bant.top, x1: bant.right, y1: bant.bottom });
+            const p = kartsizYer(e, (q) => [ritimKutusu(q)], kr, window.innerWidth, window.innerHeight) ?? { x: window.innerWidth / 2, y: window.innerHeight * 0.85 };
             g.bekle = 5;
             setRitim({ id: a.id, t0: performance.now(), x: p.x, y: p.y, yesil: ritimYesil(getZorluk()) });
             tone(660, 0.06, "triangle", 0, 0.07);
@@ -6183,6 +6196,7 @@ function CiftlikOyunu() {
       s.sinemaDurgun = !!gosteriRef.current?.dondur;
       s.araSahne = !!gosteriRef.current?.araSahne;
       s.kare(dt, d);
+      if (s.kartliSoruVar()) kartaBineniGizle([ucanKabiRef.current, odulKabiRef.current], s.harfKutulari());
       fpsN++; fpsT += dtHam;
       if (fpsT >= 1) { goruntuCanli.fps = Math.round(fpsN / fpsT); goruntuCanli.oran = ar.current(); goruntuCanli.kilit30 = ar.kilit30(); fpsN = 0; fpsT = 0; }
     };
@@ -6840,7 +6854,7 @@ function CiftlikOyunu() {
       <AyarDugmesi oyun="ciftlik" />
 
       {/* Uçan "+1" yazıları */}
-      <div className="pointer-events-none absolute inset-0">
+      <div ref={ucanKabiRef} className="pointer-events-none absolute inset-0">
         {ritim && (
           // Sağma/kırkma ritmi: ibre gidip gelir, yeşilde düğmeye bas (okuma yok, renk + hareket).
           <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full" style={{ left: ritim.x, top: ritim.y }}>
@@ -6861,7 +6875,7 @@ function CiftlikOyunu() {
       </div>
 
       {/* Ödül uçuşları: kazanılanın RESMİ HUD'daki yerine uçar (en üst katman). */}
-      <div className="pointer-events-none absolute inset-0 z-40">
+      <div ref={odulKabiRef} className="pointer-events-none absolute inset-0 z-40">
         {oduller.map((o) => (
           <div
             key={o.id}
