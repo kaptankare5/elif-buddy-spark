@@ -300,7 +300,10 @@ const Match3Game = () => {
   const eskiSoruKur = useCallback((): boolean => {
     const m = motorRef.current;
     if (!m) return false;
-    const olasi = m.oynanabilir().map((i) => turlarRef.current[i]).filter(Boolean);
+    // Oynanabilir harf üçten azsa tahtadaki bütün harfler: yoksa kurdeleye dokunuş boşa gidiyordu (az harfli çocuk). Şıkların
+    // tahtada durması yeter, onu `soruKur` sınar.
+    const oynanan = m.oynanabilir().map((i) => turlarRef.current[i]).filter(Boolean);
+    const olasi = oynanan.length >= 3 ? oynanan : turlarRef.current;
     if (olasi.length < 3) return false;
     // Hedefi SRS seçer (tahtadaki kartlar arasından); doza yaklaşıldıysa bilinen kartlardan. Plan BİR KEZ
     // kurulur: kurulamazsa saklanır, sonraki denemede seçici yeniden çağrılmaz.

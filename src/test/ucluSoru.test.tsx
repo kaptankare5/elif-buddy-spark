@@ -102,6 +102,14 @@ describe("kazara dokunuş ve cevapsız soru", () => {
     await oyna();
     expect(m3().motor().kalanHamle).toBe(kalan - 1);
   });
+  it("az harfli çocukta kurdeleye dokunuş boşa gitmez: o an yalnız bir harfin hamlesi olsa da soru açılır", async () => {
+    await kur();
+    const m = m3().motor();
+    vi.spyOn(m, "oynanabilir").mockReturnValue([0]);
+    act(() => { m3().soruBaslat(); });
+    expect(m3().soru(), "dokunuş yutuldu").not.toBeNull();
+    expect(new Set(m3().soru()!.secenekler).size).toBe(3);
+  });
   it("aynı harf hemen yeniden sorulursa eski sorunun sayacı yeni soruyu erken kapatmaz", async () => {
     gorulmus(12);
     await kur();
