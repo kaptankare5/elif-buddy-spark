@@ -18,6 +18,7 @@ import { useOyunSonu } from "@/lib/oyunSonucu";
 import { useSubscription } from "@/hooks/useSubscription";
 import { ALAN_UST, bolumAyari, tahtaKur, ustuKapali, type Tas } from "./_ucluEsleTahta";
 import { UcluEsleZemin, TemaSeridi } from "./_ucluEsleTema";
+import { tasUcur } from "./_ucluEsleUcus";
 import {
   VARSAYILAN_TEMA, seciliTemaOku, seciliTemaYaz, secenekSeridiAcik, tahtaCercevesi, type TemaKimligi,
 } from "./_ucluEsleTemaAyar";
@@ -112,6 +113,9 @@ const TripleMatchGame = () => {
   const seritAdres = useMemo(() => secenekSeridiAcik(), []);
   const seritAcik = isAdmin || seritAdres;
   const lastTapRef = useRef<number>(Date.now());
+  /** Uçuş için: tahtadaki taşın yüzü (kimliğe göre) ve tepsi gözleri. */
+  const tasYuzRef = useRef(new Map<number, HTMLElement>());
+  const gozRef = useRef<(HTMLDivElement | null)[]>([]);
   /**
    * Rekor = bu turda kaç ÜÇLÜ tamamlandı. Kaybederek biten oyun da sayılır
    * (kaç eşleşmeye kadar dayandı). Aynı çağrı GÜNLÜK SERİYİ de besler — bu
@@ -227,6 +231,9 @@ const TripleMatchGame = () => {
     const counts: Record<string, BoxItem[]> = {};
     newTray.forEach((s) => { if (s) (counts[s.item.id] = counts[s.item.id] || []).push(s); });
     const matchedKey = Object.keys(counts).find((k) => counts[k].length >= 3);
+
+    // Taş tepsideki yerine uçar (yalnız görünüş; durum hemen değişir). Eşleşmede konunca söner.
+    tasUcur(tasYuzRef.current.get(entry.id) ?? null, gozRef.current[slotIdx] ?? null, !!matchedKey);
 
     if (matchedKey) {
       const matchedItem = counts[matchedKey][0].item;
@@ -357,17 +364,21 @@ const TripleMatchGame = () => {
                 {/* ⚠️ Belirme (bounce-in) ile sallanma AYRI katmanda: sallanma `key` değiştirerek
                     yeniden tetiklenir; aynı katmanda olsalardı başka taş sallanınca öncekinin
                     key'i değişip belirme animasyonu yeniden oynuyordu. */}
-                <div className="h-full w-full animate-bounce-in">
+                <div
+                  className="h-full w-full animate-bounce-in"
+                  ref={(el) => { if (el) tasYuzRef.current.set(b.id, el); else tasYuzRef.current.delete(b.id); }}
+                >
                 <div
                   key={sallaniyor ? `s${sallanan.n}` : "d"}
                   className={cn(
                     "flex h-full w-full items-center justify-center rounded-2xl border-4 text-4xl sm:text-5xl font-extrabold",
                     sallaniyor && "ue-salla",
-                    hintId === b.id && "ring-4 ring-warning animate-pulse",
+                    hintId === b.id && "animate-pulse",
                   )}
                   style={{
                     ...taban,
-                    boxShadow: `${taban.boxShadow}, 0 ${2 + b.kat * 2}px ${4 + b.kat * 3}px rgba(0,0,0,${0.18 + b.kat * 0.05})`,
+                    // İpucu halkası da gölgeye yazılır: Tailwind `ring-*` de box-shadow'dur ve bu satır onu eziyordu.
+                    boxShadow: `${hintId === b.id ? "0 0 0 4px hsl(var(--warning)), " : ""}${taban.boxShadow}, 0 ${2 + b.kat * 2}px ${4 + b.kat * 3}px rgba(0,0,0,${0.18 + b.kat * 0.05})`,
                     // Kapalı taş koyulaşır; açılınca yumuşakça aydınlanır.
                     filter: kapali ? "brightness(.55) saturate(.6)" : "none",
                     transition: "filter .35s ease",
@@ -432,6 +443,7 @@ const TripleMatchGame = () => {
             {tray.map((slot, i) => (
               <div
                 key={i}
+                ref={(el) => { gozRef.current[i] = el; }}
                 className={cn(
                   "aspect-square rounded-xl border-2 flex items-center justify-center text-2xl",
                   slot ? "animate-pop" : "bg-muted/40 border-dashed border-muted-foreground/30"

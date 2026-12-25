@@ -250,7 +250,14 @@ export interface MagaraDurum {
   sandik?: number[];
   /** Bu katta sorusu sorulmuş yıldızlı taşlar (yıldızı söner; `kirilan` ile birlikte sıfırlanır). */
   soruBitti?: number[];
+  /**
+   * 🛗 Bugün gezilen ÖTEKİ katların kırılanları (kat → hâl). Asansörle ya da merdivenle başka kata gidip dönünce taş ve kristal
+   * aynı gün yeniden dolmaz; gün dönünce boşalır. Şimdiki katınki yukarıdaki alanlardadır. Eski kayıtta yoktur (boş sayılır).
+   */
+  gunKatlar?: Record<string, KatHali>;
 }
+/** Bir katın o günkü hâli (hücre indisleri). `kirilan`ın SIRASI saklı merdivenin yerini belirler: sırasıyla saklanır. */
+export interface KatHali { kirilan: number[]; bocek: number[]; soruBitti: number[] }
 export const yeniMagara = (): MagaraDurum => ({
   acik: false, enDerin: 0, kayit: 1, kat: null, katGun: 0, kirilan: [], bocek: [], kalbi: false, kazma: 1,
 });
@@ -1979,7 +1986,15 @@ export function asansorleGit(d: CiftlikDurum, kat: number, deneme = false): Kat 
 }
 function katAyarla(d: CiftlikDurum, kat: number) {
   const m = d.magara;
-  if (m.kirilanKat !== kat || m.katGun !== d.gun) { m.kirilan = []; m.bocek = []; m.soruBitti = []; }
+  if (m.katGun !== d.gun) { m.kirilan = []; m.bocek = []; m.soruBitti = []; m.gunKatlar = undefined; }
+  else if (m.kirilanKat !== kat) {
+    const katlar = { ...m.gunKatlar };
+    if (m.kirilanKat !== undefined) katlar[m.kirilanKat] = { kirilan: m.kirilan, bocek: m.bocek, soruBitti: m.soruBitti ?? [] };
+    const h = katlar[kat];
+    delete katlar[kat];
+    m.kirilan = h?.kirilan ?? []; m.bocek = h?.bocek ?? []; m.soruBitti = h?.soruBitti ?? [];
+    m.gunKatlar = katlar;
+  }
   m.kat = kat; m.katGun = d.gun; m.kirilanKat = kat;
   if (kat > m.enDerin) {
     m.enDerin = kat;
@@ -1990,7 +2005,7 @@ function katAyarla(d: CiftlikDurum, kat: number) {
 export function magaradanCik(d: CiftlikDurum) { d.magara.kat = null; }
 
 /** Gün dönünce (uyku) kat yeniden üretilmeli: içerideyse dışarı alınır. */
-export function magaraGece(d: CiftlikDurum) { d.magara.kat = null; d.magara.kirilan = []; d.magara.bocek = []; d.magara.soruBitti = []; d.magara.kirilanKat = undefined; }
+export function magaraGece(d: CiftlikDurum) { d.magara.kat = null; d.magara.kirilan = []; d.magara.bocek = []; d.magara.soruBitti = []; d.magara.kirilanKat = undefined; d.magara.gunKatlar = undefined; }
 
 export interface KirmaSonucu { maden: MadenId | null; merdiven: boolean; soru: boolean }
 /**
@@ -2339,6 +2354,11 @@ export function magaraCoz(v: unknown): MagaraDurum {
   const sayilar = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is number => Number.isInteger(i) && i >= 0 && i < MAGARA.gen * MAGARA.der) : []);
   m.kirilan = sayilar(m.kirilan); m.bocek = sayilar(m.bocek); m.soruBitti = sayilar(m.soruBitti);
   m.katGun = Number(m.katGun) || 0;
+  const ham = m.gunKatlar as unknown, katlar: Record<string, KatHali> = {};
+  if (ham && typeof ham === "object") for (const [k, h] of Object.entries(ham as Record<string, Partial<KatHali> | null>)) {
+    if (/^\d+$/.test(k) && Number(k) >= 1 && Number(k) <= KUYU_SON && h && typeof h === "object") katlar[k] = { kirilan: sayilar(h.kirilan), bocek: sayilar(h.bocek), soruBitti: sayilar(h.soruBitti) };
+  }
+  m.gunKatlar = Object.keys(katlar).length ? katlar : undefined;
   if (![1, 2, 3, 4, 5].includes(m.kazma)) m.kazma = 1;
   m.sandik = Array.isArray(m.sandik) ? [...new Set(m.sandik.filter((k) => Number.isInteger(k) && sandikKatiMi(k)))] : [];
   m.acik = !!m.acik; m.kalbi = !!m.kalbi;

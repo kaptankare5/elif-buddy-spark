@@ -78,6 +78,28 @@ export const tezgahTentesi = (id: KoyTezgah) => {
   return { x0: t.x - 0.2, y0: 2.1, z0: t.z - 0.1, x1: t.x + t.gen + 0.2, y1: 2.25, z1: t.z + 1.15 };
 };
 export const tezgahciYeri = (id: KoyTezgah) => { const t = KOY_TEZGAHLARI[id]; return { x: t.x - 0.5, z: t.z + 0.55 }; };
+/**
+ * 🏮 Sokak fenerlerinin yeri (köy yereli; direk `x + 0,5`, `z − 0,15`'te durur): iki yolun kuzey kenarında 9 blokta bir,
+ * güney çıkışının önü boş. Kamera güneyden baktığı için tezgâhçının hemen güneyindeki direk onun YÜZÜNÜ örtüyordu
+ * (Demirci, Aşçı, Manav; canlı kontrol, 19 Aralık 2026): öyle bir direk tezgâhçıdan uzaklaşana dek batıya kayar.
+ */
+export function koySokakFenerleri(): Array<{ x: number; z: number }> {
+  const out: Array<{ x: number; z: number }> = [];
+  const cikista = (x: number) => x >= KOY_CIKIS.x0 - 1 && x <= KOY_CIKIS.x1 + 1;
+  const orter = (x: number, z: number) => KOY_TEZGAH_SIRASI.some((id) => {
+    const t = tezgahciYeri(id), dz = z - 0.15 - t.z;
+    return Math.abs(x + 0.5 - t.x) < KOY_FENER_ACIKLIK && dz > 0 && dz < 2.5;
+  });
+  for (const [z] of KOY_YOL_SATIRLARI) for (let x0 = 5; x0 < KOY.gen - 4; x0 += 9) {
+    if (cikista(x0)) continue;
+    let x = x0;
+    while (x > 1 && (orter(x, z) || cikista(x))) x -= 1;
+    out.push({ x, z });
+  }
+  return out;
+}
+/** Sokak feneri tezgâhçıya yatayda bundan yakın durmaz (blok). */
+export const KOY_FENER_ACIKLIK = 1.6;
 export const tezgahIsYeri = (id: KoyTezgah) => { const y = tezgahciYeri(id); return { x: y.x, z: y.z + 0.75 }; };
 /*
  * 🏡 HER EV AYRI (kullanıcı: *"tüm köy niye birbirinin aynısı gibi? Gerçek görüntülere bak, onlara benzet"*).

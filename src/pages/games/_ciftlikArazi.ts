@@ -19,8 +19,10 @@
 import {
   D, W, ESKI_SON_Z, ESKI_AGIL_KUTUSU, ILK_TARLA_YERI, bolgeKareleri, dikIcinde, haritadaMi, ilkTarlaYeriMi, kix, serbestBolgedeMi, tohumluRastgele,
   NOKTALAR, EV_YERLERI, KOY_YOLU, GUNEY_YOLU, PITIR_IDLERI, PITIR_SEVDIGI_YER, SENLIK_MEYDANI, ilkHarita, golKenariMi, misafirYeri, yurunurMu,
+  MEYVE_SLOTLARI, KOVAN_SLOTLARI,
   type DinamikEngel, type Harita,
 } from "./_ciftlikHarita";
+import { yerDibiMi } from "./_ciftlikHedefSec";
 import { TUCCAR_YERI } from "./_ciftlikTakvim";
 import { ORMAN_KAPISI } from "./_ciftlikOrman";
 import { kuruluYapilar, yapiOnKareleri, binaAltiVeyaOnuMu, binaBahceAlani, binaCitTarlaImzasi, binaEngeli, binaGirisOnu, binaKapiNoktasi } from "./_ciftlikBina";
@@ -364,12 +366,26 @@ export function yabaniSimdi(d: CiftlikDurum, x: number, z: number): YabaniTur | 
   if ((d.binalar?.length || d.yapilar) && binaAltiVeyaOnuMu(d, x, z)) return null;   // kapı önü de (hayvan yeri)
   // 🪨 Çok büyük engelin altı: eski kayıttan kalan ot görünmez, ekip temizlemez, sayılmaz (engel kalkınca yine ot).
   if (devEngelVarMi(d, x, z)) return null;
+  // 🎯 Sabit yerin dibinde (Tüccar'ın tezgâhı…) yabani ve ot YOK (`yerDibiMi`): dağılım (`yabaniTur`) aynı kalır, orada
+  // durmaz, çizilmez, hedef olmaz; eski kayıtta çıkmış ot da.
+  if (yerDibiMi(x, z)) return null;
   if (d.ot[a] !== undefined) return "ot";
   const t = yabaniTur(x, z);
   return t && !temizMi(d, a) ? t : null;
 }
 /** Bu karede hâlâ yabani bir şey var mı (temizlenmemiş; karede sürülü toprak, ekin ya da fıskiye yok). */
 export const yabaniVarMi = (d: CiftlikDurum, x: number, z: number): boolean => yabaniSimdi(d, x, z) !== null;
+/**
+ * 🧍 İŞ ALANI: çocuğun iş yaptığı kare (tarla karesi, yabani, çok büyük engel, meyve ve kovan yuvası). Pıtırcık burada
+ * durmaz, üstünden geçmez (kullanıcı, 15 Aralık 2026: *"sulamak istiyorum ama Pıtırcığa dokunuyorum"*); sahne ve bekçi
+ * bunu çağırır (`kisiDurusKaresi`, `_ciftlikHedefSec.ts`).
+ */
+export function isAlaniMi(d: CiftlikDurum, x: number, z: number): boolean {
+  const k = d.kareler[araziAnahtari(x, z)];
+  if (k && (k.surulu || k.ekin || k.fiskiye)) return true;
+  if (yabaniSimdi(d, x, z) !== null || devEngelVarMi(d, x, z)) return true;
+  return MEYVE_SLOTLARI.some((s) => s.x === x && s.z === z) || KOVAN_SLOTLARI.some((s) => s.x === x && s.z === z);
+}
 /** Karedeki (şu an duran) yabaninin istediği alet ve kademesi; aletsizse ya da boşsa null. */
 export function araziGereken(d: CiftlikDurum, x: number, z: number): { alet: "balta" | "kazma"; kademe: 2 | 3 | 4 } | null {
   const t = yabaniSimdi(d, x, z);
@@ -509,10 +525,12 @@ export function otGece(d: CiftlikDurum, rng: () => number): string[] {
   const kareler = bolgeKareleri();
   const tavan = Math.floor(kareler.length * OT_AZAMI_ORAN);
   // Tavan YALNIZ sonradan çıkan otları sayar (baştaki ot öbekleri sayılsa, çocuk onları temizleyene dek hiç ot çıkmazdı).
-  let otlu = Object.keys(d.ot).length;
+  // Sabit yerin dibinde kalmış eski ot görünmez, hedef olmaz (`yerDibiMi`): tavana da sayılmaz.
+  let otlu = 0;
+  for (const a of Object.keys(d.ot)) { const [x, z] = a.split(",").map(Number); if (!yerDibiMi(x, z)) otlu++; }
   const aday: string[] = [];
   for (const { x, z } of kareler) {
-    if (yabaniSimdi(d, x, z) || ilkTarlaYeriMi(x, z)) continue;
+    if (yabaniSimdi(d, x, z) || ilkTarlaYeriMi(x, z) || yerDibiMi(x, z)) continue;
     const a = araziAnahtari(x, z);
     if (d.kareler[a] || d.gun - (d.temizGun[a] ?? 0) < OT_BEKLEME_GUN) continue;
     aday.push(a);

@@ -23,7 +23,7 @@
 // sabah gösterisinde yaparlar), koleksiyon defteri ve 6 bölümlük 61 görev.
 // Kazanılan her şeyin RESMİ HUD'daki yerine uçar (ödül uçuşu).
 // Ayrıntı `docs/ciftlik-tasarim.md`.
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Maximize, Minimize, Volume2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ import { KILIT30_MS } from "./_perf";
 import { goruntuKur, goruntuCanli, goruntuDinle, goruntuModu, GORUNTU_BILGI, GORUNTU_MODLARI, goruntuModuAyarla, type GoruntuModu } from "./_ciftlikGoruntu";
 import {
   haritaKur, KOY_YOLU, KOY_TETIK_Z, golKenariMi, yolBul, serbestBolgedeMi, bolgeKareleri, ILK_TARLA_YERI, W as ADA_W, D as ADA_D, senlikSaklamaYerleri, kesifYerleri, etkinlikYerleri, NOKTALAR, ZEMIN_Y, EV_YERLERI, MEYVE_SLOTLARI, KOVAN_SLOTLARI, PITIR_IDLERI,
-  elmaMerkez, ELMA_KUTUK, ELMA_TACI_NORMAL,
+  elmaMerkez, ELMA_KUTUK, ELMA_TACI_NORMAL, haritadaMi,
   type Harita, type PitirId,
 } from "./_ciftlikHarita";
 import {
@@ -72,7 +72,7 @@ import {
   gununEtkinligi, etkinlikBul, etkinlikGunuMu, bulmacaCozuldu, bulmacaSoruOdul, yarinHavasi, copTopla, resifTani,
   dogumGunuOlan, dogumGunuMu, dogumGunuBonus, tuccarGunuMu, tuccarTeklifleri, tuccardanAl, tuccardanAlindiMi,
   denizanasiGecesiMi, denizanasiVakti, denizanasiIzle, derbiGunuMu, derbiTutus,
-  aktifGorev, aktifGorevIndisi, gorevBittiMi,
+  aktifGorev, aktifGorevIndisi, gorevBittiMi, gorevKimligi, simdikiGrup, gerideKalanGorevler, gorevBekletirMi, gorevTakipEt, acikGrupSayisi, GOREV_OGRETICI,
   enerjiHarca, enerjiYeterMi, yorgunMu, yildizMeyvesiVer,
   MUZE_SALONLARI, MUZE_TOPLAM, muzeIkon, muzeAd, muzeSalonOf, muzeBagislanabilir, muzeBagisla,
   DIYAR_GOREVLERI, kardanAdamBitti, kardanKosesi, diyarKontrol, diyarBittiMi, kisHediyeGunuMu, kisHediyeKime, kisHediyesiVerildiMi, kisHediyesiVer, aktifGuc, enerjiAzamiD, ye, yenebilirMi, yemekEnerjiDegeri, yemekGucuOf, oturDinlen, bitenGorevSayisi, pitirGelisKontrol, kalpVer, besle, besleyebilirMi, hayvanTopla, agacSalla,
@@ -82,7 +82,7 @@ import {
   DEFTER, DEFTER_TOPLAM, BOLUMLER, MEYVELER, aletKareleri, capaEni, kovaEni, fiskiyeKur, bahceDurumu,
   fidanDik, meyveTopla, ilkFidan, kovanKur, balTopla, evcilTeklifiMi, evcilSahiplen, canliSec, canliYakala,
   HAMAM_SEVIYE, HAMAM_FIYAT, dukkanSaticisi, pisirebilirMi, tarifUstasiMi, tarifBiliniyorMu, tarifBul, tarifKontrol, tarifIlerleme, TARIF_SARTLARI, TARIF_YERINE_ALTIN, pisir, geceKontrol, binisSay, dostMu, agacMeyveVarMi as elmaVarMi, dostlar, dinamikEngel,
-  OLTALAR, DEKORLAR, hediyeVarMi, YAPILAR, YAPI_SIRASI, yapiKur, yapiVarMi, samanKoy, hayvanUrunAdet, SAMAN_AZAMI, CIVCIV_TESEKKUR,
+  OLTALAR, DEKORLAR, hediyeVarMi, YAPILAR, YAPI_SIRASI, yapiKur, yapiVarMi, samanKoy, caliSamaniKoy, caliSamaniYeri, hayvanUrunAdet, SAMAN_AZAMI, CIVCIV_TESEKKUR,
   KESIFLER, KESIF_SAYI, MEVSIM_KESIF, kesifTuru, gununKesfi, kesifTopla, hazineKaz, gununIsleri, isIlerleme, gunlukKontrol, GUNLUK_ODUL_TABAN, GUNLUK_ODUL_SEVIYE, hediyeAc, SENLIK_AV, SENLIK_AV_SAYI, senlikAvi, senlikAvBul,
   type CiftlikDurum, type HayvanTuru, type EkinId, type KareEylemi, type GunOzeti, type DukkanId, type UrunId,
   type YemekId, type CanliId, type EvcilTuru, type GorevTanimi, type DukkanKategori, type DukkanUrunu, type DekorId, type Mevsim, type YapiId, type KesifTur,
@@ -122,7 +122,7 @@ import { EV_ICI, EV_ESYALARI, esyaVarMi, esyaOnu, evdenCiktiMi, type EvEsya } fr
 import type { DigerSablon, MeyveSablonu } from "./_ciftlikModel";
 import {
   MAGARA_SEVIYE, MAGARA_KAT, MADEN_SIRASI, MADEN_FIYAT, madenBirimFiyat, madenSat, KAT_BICIM_AD, katBicimi, arenaOdulu, ARENA_ODUL, KRISTAL_KELIME, ATOLYE, atolyeSaticisi, magaraAc, magarayaGir, magaradanCik as magaraDurumCik, gunceKat,
-  hucreKir, madenEkle, soruPatlat, kucukPatlat, KOSTEBEK_KAZI, soruTasiBitti, yurumeAdimlari, tasaAdim, merdivenIn, cesmeDokun, kalbiDokun, bocekYakala, vurusSayisi, kirilirMi, dinlenmeMi, tascikKatiMi, tascikSayisi,
+  KUYU_SON, hucreKir, madenEkle, soruPatlat, kucukPatlat, KOSTEBEK_KAZI, soruTasiBitti, yurumeAdimlari, tasaAdim, merdivenIn, cesmeDokun, kalbiDokun, bocekYakala, vurusSayisi, kirilirMi, dinlenmeMi, tascikKatiMi, tascikSayisi,
   asansorleGit, asansorVarMi, asansorVarisYeri, kuyuAgzindanIn, onSalonKati, onSalonMu, ON_SALON_KAT, ON_SALON_MERDIVEN, ASANSOR_YERI, sandikAc, sandikAcildiMi, bolgeOf, sandikKatiMi,
   madenIkon, madenAd, madenAdet, atolyeEngel, atolyeYap, hucreYurunur, hxz, hix, MAGARA,
   type Kat, type MadenId, type KristalRenk, type AtolyeId,
@@ -155,18 +155,22 @@ import { KOY, KOY_MADEN, KOY_TEZGAHLARI, KOY_TEZGAH_SIRASI, TEZGAHCILAR, tezgahc
 import { KAYNAKLAR, KAYNAK_SIRASI, KOY_KUTUKLERI, bedelGirdileri, bedelIkon, bedelAdet, bedelYeterMi, yildizKazan, yakinKutuk, kutukVur, kutukEngel, kutukInenVurus, kesilenKutukler, KOY_AGACLARI, yakinAgac, agacVur, agacInenVurus, kesikAgaclar, yakinCiftlikAgaci, ciftlikAgacVur, ciftlikAgacInenVurus, kesikCiftlikAgaclari, KAYNAK_FIYAT, kaynakSat, type Bedel, type KaynakId } from "./_ciftlikKaynak";
 import { sahneGor, acilisGerekli, anitSahnesi, dostSahnesi, dostSahneKimligi, bekleyenDostSahneleri, KONUSANLAR } from "./_ciftlikHikaye";
 import { pitirSozu } from "./_ciftlikPitirSoz";
-import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dostOlayi, dostDonusYolu, ciftlikIzgarasi, olayAlani, OLAY_KOKEN, olayBaslat, olayIlerle, olayDokun, olayGec, olayOdak, olayDonusYolu, olayUcusYolu, durgunMu, soruAcilabilir, kardanGosteriOlayi, kardanGostereniSec, kaideDisiDonusYolu, kartopuCanlanmaOlayi, canlanmaInisi, CANLANMA_ISARET, KARDAN_GOSTERI_NESNE, type Olay, type OlayOynatici, type OlayReplik, type BantReplik, OLAY_TAZE_SN } from "./_ciftlikOlay";
-import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta } from "./_ciftlikHasatSoru";
+import { KOY_OLAYI, ANIT_GOSTERI_SN, anitOlayi, acilisOlayi, acilisYerleri, dostOlayi, dostDonusYolu, ciftlikIzgarasi, olayAlani, OLAY_KOKEN, olayBaslat, olayIlerle, olayKareSuresi, olayDokun, olayGec, olayOdak, olayDonusYolu, olayUcusYolu, durgunMu, soruAcilabilir, kardanGosteriOlayi, kardanGostereniSec, kaideDisiDonusYolu, kartopuCanlanmaOlayi, canlanmaInisi, CANLANMA_ISARET, KARDAN_GOSTERI_NESNE, type Olay, type OlayOynatici, type OlayReplik, type BantReplik, OLAY_TAZE_SN } from "./_ciftlikOlay";
+import { PencereKabugu } from "./_ciftlikPencere";
+import { HASAT_SORU, hasatSoruKareleri, hasatBonusu, oncelikliKart, oncelikliNokta, seciliKart, kartDokunusu, kartaDokunulurMu } from "./_ciftlikHasatSoru";
+import { bantBedeli, bantKaymasi, bantYeriSec, type BantYeri } from "./_ciftlikBantYeri";
 import { HAYVAN_SORU, hayvanSoruAdaylari, hayvanSoruKur, hayvanToplamaKarari, hayvanCevabi, hayvanSoruBitmeli, oncelikliHayvan, type HayvanKart } from "./_ciftlikHayvanSoru";
+import { kovanSoruAdaylari, kovanSoruBitmeli, kovanToplamaKarari, oncelikliKovan } from "./_ciftlikKovanSoru";
 import { useSubscription } from "@/hooks/useSubscription";
 import { BOLUMLER as YOL_BOLUMLERI, aktifBolum, bolumIlerleme, bitenBolumSayisi, bolumKontrol, bolumOdulu, siradakiHedef } from "./_ciftlikBolum";
-import { YABANI, yabaniVarMi, yabaniSimdi, yabaniBoy, araziEngel, araziGereken, araziVur, yabaniInenVurus, enerjiIsterMi, araziUstaTemizle } from "./_ciftlikArazi";
+import { YABANI, yabaniVarMi, yabaniSimdi, yabaniBoy, araziEngel, araziGereken, araziVur, yabaniInenVurus, enerjiIsterMi, araziUstaTemizle, isAlaniMi } from "./_ciftlikArazi";
 import { DEV_ENGEL_TUR, DEV_ENGEL_METIN, aktifDevEngeller, devEngelAcilistaBiten, devEngelBul, devEngelCalisiliyorMu, devEngelIsBaslat, devEngelIslenirMi, devEngelKalan, devEngelKaldirEngel, devEngelKaresi, devEngelOrtasi, devEngelSimgeYuksek, devEngelYuksek, ustaninIsi } from "./_ciftlikDevEngel";
 import { MadenResmi, KulceResmi } from "./_ciftlikIkon";
 import { veriKur, veriTik, veriKapat, veriDevam, type VeriGonder } from "./_ciftlikVeri";
 import { huniOyun, huniHemenGonder } from "@/lib/huni";
 import { KISILER } from "./_ciftlikKisi";
 import { IC_MEKANLAR, icKapisinda, icKisiYakinMi, oduncuZiyaret, ODUNCU_SOZLERI, type IcId } from "./_ciftlikIcMekan";
+import { bakisHedefiSec, kareSinifi, sabitYerAlaninda, tuccarUzakligi } from "./_ciftlikHedefSec";
 import { BINA_ODALARI, ODA_BINASI, binaEsyaOdadaBas, binaEsyaTanimi, binaKapiHedefi, odaHedefiSec, saticiBinaEsyalari, saticidanBinaEsyaAl, urunluHayvanOku, type BinaEsyaSatici, type BinaIcId, type IcBinaTur } from "./_ciftlikBinaIci";
 import { KULCE_SIRASI, KULCE_AD, KULCE_CEVHER, KULCE_ODUN, kulceAdet, kulceBirimFiyat, ocakEnCok, ocakHazirMi, ocakBaslat, ocakAl, kulceSat, type KulceId } from "./_ciftlikKulce";
 import { HAMAM_YONERGE, HAMAM_DINLENME_SN, hamamSoyunmaOnunde, hamamDusAltinda } from "./_ciftlikHamam";
@@ -179,7 +183,7 @@ import {
 import { ZINDAN } from "./_ciftlikMod";
 import { MUZECI, MUZE_EV_KAPISI, MUZE, MUZE_MASA, MUZE_MASA_ONU, MUZE_SALON_BILGI, MUZE_SALON_SIRASI, MUZE_ESIKLERI, MUZE_ESIK_ODUL, MUZE_TAMAM_ODUL } from "./_ciftlikMuze";
 import { GUCLER, HIZ_KAT, YORGUN_YURUYUS, BALIKCI_EK, YILDIZ_KAYNAKLARI, isDururMu, type EnerjiIs, type GucTur } from "./_ciftlikEnerji";
-import { TUCCAR_YERI, DOGUM_GUNLERI, DERBI_HEDEF, TUCCAR_GUNLERI, DENIZANASI_GUNU, DERBI_GUNU, DERBI_MEVSIMLERI } from "./_ciftlikTakvim";
+import { DOGUM_GUNLERI, DERBI_HEDEF, TUCCAR_GUNLERI, DENIZANASI_GUNU, DERBI_GUNU, DERBI_MEVSIMLERI } from "./_ciftlikTakvim";
 import { MERCAN, MERCAN_YERLERI, MERCAN_ODUL, DALIS_YERI, TANIMA_YAKIN, MASKE_SEVIYE, resifCanlilari, type ResifCanli } from "./_ciftlikMercan";
 import { BULMACA, ODA_SAYISI, odaKur, girisOdasi, zeminMi as odaZeminMi, tasVarMi, BAHCE_SORU, sikistiMi, bahceBugunBittiMi } from "./_ciftlikBulmaca";
 import { ETKINLIKLER, ETKINLIK_GUNU, ETKINLIK_SAYI, ETKINLIK_ODUL, etkinlikBasladiMi } from "./_ciftlikEtkinlik";
@@ -350,6 +354,8 @@ interface MadenSoru {
   tarla?: Array<{ x: number; z: number }>;
   /** 🐔 Hayvan sorusu: kartlar ürünü hazır bu hayvanların başında (şık sırasıyla; `_ciftlikHayvanSoru.ts`). */
   hayvan?: HayvanKart[];
+  /** 🍯 Kovan sorusu: kartlar balı hazır bu kovanların üstünde (şık sırasıyla, `id` = yer indisi; `_ciftlikKovanSoru.ts`). */
+  kovan?: HayvanKart[];
   /**
    * 🐾 Köstebek sorusu (madende yıldızlı taş; `_ciftlikKostebek.ts`): Elif Ba harfi taşın üstüne konup kazmayla
    * VURULMAZ — madenin zemininde yuvalardan köstebekler çıkar, kart her birinin başının üstünde (3B sahne), çocuk
@@ -368,6 +374,8 @@ const MERDIVEN_ONAY_SURE_MS = 8000;
 const MADEN_SORU_SURE_MS = 25000;
 /** Çocuk yıldızlı taştan bu kadar hücre uzaklaşırsa soru cevapsız sayılır. */
 const MADEN_SORU_UZAK = 6;
+/** Kovan sorusunda kartın yüksekliği: kovanın ve üstündeki bal kavanozunun üstü. */
+const KOVAN_KART_Y = 2.6;
 
 interface TablaSoru {
   no: number; anahtar: string; meyve: MeyveSablonu; altin: boolean;
@@ -490,8 +498,8 @@ interface GosteriAdim {
  * saat durur, çocuk yürümez, soru açılmaz: `durgunMu`). Oynatıcılar ayrıdır; yuva yalnız arayüzü bilir.
  */
 interface Sinema {
-  /** Pencere kapalıyken her karede çağrılır. */
-  kare: (dt: number) => void;
+  /** Pencere kapalıyken her karede çağrılır. `ham`: karenin GERÇEK süresi (sn; `dt` en çok 0,1'dir): ara sahne bununla ilerler (`olayKareSuresi`). */
+  kare: (dt: number, ham?: number) => void;
   /** Kameranın bakacağı dünya noktası (null: çocuk). */
   odak: () => { x: number; z: number } | null;
   bitti: () => boolean;
@@ -503,6 +511,9 @@ interface Sinema {
   bilgi: () => { adim: number; toplam: number };
   /** Çiftlikte gezinen Pıtırcıklar ve hayvanlar dursun mu (ara sahne ve tek söz bandı; sabah gösterisinde HAYIR: orada Pıtırcıklar iş yapar). */
   dondur?: boolean;
+  /** Seyredilen ara sahne mi (olay, anıt kamerası, şenlik dansı): sürerken göstergeler, tabelalar ve hedef çerçevesi gizlenir. Tek söz bandı
+   *  (oyunun içinde kısa konuşma) ve sabah gösterisi (ürünler sepete, tohumlar düğmeye uçar) DEĞİL. */
+  araSahne?: boolean;
 }
 
 /** Balık mini oyunu (kurallar `_ciftlikBalik.ts`). */
@@ -961,8 +972,25 @@ function CiftlikOyunu() {
   const [gosteriYazi, setGosteriYazi] = useState<string | null>(null);
   /** Sinema sürüyor mu (kontroller sıfırlanır) ve ara sahnenin alttaki bandı. */
   const [sinemaAcik, setSinemaAcik] = useState(false);
+  /** Seyredilen ara sahne sürüyor mu (`Sinema.araSahne`): üstteki göstergeler gizli. */
+  const [araSahne, setAraSahne] = useState(false);
   /** `tek`: bir kişinin tek cümlelik sözü (ara sahne değil): "Geç" düğmesi yok, ✓ kapatır. */
   const [olayBant, setOlayBant] = useState<{ replik: BantReplik | null; tek?: boolean } | null>(null);
+  /** 💬 Konuşma bandının alt kutusu: örttüğü pay sahneye yazılır (`altPerde`; odaya sabit kamera çocuğu bandın üstünde tutar). */
+  const olayBantAltRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const olc = () => {
+      const s = sahneRef.current, el = olayBantAltRef.current, dis = el?.parentElement;
+      if (!s) return;
+      if (!el || !dis) { s.altPerde = 0; return; }
+      const a = dis.getBoundingClientRect(), b = el.getBoundingClientRect();
+      s.altPerde = a.height > 0 ? Math.min(0.6, Math.max(0, (a.bottom - b.top) / a.height)) : 0;
+    };
+    olc();
+    if (!olayBant) return;
+    window.addEventListener("resize", olc);
+    return () => { window.removeEventListener("resize", olc); if (sahneRef.current) sahneRef.current.altPerde = 0; };
+  }, [olayBant, modal]);
   const balikRef = useRef<BalikUI | null>(null);
   const [balikAcik, setBalikAcik] = useState(false);
   const basiliRef = useRef(false);
@@ -1100,12 +1128,25 @@ function CiftlikOyunu() {
   }, [setModal]);
 
   // ---- küçük geri bildirimler ------------------------------------------------
+  /** 🎬 Ara sahne sürerken (ve kapanış ekranı açıkken) bekleyen bildirimler: sahneyi örtmez, kaybolmaz, bitince çıkar. */
+  const bekleyenBildirimRef = useRef<Array<{ ikon: string; metin: string }>>([]);
+  const bildirimBeklet = useCallback((ikon: string, metin: string) => {
+    const l = bekleyenBildirimRef.current;
+    if (!l.some((x) => x.metin === metin)) bekleyenBildirimRef.current = [...l.slice(-2), { ikon, metin }];
+  }, []);
   const bildir = useCallback((ikon: string, metin: string) => {
+    if (gosteriRef.current?.araSahne) { bildirimBeklet(ikon, metin); return; }
     const id = ++ucanNo.current;
     // Aynı pankart ekrandayken yenisi eklenmez (art arda basınca üç kopya üst üste biniyordu).
     setBildirimler((b) => (b.some((x) => x.metin === metin) ? b : [...b.slice(-2), { id, ikon, metin }]));
     setTimeout(() => setBildirimler((b) => b.filter((x) => x.id !== id)), 2800);
-  }, []);
+  }, [bildirimBeklet]);
+  useEffect(() => {
+    if (araSahne || modal || !bekleyenBildirimRef.current.length) return;
+    const l = bekleyenBildirimRef.current;
+    bekleyenBildirimRef.current = [];
+    for (const b of l) bildir(b.ikon, b.metin);
+  }, [araSahne, modal, bildir]);
   const ucur = useCallback((x: number, y: number, z: number, metin: string, renk?: string) => {
     const s = sahneRef.current;
     if (!s) return;
@@ -1278,13 +1319,17 @@ function CiftlikOyunu() {
       setTimeout(() => odulGonder(window.innerWidth / 2, 116, "🪙", "altin", paraSayisi(gr.altin)), 300);
       setTimeout(() => odulGonder(window.innerWidth / 2, 116, EKINLER[gr.tohum].ikon, "tohum", gr.adet), 650);
     }
-    for (const g of gorevKontrol(d)) {
+    const onceGrup = acikGrupSayisi(d);
+    const bitenGorevler = gorevKontrol(d);
+    for (const g of bitenGorevler) {
       bildir("🏅", yz(SABLON.gorevTamam({ tr: g.metin, en: g.metinEn }, g.odul)));
       kutla("gorev");
       if (s) s.parcacik("konfeti", s.oyuncuX, ZEMIN_Y + 1.6, s.oyuncuZ, 16);
       // Ödül bildirimin olduğu yerden altına uçar.
       setTimeout(() => odulGonder(window.innerWidth / 2, 116, "🪙", "altin", paraSayisi(g.odul)), 350);
     }
+    // 🔓 Kilit kuralı: grubun altısı bitti, yeni hedefler açıldı (öğretici adımlarında duyurulmaz).
+    if (bitenGorevler.length && onceGrup >= GOREV_OGRETICI && acikGrupSayisi(d) > onceGrup) bildir("🔓", t3(M3.yeniHedefler, getGameLang()));
     // 📜 Şartı sağlanan tarifler açılır ve duyurulur.
     for (const y of tarifKontrol(d)) { bildir("📜", yz(SABLON.yeniTarif(YEMEKLER[y].ikon, ad2(YEMEKLER[y])))); kutla("gorev"); }
     // 🗺️ Yolculuk: biten bölümün ödülü (bir kez) ve kutlaması.
@@ -2001,11 +2046,45 @@ function CiftlikOyunu() {
     window.addEventListener("orientationchange", yaz);
     return () => { vv?.removeEventListener("resize", yaz); window.removeEventListener("resize", yaz); window.removeEventListener("orientationchange", yaz); };
   }, []);
-  const [madenHud, setMadenHud] = useState<{ no: number; acik: boolean; bitti: boolean; dogru: boolean | null; dovus: boolean; tarla: boolean; hayvan: boolean; kostebek: { secenekler: ContentItem[]; dogruI: number; secilen: number | null } | null } | null>(null);
+  const [madenHud, setMadenHud] = useState<{ no: number; acik: boolean; bitti: boolean; dogru: boolean | null; dovus: boolean; tarla: boolean; hayvan: boolean; kovan: boolean; kostebek: { secenekler: ContentItem[]; dogruI: number; secilen: number | null } | null } | null>(null);
   const madenHudYaz = useCallback((m: MadenSoru | null) => setMadenHud(m ? {
-    no: m.no, acik: m.acik, bitti: m.bitti, dogru: m.dogru, dovus: !!m.yaratik, tarla: !!m.tarla, hayvan: !!m.hayvan,
+    no: m.no, acik: m.acik, bitti: m.bitti, dogru: m.dogru, dovus: !!m.yaratik, tarla: !!m.tarla, hayvan: !!m.hayvan, kovan: !!m.kovan,
     kostebek: m.kostebek ? { secenekler: m.s.secenekler, dogruI: m.s.secenekler.findIndex((o) => o.id === m.s.hedef.id), secilen: m.kostebek.secilen } : null,
   } : null), []);
+  /** 📐 Soru bandı kartları örtmez: kartların ekrandaki yerine göre asıl yerinde ya da karşı tarafta durur (`_ciftlikBantYeri.ts`). */
+  const bantElRef = useRef<HTMLDivElement>(null);
+  const bildirimElRef = useRef<HTMLDivElement>(null);
+  const bantRef = useRef<{ el: HTMLElement; yer: BantYeri; t: number } | null>(null);
+  const bantYerlestir = useCallback(() => {
+    const el = bantElRef.current, ic = el?.firstElementChild as HTMLElement | null | undefined, s = sahneRef.current, bil = bildirimElRef.current;
+    if (!el || !ic || !s) { bantRef.current = null; if (bil) bil.style.top = ""; return; }
+    const kok = s.renderer.domElement.getBoundingClientRect(), en = kok.width, boy = kok.height;
+    // İki yerin kutusu da ölçülür (yer CSS'te; iç kutunun giriş animasyonu `offset*` ölçüsüne karışmaz). Arada çizim olmaz.
+    const kutu = (yer: BantYeri) => {
+      el.dataset.yer = yer;
+      const d = el.getBoundingClientRect(), x0 = d.left - kok.left + ic.offsetLeft, y0 = d.top - kok.top + ic.offsetTop;
+      return { x0, y0, x1: x0 + ic.offsetWidth, y1: y0 + ic.offsetHeight };
+    };
+    el.style.transform = "";
+    const asil = kutu("asil"), karsiHam = kutu("karsi");
+    const sag = [...(hudElRef.current?.querySelectorAll<HTMLElement>("[data-hud-kutu]") ?? [])].pop()?.getBoundingClientRect();
+    const kay = bantKaymasi(karsiHam, sag ? { x0: sag.left - kok.left, y0: sag.top - kok.top, x1: sag.right - kok.left, y1: sag.bottom - kok.top } : null);
+    const karsi = { ...karsiHam, x0: karsiHam.x0 + kay, x1: karsiHam.x1 + kay };
+    const kartlar = s.soruKartiKutulari(), bas = s.ekranKonumu(s.oyuncuX, 2.9, s.oyuncuZ), ayak = s.ekranKonumu(s.oyuncuX, 1, s.oyuncuZ);
+    const yari = Math.abs(ayak.y - bas.y) / 2, cocuk = { x0: bas.x - yari, y0: bas.y, x1: bas.x + yari, y1: ayak.y };
+    const simdi = performance.now(), b = bantRef.current?.el === el ? bantRef.current : null;
+    const yer = bantYeriSec(b?.yer ?? null, { asil: bantBedeli(asil, kartlar, cocuk, en, boy), karsi: bantBedeli(karsi, kartlar, cocuk, en, boy) }, b ? simdi - b.t : 0);
+    if (!b || b.yer !== yer) bantRef.current = { el, yer, t: simdi };
+    el.dataset.yer = yer;
+    if (yer === "karsi" && kay) el.style.transform = `translateX(${kay}px)`;
+    // Bant bildirimlerin yerine geldiyse bildirimler bandın ALTINA iner (altında kalıp okunmaz olmasın).
+    if (bil) {
+      bil.style.top = "";
+      const k = yer === "karsi" ? karsi : asil, ust = bil.getBoundingClientRect().top - kok.top;
+      if (k.y0 < ust + 44 && k.y1 > ust) bil.style.top = `${Math.round(k.y1 + 6)}px`;
+    }
+  }, []);
+  useLayoutEffect(() => { bantYerlestir(); }, [madenHud, bantYerlestir]);
   const madenSesi = useCallback((m: MadenSoru) => {
     const no = ++m.sesNo;
     m.sesBitis = null;
@@ -2144,15 +2223,17 @@ function CiftlikOyunu() {
   const hayvanSayRef = useRef(0);
   /** Deneme menüsü: ilk hayvan sorusu hemen ve tempoya takılmadan. */
   const hayvanZorlaRef = useRef(false);
-  /** Çocuğun son işi: soru o işin içinde sorulur (tarla mı kümes/ahır mı). */
-  const sonIsRef = useRef<"tarla" | "hayvan">("tarla");
+  /** Çocuğun son işi: soru o işin içinde sorulur (tarla mı, kümes/ahır mı, kovan mı). */
+  const sonIsRef = useRef<"tarla" | "hayvan" | "kovan">("tarla");
   const hayvanSoruDene = useCallback((simdi: number): boolean => {
     const s = sahneRef.current, d = durumRef.current;
     if (!s || madenSoruRef.current) return false;
     const zorla = hayvanZorlaRef.current;
     if (!zorla && hayvanSayRef.current < HAYVAN_SORU.onceToplama) return false;
+    // 🍯 Son iş bal almaksa aynı soru kovanların üstünde (`_ciftlikKovanSoru.ts`).
+    const kovanda = sonIsRef.current === "kovan";
     const kacak = new Set(s.kacakKonumlari().map((k) => k.id));
-    const adaylar = hayvanSoruAdaylari(d.hayvanlar, (id) => s.hayvanKonumu(id), s.oyuncuX, s.oyuncuZ, kacak);
+    const adaylar = kovanda ? kovanSoruAdaylari(d, s.oyuncuX, s.oyuncuZ) : hayvanSoruAdaylari(d.hayvanlar, (id) => s.hayvanKonumu(id), s.oyuncuX, s.oyuncuZ, kacak);
     if (!adaylar) return false;
     hasatSonraRef.current = simdi + HASAT_SORU.araMs;            // soru arası tarla sorusuyla ORTAK
     hayvanZorlaRef.current = false;
@@ -2160,12 +2241,14 @@ function CiftlikOyunu() {
     const k = hayvanSoruKur(adaylar, izin, (n) => soruKur(lang, n));
     if (!k) return true;                                         // izin yok: oyun sorusuz sürer, ürün normal
     const m: MadenSoru = {
-      no: ++soruNoRef.current, s: k.s, yildiz: -1, hucreler: [], hayvan: k.hayvan, kat: -1,
+      no: ++soruNoRef.current, s: k.s, yildiz: -1, hucreler: [], ...(kovanda ? { kovan: k.hayvan } : { hayvan: k.hayvan }), kat: -1,
       baslangic: simdi, acik: false, acikAt: null, bitti: false, dogru: null, sesNo: 0, sesBitis: null,
     };
     madenSoruRef.current = m;
     hayvanSayRef.current = 0; hasatSayRef.current = 0;
-    s.hayvanSoruKur(k.hayvan.map((h) => h.id), k.s.secenekler.map((o) => kartResmi(o.emoji ?? "")), { x: s.oyuncuX, z: s.oyuncuZ });
+    const resimler = k.s.secenekler.map((o) => kartResmi(o.emoji ?? "")), bas = { x: s.oyuncuX, z: s.oyuncuZ };
+    if (kovanda) s.madenSoruKurNokta(k.hayvan.map((h) => ({ x: h.x, z: h.z, y: KOVAN_KART_Y })), resimler, bas, CIFTLIK_KART_OLCEK);
+    else s.hayvanSoruKur(k.hayvan.map((h) => h.id), resimler, bas);
     soruSoruldu();
     madenHudYaz(m);
     madenSesi(m);
@@ -2183,7 +2266,7 @@ function CiftlikOyunu() {
     if (hasatSonraRef.current === 0) { hasatSonraRef.current = simdi + HASAT_SORU.ilkMs; return; }
     if (simdi < hasatSonraRef.current) return;
     // 🐔 Çocuk kümeste/ahırda çalışıyorsa soru hayvanların üstünde sorulur (tarlayla aynı ara).
-    if ((sonIsRef.current === "hayvan" || hayvanZorlaRef.current) && hayvanSoruDene(simdi)) return;
+    if ((sonIsRef.current !== "tarla" || hayvanZorlaRef.current) && hayvanSoruDene(simdi)) return;
     // Yoldan geçerken soru sorulmaz: önce birkaç ürün toplamış olmalı (deneme senaryosu bunu atlar).
     if (!soruZorlaRef.current && hasatSayRef.current < HASAT_SORU.onceHasat) return;
     // Serbest tarla: olgun ekinler `d.kareler`'den (tarla bir dikdörtgen değil). Sıra sabit: z, sonra x.
@@ -2211,12 +2294,12 @@ function CiftlikOyunu() {
     madenSesi(m);
   }, [lang, madenHudYaz, madenSesi, hayvanSoruDene]);
   /**
-   * Kartlı hayvanın ürünü toplandı (normal ürün sepette): cevap yazılır. Doğruysa fazladan
+   * Kartlı hayvanın ürünü ya da kartlı kovanın balı toplandı (normal ürün sepette): cevap yazılır. Doğruysa fazladan
    * `hasatBonusu` ürün + 🌟; yanlışta ceza yok, doğru kart yeşil yanar, kelime yeniden söylenir.
    */
   const hayvanCevapla = useCallback((n: number, urun: UrunId, x: number, z: number) => {
     const m = madenSoruRef.current, s = sahneRef.current, d = durumRef.current;
-    if (!m || m.bitti || !m.acik || !s || !m.hayvan) return;
+    if (!m || m.bitti || !m.acik || !s || !(m.hayvan || m.kovan)) return;
     m.bitti = true;
     const dogruI = m.s.secenekler.findIndex((o) => o.id === m.s.hedef.id);
     const { dogru, bonus } = hayvanCevabi(d, m, n, urun);
@@ -2426,6 +2509,19 @@ function CiftlikOyunu() {
     }, 1500);
     madenHudYaz(m);
   }, [madenHudYaz, madenKapat, madenPatlat]);
+  /**
+   * 🧨 Kattan ayrılırken (merdiven, çıkış) açık maden sorusu sessizce silinmez: soru uzaklaşınca olduğu gibi GÖRÜNÜR kapanır
+   * (doğru taş yeşil, kelime söylenir, küçük patlar). true: katta soru var, çağıran bu kez ayrılmaz (ses çalarken "Önce dinle").
+   */
+  const soruBekliyorRef = useRef(0);
+  const madenSorusuBekletir = useCallback((x: number, z: number): boolean => {
+    const m = madenSoruRef.current;
+    if (!m || m.tarla || m.hayvan || m.kovan) return false;
+    if (m.bitti) return true;                                 // kapanıyor (≈2 sn)
+    if (m.acik) { if (m.yaratik) dovusZaman(); else madenZaman(); return true; }
+    if (performance.now() - soruBekliyorRef.current > 1200) { soruBekliyorRef.current = performance.now(); ucur(x, ZEMIN_Y + 1.7, z, yz(M2.onceDinle)); }
+    return true;
+  }, [dovusZaman, madenZaman, ucur]);
   const madenTekrar = useCallback(() => {
     const m = madenSoruRef.current;
     if (!m || m.bitti) return;
@@ -2698,22 +2794,18 @@ function CiftlikOyunu() {
       // 🐔 Hayvan sorusunda da: önündeki kartlı hayvan, yanındaki kartsız hayvandan önce.
       const ho = oncelikliHayvan(hq, px, pz, s.yon);
       if (hq?.hayvan && ho >= 0) return { tur: "hayvan", id: hq.hayvan[ho].id };
+      const ko = oncelikliKovan(hq, px, pz, s.yon);
+      if (hq?.kovan && ko >= 0) return { tur: "kovan", i: hq.kovan[ko].id };
       return null;
     })();
-    /** Öteki her iş (kardan sürmüyorsa düğmenin bütün işi). */
+    /** Öteki her iş (kardan sürmüyorsa düğmenin bütün işi). Sıra TEK saf işlevde: `bakisHedefiSec` (`_ciftlikHedefSec.ts`). */
     const oteki = (): Hedef | null => {
     const sec = seciliRef.current, fis = fiskiyeRef.current;
     const cim = cimenRef.current;
     const ondeki = kareEylemi(d, ux0, uz0, sec, fis, cim);
-    const ise = (e: KareEylemi | null) => e === "capala" || e === "ek" || e === "sula" || e === "hasat" || e === "fiskiye" || e === "cimen";
-    // 🌾 Serbest tarla: bölgenin her boş çimeni "Çapala" olabildiği için YENİ çapa ve yabani temizliği canlılardan SONRA
-    // gelir (Pıtırcık bir çalının yanında dururken çocuk onunla konuşabilsin); var olan tarlanın işi yine önce.
-    if (ise(ondeki) && ondeki !== "capala") return { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
-    // 🚪 Kümes, ahır, at ahırı: kapının önünde kapıya bakarken "Gir"; yalnız ürünü hazır hayvan ve at kapıdan önce gelir
-    // (sevilecek hayvan ve Pıtırcık kapıdan sonra; `binaKapiHedefi`).
+    /** İşe yarar kare: iş yapan ya da (yeni çapa sayılırsa) çapalanacak boş çimen (`kareSinifi`). */
+    const ise = (e: KareEylemi | null) => kareSinifi(e) === "is" || e === "capala";
     const canlilar = s.varliklar();
-    const bKapi = binaKapiHedefi(d, canlilar, px, pz, s.yon, ux, uz);
-    if (bKapi) return bKapi;
     /** Çevrede (önde) işe yarayan en yakın kare — art arda basarak etrafını işleyen çocuk için. `capa`: yeni çapa da sayılır. */
     const yakinKare = (capa = true): Hedef | null => {
       let yakin: { h: Hedef; m: number } | null = null;
@@ -2729,91 +2821,116 @@ function CiftlikOyunu() {
       }
       return yakin ? yakin.h : null;
     };
-
-    // 1) Hareketli varlıklar. ⚠️ Evcil dost peşinden geldiği için çoğu zaman
-    // yanındadır — öne alınsaydı tarlada dönen çocuğun düğmesi "Sev" olurdu.
-    let enIyi: { h: Hedef; m: number; pitir: boolean } | null = null;
-    let urunlu: { h: Hedef; m: number } | null = null;
     let evcil: Hedef | null = null;
-    for (const v of canlilar) {
-      const m = uzak(v.x, v.z);
-      if (v.tur === "evcil") { if (m < 0.75) evcil = varlikHedefi(v); continue; }
-      // 🥚 TOPLAMAK ÖNCELİKLİ: ürünü hazır hayvan, daha yakındaki başka bir canlıdan önce seçilir
-      // (ve biraz daha uzaktan) — sürünün içinde "Sev" ile "Topla" arasında gidip gelinmesin.
-      if (v.tur === "hayvan" && m < 1.3 && d.hayvanlar.some((a) => String(a.id) === v.id && a.urunHazir) && (!urunlu || m < urunlu.m)) urunlu = { h: varlikHedefi(v), m };
-      const sinir = v.tur === "pitir" ? 1.15 : v.tur === "at" ? 1.3 : 1.0;
-      if (m < sinir && (!enIyi || m < enIyi.m)) enIyi = { h: varlikHedefi(v), m, pitir: v.tur === "pitir" };
-    }
-    if (urunlu) return urunlu.h;
-    // Tarlanın İÇİNDE duran çocuğun yanına gelen Pıtırcık işi bölmez: çevrede iş varsa o seçilir
-    // (Pıtırcıkla konuşmak için ona dönüp dibine gelmek yeter).
-    if (enIyi?.pitir && enIyi.m > 0.6 && tarlaKaresiMi(d, Math.floor(px), Math.floor(pz))) {
-      const yk = yakinKare(false);
-      if (yk) return yk;
-    }
-    if (enIyi) return enIyi.h;
-    // 2) Sabit yerler.
-    const K = NOKTALAR;
-    if (uzak(K.kapi.x + 0.5, K.kapi.z + 1) < 0.95) return { tur: "kapi" };
-    // 🪚 Çiftlikte konuşulacak usta YOK: binalar ve çok büyük engeller köydeki Marangoz'un penceresinden (24 Kasım 2026).
-    if (uzak(K.sandik.x + 0.5, K.sandik.z + 0.5) < 1.05) return { tur: "sandik" };
-    if (uzak(K.pano.x + 0.5, K.pano.z + 0.5) < 1.05) return { tur: "pano" };
-    if (uzak(K.ocak.x + 0.5, K.ocak.z + 0.5) < 1.05) return { tur: "ocak" };
-    if (ux > K.dukkan.x0 - 0.4 && ux < K.dukkan.x1 + 1.4 && uz > K.dukkan.z + 0.2 && uz < K.dukkan.z + 1.8) return { tur: "dukkan" };
-    // Koca ağaç: 2×2 gövde — erişim noktası gövdenin kenarına değiyorsa.
-    for (const a of K.elmaAgaclari) { const m = elmaMerkez(a); if (Math.abs(ux - m.x) < 1.4 && Math.abs(uz - m.z) < 1.4) return { tur: "agac", x: a.x, z: a.z }; }
-    for (let i = 0; i < MEYVE_SLOTLARI.length; i++) if (uzak(MEYVE_SLOTLARI[i].x + 0.5, MEYVE_SLOTLARI[i].z + 0.5) < 0.95) return { tur: "bahce", i };
-    for (let i = 0; i < KOVAN_SLOTLARI.length; i++) if (uzak(KOVAN_SLOTLARI[i].x + 0.5, KOVAN_SLOTLARI[i].z + 0.5) < 0.85) return { tur: "kovan", i };
-    // ✖ Günün hazinesi (kazılmadıysa).
-    const hz = kesifRef.current?.yerler[KESIF_SAYI];
-    if (hz && d.kesif?.gun === d.gun && !d.kesif.kazildi && uzak(hz.x + 0.5, hz.z + 0.5) < 0.9) return { tur: "hazine" };
-    // Yapı yerleri (2×2): bakılan nokta yerin içinde ya da hemen kenarında.
-    for (const y of kuruluYapilar(d)) {
-      if (ux > y.x - 0.3 && ux < y.x + 2.3 && uz > y.z - 0.3 && uz < y.z + 2.3) return { tur: "yapi", i: y.i };
-    }
-    // Ağılın (binanın) kapısı: yaylaya çıkış. Ağıl yoksa yayla yok.
-    const agK = agilKapisi(d);
-    if (agK && uzak(agK.x + 0.5, agK.z + 0.5) < 0.95) return { tur: "yayla" };
-    // Batı kıyısındaki köprü: Fısıltı Ormanı.
-    if (uzak(ORMAN_KAPISI.x + 0.5, ORMAN_KAPISI.z + 0.5) < 0.95) return { tur: "orman" };
-    // İskelenin ucu, denize (doğuya) bakarken: Mercan Koyu'na dal. İskelenin yanlarından balık
-    // tutulmaya devam eder.
-    if (px > DALIS_YERI.x0 && pz > DALIS_YERI.z0 && pz < DALIS_YERI.z1 && Math.sin(s.yon) > 0.6) {
-      // Denizanası Gecesi'nde iskelenin ucu seyir yeridir.
-      return denizanasiVakti(d) && d.takvim.dz !== d.gun ? { tur: "denizanasi" } : { tur: "dalis" };
-    }
-    // 🛒 Gezgin Tüccar (mevsimin 2. ve 5. günü, meydanın güneybatısında).
-    // ⚠️ Tüccarın tezgâhı TARLANIN KENARINDA kurulur (kullanıcının ekran görüntüsü: düğme "Tüccar"
-    // diyordu, çocuk yanındaki toprağı sulamak istiyordu). Tarlanın içinde duran ve çevresinde iş
-    // olan çocuk için tezgâh ancak tam önündeyse (0.7) seçilir; yoksa iş kazanır.
-    if (tuccarGunuMu(d.gun)) {
-      const tm = uzak(TUCCAR_YERI.x, TUCCAR_YERI.z - 0.9);
-      if (tm < 1.1 && (tm < 0.7 || !tarlaKaresiMi(d, Math.floor(px), Math.floor(pz)) || !yakinKare(false))) return { tur: "tuccar" };
-    }
-    // 🌉 Köprünün altındaki su balık suyu değil (`oltaSuyu`): şamandıra tahtaya düşüyordu (24 Kasım 2026).
-    const su = oltaSuyu(harita, ux0, uz0);
-    if (su === "gol" && golKenariMi(harita, Math.floor(px), Math.floor(pz))) {
-      // Kova eksikse önce doldurur; doluysa balık tutar.
-      return d.kovaSu < d.kovaKapasite ? { tur: "gol" } : { tur: "su", yer: "gol", x: ux0 + 0.5, z: uz0 + 0.5 };
-    }
-    if (su === "deniz") return { tur: "su", yer: "deniz", x: ux0 + 0.5, z: uz0 + 0.5 };
-    // 🌿 Yabani arazi: bakılan karede ot, çalı, taş, kütük ya da iri kaya varsa onu temizler; boş bölge karesi çapalanır.
-    // ⚠️ Sabit yerlerden (kapı, pano, tüccar, hazine, göl…) SONRA: bölge onların önüne kadar uzanıyor; önce gelince
-    // tüccarın önündeki çalı "Temizle", panonun yanındaki çimen "Çapala" diyordu (denetçi, 22 Kasım 2026).
-    // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Çiftçi kaldırır.
-    const de = devEngelKaresi(d, ux0, uz0);
-    if (de) return { tur: "devEngel", id: de.id };
-    if (yabaniVarMi(d, ux0, uz0)) return { tur: "yabani", x: ux0, z: uz0 };
-    if (ondeki === "capala") return { tur: "kare", x: ux0, z: uz0, eylem: "capala" };
-    // 3) Tarla: önündeki iş bekleyen kare yukarıda seçildi; burada çevrede İŞE YARAYAN bir kare.
-    const yakin = yakinKare();
-    if (yakin) return yakin;
-    if (ondeki) return { tur: "kare", x: ux0, z: uz0, eylem: ondeki };
-    // 🌳 Çiftlikteki ağaç (elma ağacı hariç): dibine bakınca kesilir.
-    if (!evcil) { const cai = yakinCiftlikAgaci(d, harita, ux, uz); if (cai >= 0) return { tur: "ciftlikAgac", i: cai }; }
-    // Peşindeki evcil dost ayrı katmanda: kardanın "Yuvarla"sı ondan önce gelir.
-    evcilHd = evcil;
-    return null;
+    return bakisHedefiSec<Hedef>({
+      // 1) 🎯 İŞ YAPAN HEDEF ÖNCE (kullanıcı, 15 Aralık 2026: *"Çalıları keseyim diyorum, market açılıyor … sulamak istiyorum
+      // ama Pıtırcığa dokunuyorum"*). Tarla karesinin basamağı `kareSinifi`'nde (ek, sula, topla…); yabani (çalı, ot, taş, kütük,
+      // kaya) kesilir: iş.
+      is: () => {
+        if (ise(ondeki) && ondeki !== "capala") return { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
+        if (yabaniVarMi(d, ux0, uz0)) return { tur: "yabani", x: ux0, z: uz0 };
+        return null;
+      },
+      // 2) Kapı ve canlılar.
+      canli: () => {
+        // 🚪 Kümes, ahır, at ahırı: kapının önünde kapıya bakarken "Gir"; yalnız ürünü hazır hayvan ve at kapıdan önce gelir
+        // (sevilecek hayvan ve Pıtırcık kapıdan sonra; `binaKapiHedefi`).
+        const bKapi = binaKapiHedefi(d, canlilar, px, pz, s.yon, ux, uz);
+        if (bKapi) return bKapi;
+        // Hareketli varlıklar. ⚠️ Evcil dost peşinden geldiği için çoğu zaman yanındadır — öne alınsaydı tarlada dönen
+        // çocuğun düğmesi "Sev" olurdu.
+        let enIyi: { h: Hedef; m: number; pitir: boolean } | null = null;
+        let urunlu: { h: Hedef; m: number } | null = null;
+        for (const v of canlilar) {
+          const m = uzak(v.x, v.z);
+          if (v.tur === "evcil") { if (m < 0.75) evcil = varlikHedefi(v); continue; }
+          // 🥚 TOPLAMAK ÖNCELİKLİ: ürünü hazır hayvan, daha yakındaki başka bir canlıdan önce seçilir
+          // (ve biraz daha uzaktan) — sürünün içinde "Sev" ile "Topla" arasında gidip gelinmesin.
+          if (v.tur === "hayvan" && m < 1.3 && d.hayvanlar.some((a) => String(a.id) === v.id && a.urunHazir) && (!urunlu || m < urunlu.m)) urunlu = { h: varlikHedefi(v), m };
+          const sinir = v.tur === "pitir" ? 1.15 : v.tur === "at" ? 1.3 : 1.0;
+          if (m < sinir && (!enIyi || m < enIyi.m)) enIyi = { h: varlikHedefi(v), m, pitir: v.tur === "pitir" };
+        }
+        if (urunlu) return urunlu.h;
+        // Tarlanın İÇİNDE duran çocuğun yanına gelen Pıtırcık işi bölmez: çevrede iş varsa o seçilir
+        // (Pıtırcıkla konuşmak için ona dönüp dibine gelmek yeter).
+        if (enIyi?.pitir && enIyi.m > 0.6 && tarlaKaresiMi(d, Math.floor(px), Math.floor(pz))) {
+          const yk = yakinKare(false);
+          if (yk) return yk;
+        }
+        if (enIyi) return enIyi.h;
+        return null;
+      },
+      // 3) Sabit yerler (dokunma alanları `SABIT_YER_ALANLARI`; pay yok).
+      yer: () => {
+        const K = NOKTALAR;
+        if (sabitYerAlaninda("kapi", ux, uz)) return { tur: "kapi" };
+        // 🪚 Çiftlikte konuşulacak usta YOK: binalar ve çok büyük engeller köydeki Marangoz'un penceresinden (24 Kasım 2026).
+        if (sabitYerAlaninda("sandik", ux, uz)) return { tur: "sandik" };
+        if (sabitYerAlaninda("pano", ux, uz)) return { tur: "pano" };
+        if (sabitYerAlaninda("ocak", ux, uz)) return { tur: "ocak" };
+        if (sabitYerAlaninda("dukkan", ux, uz)) return { tur: "dukkan" };
+        // Koca ağaç: 2×2 gövde — erişim noktası gövdenin kenarına değiyorsa.
+        for (const a of K.elmaAgaclari) { const m = elmaMerkez(a); if (Math.abs(ux - m.x) < 1.4 && Math.abs(uz - m.z) < 1.4) return { tur: "agac", x: a.x, z: a.z }; }
+        for (let i = 0; i < MEYVE_SLOTLARI.length; i++) if (uzak(MEYVE_SLOTLARI[i].x + 0.5, MEYVE_SLOTLARI[i].z + 0.5) < 0.95) return { tur: "bahce", i };
+        for (let i = 0; i < KOVAN_SLOTLARI.length; i++) if (uzak(KOVAN_SLOTLARI[i].x + 0.5, KOVAN_SLOTLARI[i].z + 0.5) < 0.85) return { tur: "kovan", i };
+        // ✖ Günün hazinesi (kazılmadıysa).
+        const hz = kesifRef.current?.yerler[KESIF_SAYI];
+        if (hz && d.kesif?.gun === d.gun && !d.kesif.kazildi && uzak(hz.x + 0.5, hz.z + 0.5) < 0.9) return { tur: "hazine" };
+        // Yapı yerleri (2×2): bakılan nokta yerin içinde ya da hemen kenarında.
+        for (const y of kuruluYapilar(d)) {
+          if (ux > y.x - 0.3 && ux < y.x + 2.3 && uz > y.z - 0.3 && uz < y.z + 2.3) return { tur: "yapi", i: y.i };
+        }
+        // Ağılın (binanın) kapısı: yaylaya çıkış. Ağıl yoksa yayla yok.
+        const agK = agilKapisi(d);
+        if (agK && uzak(agK.x + 0.5, agK.z + 0.5) < 0.95) return { tur: "yayla" };
+        // Batı kıyısındaki köprü: Fısıltı Ormanı.
+        if (sabitYerAlaninda("orman", ux, uz)) return { tur: "orman" };
+        // İskelenin ucu, denize (doğuya) bakarken: Mercan Koyu'na dal. İskelenin yanlarından balık
+        // tutulmaya devam eder.
+        if (px > DALIS_YERI.x0 && pz > DALIS_YERI.z0 && pz < DALIS_YERI.z1 && Math.sin(s.yon) > 0.6) {
+          // Denizanası Gecesi'nde iskelenin ucu seyir yeridir.
+          return denizanasiVakti(d) && d.takvim.dz !== d.gun ? { tur: "denizanasi" } : { tur: "dalis" };
+        }
+        // 🛒 Gezgin Tüccar (mevsimin 2. ve 5. günü, meydanın güneybatısında).
+        // ⚠️ Tüccarın tezgâhı TARLANIN KENARINDA kurulur (kullanıcının ekran görüntüsü: düğme "Tüccar"
+        // diyordu, çocuk yanındaki toprağı sulamak istiyordu). Tarlanın içinde duran ve çevresinde iş
+        // olan çocuk için tezgâh ancak tam önündeyse (0.7) seçilir; yoksa iş kazanır.
+        if (tuccarGunuMu(d.gun) && sabitYerAlaninda("tuccar", ux, uz)) {
+          if (tuccarUzakligi(ux, uz) < 0.7 || !tarlaKaresiMi(d, Math.floor(px), Math.floor(pz)) || !yakinKare(false)) return { tur: "tuccar" };
+        }
+        // 🌉 Köprünün altındaki su balık suyu değil (`oltaSuyu`): şamandıra tahtaya düşüyordu (24 Kasım 2026).
+        const su = oltaSuyu(harita, ux0, uz0);
+        if (su === "gol" && golKenariMi(harita, Math.floor(px), Math.floor(pz))) {
+          // Kova eksikse önce doldurur; doluysa balık tutar.
+          return d.kovaSu < d.kovaKapasite ? { tur: "gol" } : { tur: "su", yer: "gol", x: ux0 + 0.5, z: uz0 + 0.5 };
+        }
+        if (su === "deniz") return { tur: "su", yer: "deniz", x: ux0 + 0.5, z: uz0 + 0.5 };
+        return null;
+      },
+      // 4) Gri bilgi hâli (bekle, kova boş, tohum yok, çok büyük engel): iş YAPMAZ, bu yüzden kişiden ve sabit yerden sonra
+      // (yoksa ekili karenin arkasındaki Tüccar'a ve kapıya ulaşılamıyordu; denetçi, 15 Aralık 2026). Çevrede iş yapan kare
+      // varsa o (art arda basarak tarlasını işleyen çocuk).
+      gri: () => {
+        if (kareSinifi(ondeki) === "gri") return yakinKare(false) ?? { tur: "kare", x: ux0, z: uz0, eylem: ondeki! };
+        // 🪨 Çok büyük engel (kocaman kaya, devrilmiş koca ağaç, dev kök): aletle kırılmaz, Marangoz kaldırır.
+        const de = devEngelKaresi(d, ux0, uz0);
+        if (de) return { tur: "devEngel", id: de.id };
+        return null;
+      },
+      // 5) Boş çimeni çapalamak ve çevredeki işe yarar kare (sabit yerlerden SONRA: bölge onların önüne kadar uzanıyor;
+      // önce gelince panonun yanındaki çimen "Çapala" diyordu — denetçi, 22 Kasım 2026).
+      capa: () => {
+        if (ondeki === "capala") return { tur: "kare", x: ux0, z: uz0, eylem: "capala" };
+        const yakin = yakinKare();
+        if (yakin) return yakin;
+        if (ondeki) return { tur: "kare", x: ux0, z: uz0, eylem: ondeki };
+        // 🌳 Çiftlikteki ağaç (elma ağacı hariç): dibine bakınca kesilir.
+        if (!evcil) { const cai = yakinCiftlikAgaci(d, harita, ux, uz); if (cai >= 0) return { tur: "ciftlikAgac", i: cai }; }
+        // Peşindeki evcil dost ayrı katmanda: kardanın "Yuvarla"sı ondan önce gelir.
+        evcilHd = evcil;
+        return null;
+      },
+    });
     };
     return ciftlikDugmeSec<Hedef>({
       soru: soruHd, kardanKoy: kEtkin?.tur === "koy" ? kardanHd(kEtkin) : null, cek: cekHd, tezgah: tezgahHd, kurt: kurtHd,
@@ -2963,7 +3080,7 @@ function CiftlikOyunu() {
         const yapi = d.yapilar[String(h.i)];
         if (!yapi) return { ikon: "✋", ad: "", aktif: false };
         if (yapi === "kuyu") return { ikon: "💧", ad: yz(d.kovaSu < d.kovaKapasite ? DUGME.doldur : DUGME.kovaDolu), aktif: true };
-        if (yapi === "ambar") return eldekiAdet(d, "bugday") > 0 ? { ikon: "🌾", ad: yz(DUGME.samanKoy), aktif: true } : { ikon: "🌾", ad: yz(DUGME_SABLON.saman(d.saman)), aktif: true };
+        if (yapi === "ambar") return eldekiAdet(d, "bugday") > 0 || (eldekiAdet(d, "saman") > 0 && caliSamaniYeri(d) > 0) ? { ikon: "🌾", ad: yz(DUGME.samanKoy), aktif: true } : { ikon: "🌾", ad: yz(DUGME_SABLON.saman(d.saman)), aktif: true };
         return { ikon: "🐣", ad: yz(DUGME.civcivler), aktif: true };
       }
       case "evici": {
@@ -3223,8 +3340,11 @@ function CiftlikOyunu() {
     if (gosteriRef.current) return false;
     gosteriRef.current = sn;
     setSinemaAcik(true);
+    setAraSahne(!!sn.araSahne);
+    // Ekrandaki bildirimler sahnenin üstünde kalmaz: bekletilir, sahne bitince yeniden çıkar.
+    if (sn.araSahne) setBildirimler((b) => { for (const x of b) bildirimBeklet(x.ikon, x.metin); return b.length ? [] : b; });
     return true;
-  }, []);
+  }, [bildirimBeklet]);
 
   // ---- 🎬 ara sahne oynatıcısı (`_ciftlikOlay.ts`): köye ilk giriş, anıt sahneleri, çiftlikte açılış ve dostluk -----
   // Olaydaki kişiler (`olay.kisiler`: yürüyen köylüler, Pıtırcık, uçan Bilge Baykuş) sinema yuvasından sürülür;
@@ -3258,10 +3378,11 @@ function CiftlikOyunu() {
     setOlayBant({ replik: null });
     bantYaz();
     return sinemaBaslat({
-      kare: (dt) => {
+      kare: (dt, ham) => {
         // Olay sürerken alandan çıkıldıysa (başka alana geçiş) olay iptal: kişiler yerine.
         if (!s.olayAlanindaMi(alan)) { olayGec(o); return; }
-        olayIlerle(o, dt);
+        // ⏱️ Gerçek süreyle ilerler: yavaş çizen cihazda sahne ağırlaşmaz (`olayKareSuresi`).
+        olayIlerle(o, olayKareSuresi(dt, ham));
         if (!o.bitti) uygula();
         kare?.(o);
         bantYaz();
@@ -3295,6 +3416,7 @@ function CiftlikOyunu() {
       sonra: () => { sonra?.(); },
       bilgi: () => ({ adim: o.i, toplam: o.olay.adimlar.length }),
       dondur: true,
+      araSahne: true,
     });
   }, [sinemaBaslat]);
 
@@ -3449,7 +3571,7 @@ function CiftlikOyunu() {
       for (const q of bekleyenDostSahneleri(d)) {
         const p = s.pitirKonumu(q.id);
         if (!p) continue;
-        const olay = dostOlayi(q.id, q.esik, { pitir: p, cocuk, izgara, gorunmez: (x, z) => s.olayNoktasiGorunmez(x, z, 1.1, 0.6, "ciftlik") });
+        const olay = dostOlayi(q.id, q.esik, { pitir: p, cocuk, izgara, gorunmez: (x, z) => s.olayNoktasiGorunmez(x, z, 1.1, 0.6, "ciftlik"), isAlani: (x, z) => haritadaMi(x, z) && isAlaniMi(d, x, z) });
         if (olayOynat(olay, () => { dostBittiRef.current = performance.now(); })) { sahneGor(d, dostSahneKimligi(q.id, q.esik)); kaydet(); }
         return;
       }
@@ -4110,6 +4232,8 @@ function CiftlikOyunu() {
           // ⬇️ MERDİVEN KENDİLİĞİNDEN İNDİRMEZ (kullanıcı: *"kazarken merdiven çıkınca bir anda aşağı iniyoruz,
           // belki inmek istemiyorum"*): taşı kıran art arda basışın devamı merdivene denk geliyordu. İlk basış
           // yalnız SORAR; inmek için en az `MERDIVEN_ONAY_MS` sonra bir kez daha basılır.
+          // 🕳️ Dipsiz Kuyu'nun son katı: merdiven çizilir ama aşağısı yok; HER basış bunu söyler (ikinci basış sessizdi).
+          if (d.magara.kat === KUYU_SON) { SES.hayir(); bildir("🕳️", m2(M2.kuyuDibi, lang)); break; }
           const simdiM = performance.now(), mo = merdivenOnayRef.current;
           if (!mo || mo.kat !== d.magara.kat || mo.i !== h.i || simdiM - mo.t > MERDIVEN_ONAY_SURE_MS) {
             merdivenOnayRef.current = { kat: d.magara.kat ?? 0, i: h.i, t: simdiM };
@@ -4118,6 +4242,8 @@ function CiftlikOyunu() {
             break;
           }
           if (simdiM - mo.t < MERDIVEN_ONAY_MS) break;
+          // 🧨 Katta açık soru varken bu basış soruyu görünür kapatır, sonraki basış iner (`madenSorusuBekletir`).
+          if (madenSorusuBekletir(p.x, p.z)) { merdivenOnayRef.current = { ...mo, t: simdiM }; break; }
           merdivenOnayRef.current = null;
           const yk = merdivenIn(d);
           if (!yk) { if (d.magara.kat === MAGARA_KAT && !d.magara.kalbi) { SES.hayir(); bildir("🕳️", m2(M2.dipsizKuyu, lang)); } break; }
@@ -4133,6 +4259,7 @@ function CiftlikOyunu() {
             : dinlenmeMi(kat) ? M2.dinlenmeKati(kat) : M2.katAd(kat, cdil(KAT_BICIM_AD[katBicimi(kat, d.gun)], KAT_BICIM_AD_EN[katBicimi(kat, d.gun)], lang)), lang));
           break;
         }
+        // Asansörlü katta soru çıkmaz (sorulacak taş ve yaratık yok; bekçi `ciftlikMerdivenSoru.test.tsx`): soru denetimi gerekmez.
         if (c.tur === "asansor") { setModal({ tur: "asansor" }); break; }
         if (c.tur === "sandik") {
           const r = sandikAc(d);
@@ -4177,12 +4304,13 @@ function CiftlikOyunu() {
             ucur(cx, ZEMIN_Y + 2, cz, m2(M2.kovaDoldu, lang));
           } else ucur(cx, ZEMIN_Y + 2, cz, m2(M2.kovaZatenDolu, lang));
         } else if (yapi === "ambar") {
-          const n = samanKoy(d);
-          if (n > 0) {
+          // 🍃 Önce buğday (3'er saman), sonra çalıdan gelen saman (1'er): ikisi de aynı ambara girer.
+          const n = samanKoy(d), cali = caliSamaniKoy(d);
+          if (n > 0 || cali > 0) {
             s.eylemOynat("sepet"); sfx("topla", { seri: 4 });
             s.parcacik("yaprak", cx, ZEMIN_Y + 1.2, cz + 0.6, 14);
-            ucur(cx, ZEMIN_Y + 2.4, cz, m2(M2.saman(n * 3, d.saman, SAMAN_AZAMI), lang), "#ffd84a");
-            if (sayacAl(d, "samanKoy") <= n) bildir("🌾", m2(M2.samanBilgi, lang));
+            ucur(cx, ZEMIN_Y + 2.4, cz, m2(M2.saman(n * 3 + cali, d.saman, SAMAN_AZAMI), lang), "#ffd84a");
+            if (sayacAl(d, "samanKoy") + sayacAl(d, "caliSaman") <= n + cali) bildir("🌾", m2(M2.samanBilgi, lang));
             s.dinamikYenile(d);
           } else {
             ucur(cx, ZEMIN_Y + 2.4, cz, m2(d.saman >= SAMAN_AZAMI ? M2.ambarDolu : M2.samanAz(d.saman, SAMAN_AZAMI), lang));
@@ -4298,6 +4426,9 @@ function CiftlikOyunu() {
         const sl = KOVAN_SLOTLARI[h.i];
         s.yuzunuDondur(sl.x + 0.5, sl.z + 0.5);
         const k = d.kovanlar[String(h.i)];
+        // 🍯 Kartlı kovan: ses bitmeden balı alınmaz (kazara cevap koruması); alınınca cevap sayılır.
+        const kk = k?.hazir ? kovanToplamaKarari(madenSoruRef.current, h.i) : null;
+        if (kk?.tur === "dinle") { SES.pitir(); ucur(sl.x + 0.5, ZEMIN_Y + 1.8, sl.z + 0.5, m2(M2.onceDinle, lang)); break; }
         if (!k && kovanKur(d, h.i)) {
           s.eylemOynat("kese"); sfx("guc"); bitti();
           ucur(sl.x + 0.5, ZEMIN_Y + 1.5, sl.z + 0.5, m2(M2.kovanKuruldu, lang));
@@ -4310,6 +4441,8 @@ function CiftlikOyunu() {
           ucur(sl.x + 0.5, ZEMIN_Y + 1.6, sl.z + 0.5, "+1 🍯");
           odulDunya(sl.x + 0.5, ZEMIN_Y + 1.2, sl.z + 0.6, "🍯", "sepet", 1);
           kelimeSoyle("🍯");
+          hayvanSayRef.current += 1; sonIsRef.current = "kovan";
+          if (kk?.tur === "cevap") hayvanCevapla(kk.n, "bal", sl.x + 0.5, sl.z + 0.5);
           s.dinamikYenile(d);
         } else uyar("arilarBal", () => ucur(sl.x + 0.5, ZEMIN_Y + 1.6, sl.z + 0.5, m2(M2.arilarBal, lang)));
         break;
@@ -4444,7 +4577,7 @@ function CiftlikOyunu() {
     sonrasi(once);
     tazele();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Endless Mum'dan taşındığı gibi; bağımlılık eklemek davranışı değiştirir
-  }, [bildir, bulmacaBaslat, derineGir, enerjiIste, harita, kardanCiz, kardanKondu, hasatCevapla, hayvanCevapla, kaydet, kelimeSoyle, kisiKonusur, koyIlkGiris, tarifSayfasi, kesifHazirla, madenCevapla, madenOdulu, madenSoruBaslat, mutluZipla, odulDunya, oltaCek, pitirKonus, senlikBaslat, sesiAc, setModal, setSeciliTohum, sonrasi, soruBaslat, cekBaslat, cekBas, tazele, ucur, uyar, yakalamaBasla, lang]); // paraSayisi saf
+  }, [bildir, bulmacaBaslat, derineGir, enerjiIste, harita, kardanCiz, kardanKondu, hasatCevapla, hayvanCevapla, kaydet, kelimeSoyle, kisiKonusur, koyIlkGiris, tarifSayfasi, kesifHazirla, madenCevapla, madenSorusuBekletir, madenOdulu, madenSoruBaslat, mutluZipla, odulDunya, oltaCek, pitirKonus, senlikBaslat, sesiAc, setModal, setSeciliTohum, sonrasi, soruBaslat, cekBaslat, cekBas, tazele, ucur, uyar, yakalamaBasla, lang]); // paraSayisi saf
 
   /**
    * 👆 GİRDİDEN EYLEM (tur 75, `_ciftlikArtci.ts`): dokunuş, büyük düğme (ve basılı tutmanın tekrarı), ikinci parmak,
@@ -4616,6 +4749,7 @@ function CiftlikOyunu() {
     const s = sahneRef.current;
     gosteriRef.current = null;
     setSinemaAcik(false);
+    setAraSahne(false);
     if (s) s.kamOdak = null;
     g?.bitir(gecildi);
     g?.sonra();
@@ -4791,6 +4925,8 @@ function CiftlikOyunu() {
   // ---- uyku -------------------------------------------------------------------
   const uyu = useCallback((otomatik: boolean) => {
     const d = durumRef.current;
+    // 🌙 Gün biterken açık kartlı soru (tarla, kümes, kovan, maden) kapanır: bandı sabah gösterisinin üstünde kalıyordu.
+    madenSoruBirak();
     const s = sahneRef.current;
     const once = seviyeOf(d.xp);
     const uykuSaat = d.saat, enerjiKalan = d.enerji.deger;      // gece ikisi de sıfırlanır: önce oku
@@ -4838,65 +4974,9 @@ function CiftlikOyunu() {
     else if (d.insaat) bildir("🔨", m2(M2.ustaCalisiyor(insaatKalanGun(d)), lang));
     sonrasi(once);
     kaydetSimdi();
-  }, [bildir, derindenCik, etkinlikHazirla, kaydetSimdi, kesifHazirla, oltaBirak, rakipBirak, senlikHazirla, setModal, sonrasi, lang]);
+  }, [bildir, derindenCik, etkinlikHazirla, kaydetSimdi, kesifHazirla, madenSoruBirak, oltaBirak, rakipBirak, senlikHazirla, setModal, sonrasi, lang]);
 
-  // ---- dokunuşla hedefe yürü --------------------------------------------------
-  const dokunusHedefi = useCallback((cx: number, cy: number): { h: Hedef; x: number; z: number } | null => {
-    const s = sahneRef.current;
-    if (!s) return null;
-    const d = durumRef.current;
-    const el = s.renderer.domElement.getBoundingClientRect();
-    const lx = cx - el.left, ly = cy - el.top;
-    const yakin = (x: number, y: number, z: number, r = 46) => {
-      const p = s.ekranKonumu(x, y, z);
-      return p.gorunur && Math.hypot(p.x - lx, p.y - ly) < r;
-    };
-    if (s.icerde) {
-      for (const e of EV_ESYALARI) {
-        if (!esyaVarMi(e, d.dekor) || e.id === "masa") continue;
-        const o = s.evDunya((e.alan[0] + e.alan[2]) / 2, (e.alan[1] + e.alan[3]) / 2);
-        const yer = e.id === "takvim" ? 1.5 : e.id === "kupa" ? 1.5 : e.id === "kapi" ? 0.2 : 0.6;
-        if (yakin(o.x, ZEMIN_Y + yer, o.z, 44)) { const on = s.evDunya(esyaOnu(e).x, esyaOnu(e).z); return { h: { tur: "evici", esya: e }, x: on.x, z: on.z }; }
-      }
-      return null;
-    }
-    for (const v of s.varliklar()) {
-      if (yakin(v.x, ZEMIN_Y + 0.6, v.z)) return { h: varlikHedefi(v), x: v.x, z: v.z };
-    }
-    const K = NOKTALAR;
-    if (yakin(K.kapi.x + 0.5, ZEMIN_Y + 1, K.kapi.z + 0.9, 40)) return { h: { tur: "kapi" }, x: K.kapi.x + 0.5, z: K.kapi.z + 1.6 };
-    if (yakin(K.sandik.x + 0.5, ZEMIN_Y + 0.5, K.sandik.z + 0.5, 36)) return { h: { tur: "sandik" }, x: K.sandik.x + 0.5, z: K.sandik.z + 1.5 };
-    if (yakin(K.pano.x + 0.5, ZEMIN_Y + 1.5, K.pano.z + 0.5, 36)) return { h: { tur: "pano" }, x: K.pano.x + 0.5, z: K.pano.z + 1.5 };
-    if (yakin(K.dukkanci.x, ZEMIN_Y + 1.2, K.dukkanci.z, 56)) return { h: { tur: "dukkan" }, x: 29.5, z: 11.6 };
-    for (const a of K.elmaAgaclari) {
-      // Kütüğe ya da taca dokunmak: gövdenin önüne yürü, salla (taç normal boyda — ELMA_TACI_NORMAL).
-      const m = elmaMerkez(a);
-      if (yakin(m.x, ZEMIN_Y + 1, m.z + 1, 60) || yakin(m.x, ZEMIN_Y + ELMA_KUTUK + ELMA_TACI_NORMAL.ustY, m.z, 85)) return { h: { tur: "agac", x: a.x, z: a.z }, x: m.x, z: m.z + 1.75 };
-    }
-    if (yakin(K.ocak.x + 0.5, ZEMIN_Y + 0.6, K.ocak.z + 0.5, 36)) return { h: { tur: "ocak" }, x: K.ocak.x + 0.5, z: K.ocak.z + 1.5 };
-    for (let i = 0; i < MEYVE_SLOTLARI.length; i++) {
-      const sl = MEYVE_SLOTLARI[i];
-      if (yakin(sl.x + 0.5, ZEMIN_Y + 0.8, sl.z + 0.5, 34)) return { h: { tur: "bahce", i }, x: sl.x + 0.5, z: sl.z + 1.5 };
-    }
-    for (let i = 0; i < KOVAN_SLOTLARI.length; i++) {
-      const sl = KOVAN_SLOTLARI[i];
-      if (yakin(sl.x + 0.5, ZEMIN_Y + 0.5, sl.z + 0.5, 30)) return { h: { tur: "kovan", i }, x: sl.x + 0.5, z: sl.z + 1.5 };
-    }
-    for (const y of kuruluYapilar(durumRef.current)) {
-      if (yakin(y.x + 1, ZEMIN_Y + 0.8, y.z + 1, 52)) return { h: { tur: "yapi", i: y.i }, x: y.x + 1, z: y.z + 2.7 };
-    }
-    const hz = kesifRef.current?.yerler[KESIF_SAYI], kd = durumRef.current.kesif;
-    if (hz && kd?.gun === durumRef.current.gun && !kd.kazildi && yakin(hz.x + 0.5, ZEMIN_Y + 0.2, hz.z + 0.5, 40)) return { h: { tur: "hazine" }, x: hz.x + 0.5, z: hz.z + 1.5 };
-    const k = s.dokunusKaresi(cx, cy);
-    if (!k) return null;
-    const su = oltaSuyu(harita, k.x, k.z);
-    if (su === "gol" && d.kovaSu < d.kovaKapasite) return { h: { tur: "gol" }, x: k.x + 0.5, z: k.z + 0.5 };
-    if (su) return { h: { tur: "su", yer: su, x: k.x + 0.5, z: k.z + 0.5 }, x: k.x + 0.5, z: k.z + 0.5 };
-    const e = kareEylemi(d, k.x, k.z, seciliRef.current, fiskiyeRef.current, cimenRef.current);
-    if (e) return { h: { tur: "kare", x: k.x, z: k.z, eylem: e }, x: k.x + 0.5, z: k.z + 0.5 };
-    return null;
-  }, [harita]);
-
+  // ---- dokunuşla hedefe yürü (kısa dokunuş = oraya yürü + düğmenin işi: `hedefBul`) ----------------
   const dokunusYuru = useCallback((cx: number, cy: number) => {
     const s = sahneRef.current;
     // 🎚️ Kanca `engelli` iken dokunuşu zaten iletmez; bu, başka yoldan gelen çağrıya karşı savunma.
@@ -4945,10 +5025,28 @@ function CiftlikOyunu() {
       tazele();
       return;
     }
+    // 👆 Kartlı soru (tarla, kümes) açıkken UZAKTAKİ karta dokunmak önündekini toplamaz: o kart parlar, cevap sayılmaz
+    // (`onundekiKartMi`; üçüncü canlı kontrol, 20 Aralık 2026: doğru resme dokunan çocuk yanlış sayılıyordu).
+    {
+      const mq = madenSoruRef.current;
+      if (kartaDokunulurMu(mq)) {
+        const k = s.soruKartiDokunus(cx, cy);
+        const on = { x: s.oyuncuX + Math.sin(s.yon) * ERISIM, z: s.oyuncuZ + Math.cos(s.yon) * ERISIM };
+        // Düğmenin seçtiği kart (başında 🧺) dokununca da toplanır; başka karta dokunuş seçileni toplamaz.
+        if (k && kartDokunusu(k, mq, hedefBul(), on) === "parla") { s.soruKartiParla(k.n); SES.pitir(); tazele(); return; }
+      }
+    }
     girdiEylem(hedefBul(), true);
     tazele();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Endless Mum'dan taşındığı gibi; bağımlılık eklemek davranışı değiştirir
   }, [bulmacaCozum, eylemYap, girdiEylem, hedefBul, oltaCek, sesiAc, tazele, kaydet]);
+  /**
+   * ↔️👆 Yatayda SOL yarıdan kalkan kısa dokunuş: sol yan yürütür, iş yapmaz; ama tarla ve kümes sorusunda KARTIN üstündeyse
+   * sağ yarıdaki gibi karta dokunmaktır (22 Aralık 2026: ekranın solundaki doğru karta dokunmak hiçbir şey yapmıyordu).
+   */
+  const joyYaniDokunus = useCallback((cx: number, cy: number) => {
+    if (kartaDokunulurMu(madenSoruRef.current) && sahneRef.current?.soruKartiDokunus(cx, cy)) dokunusYuru(cx, cy);
+  }, [dokunusYuru]);
 
   // ---- 🏗️ binalar: kur, büyüt, taşı (köydeki Marangoz) ------------------------------------------------------
   /**
@@ -5318,6 +5416,8 @@ function CiftlikOyunu() {
       // ⬆️ Giriş merdiveni: maden katından ön salona (kuyu ağzının önü), ön salondan köye (maden ağzının önü).
       if (s.magaradanCiktiMi()) {
         if (onSalonMu(katRef.current)) { s.magaradanCik(); magaraDurumCik(d); katRef.current = null; vurusRef.current = null; yolRef.current = null; SES.kapi(); }
+        // 🧨 Açık soru varken eşikte beklenir: soru görünür kapanınca (≈2 sn) çocuk kendiliğinden çıkar.
+        else if (madenSorusuBekletir(s.oyuncuX, s.oyuncuZ)) s.oyuncuZ = Math.min(s.oyuncuZ, MAGARA.z0 + MAGARA.der + 0.4);
         else salonaGir("merdiven");
       }
       // Yayla: güneyden çıkan çiftliğe döner; kapıya gelince soru; bütün sürü çayırdaysa tamam.
@@ -5390,6 +5490,7 @@ function CiftlikOyunu() {
                 bitir: () => {},
                 sonra: () => {},
                 bilgi: () => ({ adim: anT >= ANIT_KAMERA_SN ? 1 : 0, toplam: 1 }),
+                araSahne: true,
               });
             }
             tazele();
@@ -5765,7 +5866,7 @@ function CiftlikOyunu() {
       const mq = madenSoruRef.current;
       const ciftlikte = gunlukYeri(s) === "ciftlik";
       if (!mq && ciftlikte && !durgun) hasatSoruDene();
-      if (mq?.tarla ? !ciftlikte : mq?.hayvan ? !ciftlikte : mq && (!s.magarada || d.magara.kat !== mq.kat)) madenSoruBirak();
+      if (mq?.tarla ? !ciftlikte : mq?.hayvan || mq?.kovan ? !ciftlikte : mq && (!s.magarada || d.magara.kat !== mq.kat)) madenSoruBirak();
       else if (!durgun && mq && !mq.bitti) {
         const simdi = performance.now();
         if (!mq.acik && soruAcikMi({ simdi, baslangic: mq.baslangic, sesBitis: mq.sesBitis })) {
@@ -5781,7 +5882,8 @@ function CiftlikOyunu() {
           } else if (mq.hayvan) {
             // Süre doldu ya da doğru hayvanın ürünü artık yok: soru cevapsız kapanır (yazılmaz).
             if (hayvanSoruBitmeli(mq, d.hayvanlar, simdi - mq.acikAt)) hasatZaman();
-          } else if (mq.yaratik) { if (simdi - mq.acikAt > MADEN_SORU_SURE_MS) dovusZaman(); }
+          } else if (mq.kovan) { if (kovanSoruBitmeli(mq, d, simdi - mq.acikAt)) hasatZaman(); }
+          else if (mq.yaratik) { if (simdi - mq.acikAt > MADEN_SORU_SURE_MS) dovusZaman(); }
           else {
             const y = s.magaraDunya(mq.yildiz);
             // 🐾 Cevap köstebeğe VARMAKTIR (kilitli olan hariç).
@@ -5865,7 +5967,7 @@ function CiftlikOyunu() {
       // 🎬 Sinema (sabah gösterisi, köy ara sahnesi, anıt kutlaması): saat durur, kamera onu izler.
       // 🎚️ Panel açıkken ara sahne de bekler (kamera son odakta kalır).
       if (gs && gosteriRef.current === gs && !modalRef.current && !panel) {
-        gs.kare(dt);
+        gs.kare(dt, dtHam);
         s.kamOdak = gs.odak();
         if (gs.bitti()) gosteriBitir(false);
       }
@@ -6053,6 +6155,7 @@ function CiftlikOyunu() {
       }
       s.koySaatDurgun = !!gosteriRef.current;
       s.sinemaDurgun = !!gosteriRef.current?.dondur;
+      s.araSahne = !!gosteriRef.current?.araSahne;
       s.kare(dt, d);
       fpsN++; fpsT += dtHam;
       if (fpsT >= 1) { goruntuCanli.fps = Math.round(fpsN / fpsT); goruntuCanli.oran = ar.current(); goruntuCanli.kilit30 = ar.kilit30(); fpsN = 0; fpsT = 0; }
@@ -6075,8 +6178,9 @@ function CiftlikOyunu() {
       // 🎯 Seçilecek şık önceden parlar (tarlada kartlı ekin, madende kartlı taş).
       {
         const hq = madenSoruRef.current;
-        s.madenSoruSeciliAyarla(!hq || hq.bitti ? -1 : hq.tarla && hd?.tur === "kare" ? hq.tarla.findIndex((c) => c.x === hd.x && c.z === hd.z) : hq.hayvan && hd?.tur === "hayvan" ? hq.hayvan.findIndex((c) => c.id === hd.id) : hq.kostebek ? oncelikliNokta(hq.kostebek.yer, s.oyuncuX, s.oyuncuZ, s.yon, 2.2) : hd?.tur === "magara" ? hq.hucreler.indexOf(hd.i) : -1);
+        s.madenSoruSeciliAyarla(hq?.kostebek && !hq.bitti ? oncelikliNokta(hq.kostebek.yer, s.oyuncuX, s.oyuncuZ, s.yon, 2.2) : seciliKart(hd, hq));
       }
+      bantYerlestir();
       // ⛏️ Madende de: dokunuş / E / tık HANGİ kayaya vuracak, vurmadan önce görünsün. Soru açıkken
       // (şıklar kayaların üstünde) çerçeve SARI — yanlış kayaya vurmak yanlış cevap demek.
       const mo = s.magarada && hd?.tur === "magara" ? s.magaraOnu() : null;
@@ -6094,8 +6198,10 @@ function CiftlikOyunu() {
         if (ipucuRef.current && silinen.includes(ipucuRef.current.sebep)) ipucuRef.current = null;
       }
       // 🎯 Çiftlikte ve köyde: önündeki hedefin karesi + üstünde küçük iş simgesi (yapılamıyorsa kesik, eksik simgesi).
-      const ho = hedefOnizleme(hd);
-      if (ho) s.hedefGoster(ho.x, ho.z, false, undefined, ho.durum, ho.en, ho.boy);
+      const ara = !!gosteriRef.current?.araSahne;
+      const ho = ara ? null : hedefOnizleme(hd);
+      if (ara) s.hedefGoster(null);
+      else if (ho) s.hedefGoster(ho.x, ho.z, false, undefined, ho.durum, ho.en, ho.boy);
       // Tarlada işsiz karede (çimen, boş toprak, tarla kilidi) çerçeve de yok (tur 64); öteki yerlerde eski düzen.
       else if (hd?.tur === "kare" && !s.ciftlikte && !s.koyde) s.hedefGoster(hd.x, hd.z);
       else if (mo && mk && kirilirMi(mk.hucreler[mo.i])) {
@@ -6144,7 +6250,9 @@ function CiftlikOyunu() {
           || (ip.sebep === "enerji" && d.enerji.deger >= 1) || (ip.sebep === "tarlaDolu" && tarlaKareSayisi(d) < tarlaSiniri(d)));
         if (ip && (bitti || performance.now() > ip.bitis || (s.ciftlikte && cozumDibindeMi(ip.yer, { x: s.oyuncuX, z: s.oyuncuZ })) || !cozumYapilabilirMi(ip.sebep, alin))) ipucuRef.current = null;
       }
-      const durgun = modalRef.current || soruRef.current || gosteriRef.current || balikRef.current;
+      // Dev ürün çekilirken ok gizlenir: çocuk ürünün yanında durur, görev oku çoğu zaman aynı tarlayı
+      // gösterip karakterin ve dev ürünün üstüne biner (plan §15 küçük işler).
+      const durgun = modalRef.current || soruRef.current || gosteriRef.current || balikRef.current || cekRef.current;
       const ok = durgun ? null
         : cozumOkuRef.current ? cozumOkuRef.current.yer
         : kardanOk !== undefined ? (kardanOk && [kardanOk.x, ZEMIN_Y + kardanOk.y, kardanOk.z] as [number, number, number])
@@ -6293,9 +6401,10 @@ function CiftlikOyunu() {
         basili: (b: boolean) => { basiliRef.current = b; },
         gosteri: () => gosteriRef.current && gosteriRef.current.bilgi(),
         /** 🎬 Ara sahne: sürülen kişi sayısı, sinema yuvası, dokun ve geç (ölçüm/oynama). */
-        olay: () => ({ surulen: s.kisiSurucu.sayi, sinema: gosteriRef.current?.bilgi() ?? null, odak: s.kamOdak }),
+        olay: () => ({ surulen: s.kisiSurucu.sayi, sinema: gosteriRef.current?.bilgi() ?? null, odak: s.kamOdak, bekleten: { pencere: modalRef.current?.tur ?? null, panel: ayarPaneliAcik(), gizli: document.hidden } }),
         olayDokun: () => gosteriRef.current?.dokun?.(),
         olayGec: () => gosteriBitir(),
+        bildir: (metin: string) => bildir("🧪", metin),
         av: () => avRef.current,
         kesif: () => kesifRef.current,
         soru: () => { const q = soruRef.current; return q && { acik: q.acik, hedef: q.s.hedef.id, sira: q.s.secenekler.map((o) => o.id) }; },
@@ -6323,6 +6432,8 @@ function CiftlikOyunu() {
         hasat: () => ({ suruyor: s.hasatSuruyorMu(), elmalar: s.elmaYerleri(), tablalar: s.tablaYerleriAl() }),
         dovusZorla: () => { soruZorlaRef.current = true; dovusRef.current.sonra = 0; },
         hasatSoru: () => { const q = madenSoruRef.current; return q?.tarla ? { kareler: q.tarla, dogru: q.s.secenekler.findIndex((o) => o.id === q.s.hedef.id), acik: q.acik, bitti: q.bitti } : null; },
+        /** 🍯 Kovan sorusu: kartlı kovanların yer indisleri, doğru şık, açık mı. */
+        kovanSoru: () => { const q = madenSoruRef.current; return q?.kovan ? { kovan: q.kovan, dogru: q.s.secenekler.findIndex((o) => o.id === q.s.hedef.id), acik: q.acik, bitti: q.bitti, dogruMu: q.dogru } : null; },
         /** 🐔 Hayvan sorusu: kartlı hayvanlar, doğru şık, açık mı; sahnede yerinde tutulanlar. */
         hayvanSoru: () => { const q = madenSoruRef.current; return q?.hayvan ? { hayvan: q.hayvan, dogru: q.s.secenekler.findIndex((o) => o.id === q.s.hedef.id), acik: q.acik, bitti: q.bitti, dogruMu: q.dogru, tutulan: s.soruHayvanIdleri() } : null; },
         pilot: () => { const p = pilotRef.current; return p && { dalga: p.dalga, basilan: p.basilan, hedef: p.hedef, liste: p.liste.map((t) => ({ id: t.id, x: t.x, z: t.z, durum: t.durum })) }; },
@@ -6346,6 +6457,7 @@ function CiftlikOyunu() {
       if (a.koy) { s.koyGuncelle(kesilenKutukler(d), d.onarim, d.koyGezi.sandik); s.koyeGir(); }
       if (a.hasatSoru) { soruZorlaRef.current = true; hasatSonraRef.current = performance.now() + 900; }
       if (a.hayvanSoru) { hayvanZorlaRef.current = true; sonIsRef.current = "hayvan"; hasatSonraRef.current = performance.now() + 900; }
+      if (a.kovanSoru) { hayvanZorlaRef.current = true; sonIsRef.current = "kovan"; hasatSonraRef.current = performance.now() + 900; }
       s.sekmeBitir(); s.oyuncuX = x; s.oyuncuZ = z; s.yon = a.yon ?? 0; yolRef.current = null;
       if (bak) s.yuzunuDondur(bak.x, bak.z);
       // ⛄ Kışın serbest kardan adam: topun yanına (topların yeri taramayla seçildiği için oyunda bilinir).
@@ -6365,7 +6477,7 @@ function CiftlikOyunu() {
       else if (a.pencere === "hayvan") setModal({ tur: "dukkan", sekme: "hayvan" });
       // 🔨 Bina ve çok büyük engel işleri köydeki Marangoz'un "Çiftlik işleri" sekmesinde ("binalar": eski çiftlik penceresinin adı).
       else if (a.pencere === "binalar" || a.pencere === "marangozTasi") setModal({ tur: "dukkan", sekme: "hayvan", satici: "marangoz" });
-      else if (a.pencere === "madenci") setModal({ tur: "dukkan", sekme: "atolye", satici: "madenci" });
+      else if (a.pencere === "gorevler") setModal({ tur: "gorevler" });
       else if (a.derin) derineGir();
       else if (a.bulmaca !== undefined) bulmacaBaslat(a.bulmaca);
       else if (a.magaraKat !== undefined) {
@@ -6596,6 +6708,7 @@ function CiftlikOyunu() {
     get yaricap() { return CIFTLIK_JOY.YARICAP; },
     onBasla: sesiAc,
     onDokunus: dokunusYuru,
+    onJoyDokunus: joyYaniDokunus,
     // ⚠️ PARMAK DEĞDİĞİ AN ZIPLAMA KALDIRILDI (`onBasis` yok). Denendi: joystick de parmağın ilk
     // değdiği yerde açıldığı için YÜRÜMEK İSTEYEN HER DOKUNUŞ önce zıplatıyordu (kullanıcı:
     // *"zıplıyor, ondan sonra joystick çıkıyor — joystick'i açmak için ekrana dokunmak lazım"*).
@@ -6734,7 +6847,8 @@ function CiftlikOyunu() {
 
       {/* Üst bar */}
       {hud && (
-        <div ref={hudElRef} className="ciftlik-hud pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        // 🎬 Ara sahnede gizli (yerleşim kalır: bitince aynı yerde döner).
+        <div ref={hudElRef} data-hud-ust="" style={araSahne ? { visibility: "hidden" } : undefined} className="ciftlik-hud pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <div data-hud-kutu="" className="flex min-w-0 flex-col gap-1.5">
             {/* 📱 Dar telefonda (360-412 px) düğmeler ezilmez, görev kartı sığmazsa ALT SATIRA geçer (23 Kasım 2026:
                 360 px'te kart 20 px'e, tam ekran düğmesi 17 px'e eziliyordu). */}
@@ -6770,7 +6884,11 @@ function CiftlikOyunu() {
                 onClick={() => setModal({ tur: "gorevler" })}
                 className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl bg-white/90 px-2.5 py-1.5 text-left shadow-soft active:scale-95"
               >
-                <span className="text-xl">{hud.gorev?.ikon ?? "🏆"}</span>
+                <span className="flex shrink-0 flex-col items-center">
+                  <span className="text-xl">{hud.gorev?.ikon ?? "🏆"}</span>
+                  {/* 🔓 Kilit kuralı: şimdiki 8 hedeften kaçı bitti (6 olunca yenileri açılır). Öğreticide yok. */}
+                  {(() => { const gr = simdikiGrup(d); return hud.gorev && gr && gr.son - gr.bas > 1 ? <span data-gorev-grup className="text-[9px] font-extrabold leading-none text-emerald-700">🎯{Math.min(gr.biten, gr.esik)}/{gr.esik}</span> : null; })()}
+                </span>
                 <span className="min-w-0">
                   <span data-gorev-metni className="line-clamp-3 min-w-[4.25rem] max-w-[7.25rem] text-[11px] font-extrabold leading-tight text-foreground sm:max-w-[16rem]">
                     {hud.gorev ? (lang === "en" ? hud.gorev.metinEn : hud.gorev.metin) : t3(M3.ciftlikUstasi, lang)}
@@ -6938,7 +7056,7 @@ function CiftlikOyunu() {
       {canHud?.vurus && !modal && !soru ? <div key={`kenar-${canHud.vurus}`} aria-hidden className="ciftlik-kenar-parla pointer-events-none absolute inset-0" /> : null}
 
       {/* Bildirimler */}
-      <div className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
+      <div ref={bildirimElRef} className="pointer-events-none absolute inset-x-0 top-[5.5rem] flex flex-col items-center gap-1.5 px-3">
         {bildirimler.map((b) => (
           <div key={b.id} className="ciftlik-bildirim max-w-md rounded-2xl bg-white/95 px-3 py-2 text-center text-sm font-extrabold text-foreground shadow-elegant">
             <span className="mr-1 text-lg">{b.ikon}</span>{b.metin}
@@ -7099,7 +7217,7 @@ function CiftlikOyunu() {
         <div data-olay="" className="absolute inset-0 z-30 touch-none select-none"
           onPointerDown={(e) => { e.preventDefault(); }}>
           {/* Alt köşe: "Geç ⏭" bandın hemen üstünde (üstteki HUD rozetlerinin üstüne binmez). */}
-          <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
+          <div ref={olayBantAltRef} className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-3 pb-[max(0.9rem,env(safe-area-inset-bottom))]">
             {!olayBant.tek && <div className="flex w-full max-w-lg justify-end">
               <button
                 onPointerDown={(e) => e.stopPropagation()}
@@ -7192,8 +7310,12 @@ function CiftlikOyunu() {
         </div>
       )}
 
+      {/* 📐 Yatay ekranda bant ALTTA, alet kutusunun üstünde durur: üstteyken ekinlerin ve hayvanların başındaki resimli
+          kartları örtüyordu (canlı kontrol, 19 Aralık 2026). Yatay TELEFONDA da (≤ 460 px: HUD küçülür, kutu alçalır): orada
+          bant kartların ve çocuğun tam üstündeydi (gözle kontrol, 22 Aralık 2026). Dikey ekranda üstte. Bu ASIL yeridir; kartları
+          orada örtüyorsa (`bantYerlestir`) karşı tarafa geçer: `data-yer="karsi"` (yatayda üst sıranın altı, dikeyde alt düğmelerin üstü). */}
       {madenHud && !soru && !modal && (
-        <div className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3">
+        <div ref={bantElRef} data-soru-bandi="" className="pointer-events-none absolute inset-x-0 top-[12.5rem] z-20 flex justify-center px-3 [@media(orientation:landscape)_and_(min-height:461px)]:bottom-[7.5rem] [@media(orientation:landscape)_and_(max-height:460px)]:bottom-[3.75rem] landscape:top-auto data-[yer=karsi]:portrait:!bottom-[8.5rem] data-[yer=karsi]:portrait:!top-auto data-[yer=karsi]:landscape:!bottom-auto data-[yer=karsi]:[@media(orientation:landscape)_and_(min-height:461px)]:!top-[5.5rem] data-[yer=karsi]:[@media(orientation:landscape)_and_(max-height:460px)]:!top-[2.75rem]">
           <div className={cn(
             "ciftlik-bildirim pointer-events-auto flex items-center gap-2 rounded-3xl border-4 py-1.5 pl-2 pr-4 shadow-elegant",
             madenHud.bitti ? (madenHud.dogru ? "border-emerald-200 bg-emerald-50" : "border-white bg-amber-50") : "border-sky-200 bg-gradient-to-b from-sky-50 to-indigo-100",
@@ -7208,9 +7330,9 @@ function CiftlikOyunu() {
                 ? t3(madenHud.bitti ? (madenHud.dogru ? M3.kostebekDogru : M3.kostebekYesil) : madenHud.acik ? M3.kostebekAcik : M3.dinleNokta, lang)
                 : madenHud.bitti
                 ? t3(madenHud.tarla ? (madenHud.dogru ? M3.madenTarlaDogru : M3.madenKartYesil)
-                  : madenHud.hayvan ? (madenHud.dogru ? M3.madenHayvanDogru : M3.madenKartYesil)
+                  : madenHud.hayvan || madenHud.kovan ? (madenHud.dogru ? M3.madenHayvanDogru : M3.madenKartYesil)
                   : madenHud.dogru ? M3.madenDogru : madenHud.dogru === false ? M3.madenTasYesil : M3.madenTasBuydu, lang)
-                : t3(madenHud.acik ? (madenHud.tarla ? M3.madenTarlaAcik : madenHud.hayvan ? M3.madenHayvanAcik : madenHud.dovus ? M3.madenDovusAcik : M3.madenAcik) : M3.dinleNokta, lang)}
+                : t3(madenHud.acik ? (madenHud.tarla ? M3.madenTarlaAcik : madenHud.hayvan ? M3.madenHayvanAcik : madenHud.kovan ? M3.madenKovanAcik : madenHud.dovus ? M3.madenDovusAcik : M3.madenAcik) : M3.dinleNokta, lang)}
             </span>
           </div>
         </div>
@@ -7486,6 +7608,7 @@ function CiftlikOyunu() {
         yedek={modal.tur === "deneme" ? denemeYedekOzeti() : null}
         onDenemeAc={() => { setModal(null); denemeMenusuAc(); }}
         onModAc={() => { setModal(null); modMenusuAc(); }}
+        onGorevTakip={(kimlik) => { gorevTakipEt(d, kimlik); kaydet(); tazele(); }}
         onSepetKoy={(sid, i) => {
           const once = seviyeOf(d.xp);
           const r = sepetParcaKoy(d, sid, i);
@@ -7953,6 +8076,8 @@ function Pencere(p: {
   /** Görevler penceresinin altındaki küçük "🧪 Büyükler için" bağlantısı (veli kapısından geçer). */
   onDenemeAc: () => void;
   onModAc: () => void; onModSec: (m: OyunModu) => void;
+  /** 📌 Görev penceresinde bir hedef seçildi: ok ve üstteki kutu onu gösterir. */
+  onGorevTakip: (kimlik: string) => void;
   onTuccar: (no: number) => void;
   onAsansor: (kat: number | "yuzey") => void;
   onOnar: (id: OnarimId) => void;
@@ -8615,7 +8740,7 @@ function Pencere(p: {
             className="shrink-0 rounded-2xl bg-white/70 px-3 py-2 text-xs font-extrabold text-muted-foreground shadow-soft active:scale-95">
             🎵 {muzikKademe.ikon}
           </button>
-        </div><GoruntuDugmesi /></div>}>
+        </div><GoruntuDugmesi /></div>} altKayar>
         {/* 🗺️ Yolculuk: altı bölüm, her biri bir anıtla biter (`_ciftlikBolum.ts`). Kilit değil, yol gösterir. */}
         {(() => {
           const b = aktifBolum(d);
@@ -8633,23 +8758,56 @@ function Pencere(p: {
             </div>
           );
         })()}
-        {GOREVLER.map((g, i) => {
-          // Sıradaki = bitmemiş ilk görev (kimlikle — bkz. aktifGorevIndisi).
-          const ai = aktifGorevIndisi(d), odak = ai >= 0 ? ai : GOREVLER.length;
-          const bitti = gorevBittiMi(d, g), simdi = i === ai;
-          // Sıradakinin önündeki iki + kendisi + arkasındaki iki (liste kısa kalsın).
-          if (i > odak + 2 || i < odak - 2) return null;
-          const yeniBolum = i === 0 || GOREVLER[i - 1].bolum !== g.bolum || i === Math.max(0, odak - 2);
+        {/* 🔓 Kilit kuralı "8'den 6" (89. tur): öğretici sırayla gider; sonrası 8'li grup, sırasız. Çocuk 📌 ile sırayı istediği hedeften sürdürür. */}
+        {(() => {
+          const ai = aktifGorevIndisi(d), grup = simdikiGrup(d);
+          if (ai < 0 || !grup) return <p className="py-3 text-center text-base font-extrabold text-emerald-700">{t3(M3.ustaOldun, dil)}</p>;
+          const bolumBasligi = (g: typeof GOREVLER[number]) => <h3 lang={dil} className="mb-1.5 mt-2 text-xs font-extrabold uppercase tracking-wide text-emerald-800">{t3(S3.bolumBaslik(g.bolum + 1, BOLUMLER[g.bolum], BOLUMLER_EN[g.bolum]), dil)}</h3>;
+          // Öğretici (tek görevlik grup): eskisi gibi sıradaki + önündeki iki + arkasındaki iki.
+          if (grup.son - grup.bas === 1) {
+            return GOREVLER.map((g, i) => {
+              if (i > ai + 2 || i < ai - 2) return null;
+              const bitti = gorevBittiMi(d, g), simdi = i === ai;
+              const yeniBolum = i === 0 || GOREVLER[i - 1].bolum !== g.bolum || i === Math.max(0, ai - 2);
+              return (
+                <div key={i}>
+                {yeniBolum && bolumBasligi(g)}
+                <Satir ikon={bitti ? "✅" : g.ikon} soluk={!bitti && !simdi}
+                  ad={<><OkunurMetin en={g.metinEn} tr={g.metin} dil={dil} kilitli={p.soruVar} />{simdi && <div className="text-xs font-bold text-emerald-700">{Math.min(g.hedef, sayacAl(d, g.sayac))}/{g.hedef}</div>}</>}
+                  sag={<span className="text-xs font-extrabold text-amber-700">+{g.odul} 🪙</span>} />
+                </div>
+              );
+            });
+          }
+          const satir = (i: number) => {
+            const g = GOREVLER[i], k = gorevKimligi(g), bitti = gorevBittiMi(d, g), simdi = i === ai;
+            return (
+              <div key={k} data-gorev={k} data-gorev-durum={bitti ? "bitti" : simdi ? "secili" : "acik"} className={cn(simdi && "rounded-2xl ring-4 ring-emerald-400")}>
+                <Satir ikon={bitti ? "✅" : g.ikon} soluk={bitti}
+                  ad={<><OkunurMetin en={g.metinEn} tr={g.metin} dil={dil} kilitli={p.soruVar} />
+                    {!bitti && <div className="text-xs font-bold text-emerald-700">{Math.min(g.hedef, sayacAl(d, g.sayac))}/{g.hedef}{gorevBekletirMi(g) && <span className="ml-1.5 text-amber-700">{t3(M3.gorevBekler, dil)}</span>}</div>}</>}
+                  sag={<span className="flex shrink-0 flex-col items-end gap-1"><span className="text-xs font-extrabold text-amber-700">+{g.odul} 🪙</span>
+                    {!bitti && <button type="button" onClick={() => p.onGorevTakip(k)} data-gorev-takip={k} aria-pressed={simdi} aria-label={t3(M3.gorevTakipAd, dil)}
+                      className={cn("flex h-10 w-10 items-center justify-center rounded-xl border-2 text-lg active:scale-95", simdi ? "border-emerald-600 bg-emerald-400" : "border-[#d6b06a] bg-white/80")}>📌</button>}</span>} />
+              </div>
+            );
+          };
+          const geride = gerideKalanGorevler(d);
+          const hedefler = Array.from({ length: grup.son - grup.bas }, (_, n) => grup.bas + n);
           return (
-            <div key={i}>
-            {yeniBolum && <h3 lang={dil} className="mb-1.5 mt-2 text-xs font-extrabold uppercase tracking-wide text-emerald-800">{t3(S3.bolumBaslik(g.bolum + 1, BOLUMLER[g.bolum], BOLUMLER_EN[g.bolum]), dil)}</h3>}
-            <Satir ikon={bitti ? "✅" : g.ikon} soluk={!bitti && !simdi}
-              ad={<><OkunurMetin en={g.metinEn} tr={g.metin} dil={dil} kilitli={p.soruVar} />{simdi && <div className="text-xs font-bold text-emerald-700">{Math.min(g.hedef, sayacAl(d, g.sayac))}/{g.hedef}</div>}</>}
-              sag={<span className="text-xs font-extrabold text-amber-700">+{g.odul} 🪙</span>} />
-            </div>
+            <>
+              {/* Önceki gruplardan kalanlar ÜSTTE: sırayla giden çocuğun gösterilen görevi çoğu zaman bunlardan biridir. */}
+              {geride.length > 0 && <h3 data-gorev-geride="" className="mb-1.5 mt-1 text-xs font-extrabold text-amber-800">{t3(M3.gerideKalan, dil)}</h3>}
+              {geride.map(satir)}
+              <div data-gorev-grubu={grup.no} className="mb-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 p-2.5">
+                <h3 className="text-sm font-extrabold text-emerald-900">{t3(S3.grupBaslik(grup.son - grup.bas, grup.esik), dil)} <span className="text-xs font-bold text-emerald-700">{Math.min(grup.biten, grup.esik)}/{grup.esik}</span></h3>
+                <div className="my-1.5 h-2 w-full overflow-hidden rounded-full bg-emerald-200"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${grup.esik ? Math.min(1, grup.biten / grup.esik) * 100 : 100}%` }} /></div>
+                <p className="text-[11px] font-bold text-emerald-800">{t3(M3.gorevTakipIpucu, dil)}</p>
+              </div>
+              {hedefler.map((i) => <div key={i}>{(i === grup.bas || GOREVLER[i - 1].bolum !== GOREVLER[i].bolum) && bolumBasligi(GOREVLER[i])}{satir(i)}</div>)}
+            </>
           );
-        })}
-        {aktifGorevIndisi(d) < 0 && <p className="py-3 text-center text-base font-extrabold text-emerald-700">{t3(M3.ustaOldun, dil)}</p>}
+        })()}
         {/* 🗺️ Diyar görevleri: sırasız, yeni bölgelerin hedefleri — biten aşağı, süren üstte. */}
         <h3 className="mb-2 mt-3 text-sm font-extrabold text-foreground" data-diyar="">{t3(M3.diyarGorevleri, dil)} <span className="text-xs text-emerald-700">{d.diyarBitti.length}/{DIYAR_GOREVLERI.length}</span></h3>
         {[...DIYAR_GOREVLERI].sort((a, b) => Number(diyarBittiMi(d, a)) - Number(diyarBittiMi(d, b))).slice(0, 8).map((g) => {
@@ -8721,6 +8879,7 @@ function Pencere(p: {
           {o.pofuTopladi > 0 && <p className="mt-1 text-xs font-bold text-pink-600">{t3(S3.pofuTopladi(o.pofuTopladi), dil)}</p>}
           {o.fenerAltin > 0 && <p className="mt-1 text-xs font-bold text-amber-700">{t3(S3.fenerAltin(o.fenerAltin), dil)}</p>}
           {o.suruTok > 0 && <p className="mt-1 text-xs font-bold text-lime-700">{t3(S3.suruTok(o.suruTok), dil)}</p>}
+          {!!o.yaylaYun && <p data-sabah-yayla className="mt-1 text-xs font-bold text-lime-700">{t3(S3.yaylaYun(o.yaylaYun), dil)}</p>}
           {o.pitirHediye.length > 0 && (
             <p className="mt-1 text-xs font-bold text-rose-600">{t3(M3.dostHediye, dil)}{o.pitirHediye.map((h) => `${PITIRLER[h.id].ikon}${h.ikon}×${h.adet}`).join(" ")}</p>
           )}
@@ -8861,31 +9020,6 @@ function GoruntuDugmesi() {
   );
 }
 
-function PencereKabugu({ baslik, children, alt, kapat }: { baslik: React.ReactNode; children: React.ReactNode; alt?: React.ReactNode; kapat?: () => void }) {
-  return (
-    <div className="absolute inset-0 z-20 flex items-end justify-center bg-black/35 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center">
-      {/*
-        🪵 OYUN PENCERESİ (kullanıcı: *"UI aşırı berbat, internet sitesi gibi; oyuna özel yap"*). Beyaz kenarlı
-        yuvarlak kart bir web formuna benziyordu. Artık ahşap çerçeveli bir tabela: üstte çivili tahta başlık,
-        içi parşömen; satırlar envanter yuvası, düğmeler basılan kalın tuş. Bütün pencereler bu kabuğu kullanır.
-      */}
-      <div className="ciftlik-kart flex max-h-[82dvh] w-full max-w-md flex-col overflow-hidden rounded-[1.7rem] border-[5px] border-[#5b3716] bg-[#8a5a2e] p-[5px] shadow-[0_8px_0_#3a220d,0_18px_28px_rgba(0,0,0,0.5)]">
-        <div className="relative flex items-center justify-between gap-2 rounded-t-[1.05rem] border-b-4 border-[#4a2c10] bg-gradient-to-b from-[#b9773b] to-[#8a5326] px-4 py-2.5">
-          {/* çiviler */}
-          <span className="pointer-events-none absolute left-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#3a220d]/70" />
-          <span className="pointer-events-none absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#3a220d]/70" />
-          <h2 className="text-lg font-extrabold text-[#fff3d0] [text-shadow:0_2px_0_rgba(58,34,13,0.75)] [&_span]:!text-[#ffe08a]">{baslik}</h2>
-          {kapat && (
-            <button onClick={kapat} aria-label={t3(M3.kapat, getGameLang())} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-b-4 border-[#8f241b] bg-[#e2513f] text-white shadow-[0_2px_0_rgba(0,0,0,0.25)] active:translate-y-0.5 active:border-b-2"><X className="h-5 w-5" strokeWidth={3.5} /></button>
-          )}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[#fbeecb] px-3.5 py-3 [background-image:radial-gradient(rgba(140,100,50,0.09)_1px,transparent_1.4px)] [background-size:9px_9px]">{children}</div>
-        {alt && <div className="rounded-b-[1.05rem] border-t-4 border-[#d9b877] bg-[#f3dfb0] px-3.5 py-3">{alt}</div>}
-        {!alt && <div className="h-2 rounded-b-[1.05rem] bg-[#fbeecb]" />}
-      </div>
-    </div>
-  );
-}
 function Satir({ ikon, ad, sag, soluk }: { ikon: React.ReactNode; ad: React.ReactNode; sag?: React.ReactNode; soluk?: boolean }) {
   return (
     <div className={cn("mb-2 flex items-center gap-3 rounded-2xl border-2 border-[#d6b06a] bg-[#fffaf0] p-2 shadow-[0_3px_0_#d6b06a]", soluk && "opacity-55")}>

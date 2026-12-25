@@ -572,6 +572,11 @@ export const DOST_IFADE: Record<DostEsik, string[]> = { 3: ["🤝", "💛"], 7: 
 export const DOST_DURAK_ADAYLARI: ReadonlyArray<[number, number]> = [
   [1.3, 0], [-1.3, 0], [1.2, 0.5], [-1.2, 0.5], [1.5, -0.4], [-1.5, -0.4], [1.0, 0.9], [-1.0, 0.9], [1.8, 0], [-1.8, 0], [0, 1.4], [2.2, 0.3], [-2.2, 0.3],
 ];
+/**
+ * 📷 Bu durak çocuğu ÖRTER mi: kamera güneyden bakar, çocuğun tam güneyinde duran Pıtırcık çocuğun önünü kapatır (gözle
+ * denetim, 22 Aralık 2026: dikey ekranda Pofu'nun arkasındaki çocuk hiç görünmüyordu). Yalnız başka durak yoksa seçilir.
+ */
+export const durakCocuguOrter = (dx: number, dz: number) => dz > 0 && Math.abs(dx) < 0.9;
 /** Dost sahnesinde Pıtırcığın olağan ve en yüksek yürüme hızı (blok/sn). */
 export const DOST_YURU_HIZ = 2.6;
 export const DOST_HIZ_AZAMI = 4;
@@ -585,20 +590,29 @@ export interface DostOlayGirdi {
   izgara: Izgara;
   /** Yerel nokta ekran dışında mı (yoksa her yer görünür sayılır: kestirme yok). */
   gorunmez?: (x: number, z: number) => boolean;
+  /**
+   * 🧍 İş alanı karesi mi (tarla, yabani; `isAlaniMi`): durak oraya ancak başka uygun durak YOKSA düşer (yoksa Pıtırcık
+   * uzakta, yerinde konuşurdu). Verilmezse her yer uygun.
+   */
+  isAlani?: (x: number, z: number) => boolean;
 }
 /** Dostluk sahnesi olayı (oyun ve bekçi bunu çağırır). Replikler `sahneSatirlari(dostSahneKimligi(id, esik))`. */
 export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
   const { pitir, cocuk, izgara: iz } = g;
   // Durak: TARAMA; yürünür, çocuğa değmeyen, yürüyüşü en kısa olan.
-  let en: { yol: Yol; L: number } | null = null;
+  let en: { yol: Yol; L: number } | null = null, enOrter: typeof en = null, enIs: typeof en = null;
   for (const [dx, dz] of DOST_DURAK_ADAYLARI) {
     const d = { x: cocuk.x + dx, z: cocuk.z + dz };
     if (!acikMi(iz, d.x, d.z, OLAY_GOVDE_PAYI) || Math.hypot(d.x - cocuk.x, d.z - cocuk.z) < OLAY_COCUK_PAYI) continue;
     const yol: Yol | null = Math.hypot(d.x - pitir.x, d.z - pitir.z) < 0.15 ? [[pitir.x, pitir.z], [pitir.x, pitir.z]] : izgaraYolBul(iz, pitir, d, cocuk);
     if (!yol) continue;
     const L = yolBoyu(yol);
+    // 🧍 Durak iş alanında olmaz (tarlaya, çalıya basmaz; kullanıcı, 15 Aralık 2026); yalnız başka durak yoksa oraya düşer.
+    if (g.isAlani?.(Math.floor(d.x), Math.floor(d.z))) { if (!enIs || L < enIs.L - 1e-6) enIs = { yol, L }; continue; }
+    if (durakCocuguOrter(dx, dz)) { if (!enOrter || L < enOrter.L - 1e-6) enOrter = { yol, L }; continue; }
     if (!en || L < en.L - 1e-6) en = { yol, L };
   }
+  en ??= enOrter ?? enIs;
   let bas: Nokta = { x: pitir.x, z: pitir.z }, yol: Yol | null = en?.yol ?? null, hiz = DOST_YURU_HIZ;
   if (yol && en) {
     let L = en.L;
@@ -1047,6 +1061,17 @@ export function olayIlerle(o: OlayOynatici, dt: number): void {
   }
   // Duran kişiler izleyiciye (köye girişte çocuğa) döner.
   for (const k of Object.keys(o.poz) as OlayKisi[]) { const q = o.poz[k]; if (!q.yuruyor) q.yon = bakis(q, o.olay.oyuncu); }
+}
+/**
+ * ⏱️ ARA SAHNENİN KARE SÜRESİ (canlı kontrol, 19 Aralık 2026): oyunun karesi en çok 0,1 sn sayılır (`dt`), yani saniyede 10
+ * kareden az çizen cihazda oyun ağırlaşır. Ara sahne ise dokunuşsuz izlenir: yavaş ekranda (saniyede 2-3 kare) dostun
+ * 5 sn'lik yürüyüşü 20 sn'yi aşıyor, ekranda yalnız "Geç" kalıyordu. Sahne bu yüzden GERÇEK geçen süreyle (`ham`)
+ * ilerler; yürüyüş yol üstünde ölçüyle sürdüğü için büyük adım duvardan geçirmez. `OLAY_KARE_AZAMI`'dan uzun boşluk
+ * (sekme arkadaydı, cihaz uyudu) gerçek bir duraklamadır: sahne atlamaz, olağan adımla sürer.
+ */
+export const OLAY_KARE_AZAMI = 1;
+export function olayKareSuresi(dt: number, ham?: number): number {
+  return ham !== undefined && ham > dt && ham <= OLAY_KARE_AZAMI ? ham : dt;
 }
 /**
  * TAZE DOKUNUŞ: replik ekrana geldikten sonra bu süre geçmeden gelen dokunuş onu geçmez (çocuk art arda

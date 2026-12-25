@@ -16,9 +16,10 @@
 // DİNAMİK (tarla kareleri, ekinler, Pıtırcık evleri — her değişiklikte).
 // Tarla bölgesi düz olduğu için yan yüz üretmez; dinamik örgü yalnız üst
 // yüzleri ve ekinleri çizer, birkaç milisaniyede yeniden kurulur.
-import { KOY, KOY_CIKIS, KOY_KENAR_ORAN, KOY_VARIS_Z, KOY_VARIS_BAS, KOY_CIKIS_Z, KOY_MADEN, KOY_MADEN_ONU, KOY_EVLERI, KOY_TEZGAHLARI, KOY_TEZGAH_SIRASI, KAPLICA, KOY_YOL_SATIRLARI, KOMSULAR, KOMSU_SIRASI, KOY_MUZE, KOY_MUZE_ONU, KOY_GOLET, KOY_SANDIKLARI, KOY_PANO, KOY_HAMAM_ONU, KOY_MARANGOZ, KOY_CINAR, KOMSU_EV_BICIMI, SUS_EV_BICIMI, type EvBicimi, TEZGAHCILAR, tezgahciYeri, tezgahIsYeri, type KoyTezgah, komsuKonumu, koyGecer, koydeMi, koyKisiyeDeger, tezgahTentesi } from "./_ciftlikKoy";
+import { KOY, KOY_CIKIS, KOY_KENAR_ORAN, KOY_VARIS_Z, KOY_VARIS_BAS, KOY_CIKIS_Z, KOY_MADEN, KOY_MADEN_ONU, KOY_EVLERI, KOY_TEZGAHLARI, KOY_TEZGAH_SIRASI, KAPLICA, KOY_YOL_SATIRLARI, KOMSULAR, KOMSU_SIRASI, KOY_MUZE, KOY_MUZE_ONU, KOY_GOLET, KOY_SANDIKLARI, KOY_PANO, KOY_HAMAM_ONU, KOY_MARANGOZ, KOY_CINAR, KOMSU_EV_BICIMI, SUS_EV_BICIMI, type EvBicimi, TEZGAHCILAR, tezgahciYeri, tezgahIsYeri, type KoyTezgah, komsuKonumu, koyGecer, koydeMi, koyKisiyeDeger, tezgahTentesi, koySokakFenerleri } from "./_ciftlikKoy";
 import { KOY_KUTUKLERI, KOY_AGACLARI } from "./_ciftlikKaynak";
-import { yabaniSimdi, yabaniBoy, yabaniEngelMaskesi, ulasilan } from "./_ciftlikArazi";
+import { yabaniSimdi, yabaniBoy, yabaniEngelMaskesi, ulasilan, isAlaniMi } from "./_ciftlikArazi";
+import { kisiDurusKaresi, duzYolIsAlanindanGecerMi } from "./_ciftlikHedefSec";
 import { DEV_ENGEL_TUR, aktifDevEngeller, devEngelBul, devEngelCalisiliyorMu, devEngelIlerleme, devEngelIslenirMi, devEngelKalan, devEngelKutulari, devEngelOrtasi, devEngelSimgeYuksek, devEngelUstaYeri, ustaninIsi, marangozCiftlikteMi, type DevEngelAlet } from "./_ciftlikDevEngel";
 import { ONARIMLAR, KOY_ANITLARI, ustaYeri, type OnarimId } from "./_ciftlikOnarim";
 import { KISILER, type Kisi, type KisiId } from "./_ciftlikKisi";
@@ -36,7 +37,7 @@ import {
 import { HAMAM, HAMAM_HAVUZ, HAMAM_BASAMAK, HAMAM_KABINLER, HAMAM_DUSLAR, HAMAM_BATMA, hamamNoktaGecer, hamamHavuzdaMi, type HamamAdim } from "./_ciftlikHamam";
 import * as THREE from "three";
 import { TEMAS_GOLGE_Y, SERIT_Y, TARLA_Y, temasGolgeY, temasGolgeMalzemesi, basUstuY, BALON_UST, BAS_ISARET_PAY } from "./_ciftlikTemasGolgesi";
-import { CIFTLIK_KAMERA } from "./_ciftlikAyar";
+import { CIFTLIK_KAMERA, guneyeYetenUzaklik, ODA_GUNEY_PAYI, yerOfsetiHesapla, bantliHedefZ } from "./_ciftlikAyar";
 import { KUS, type KusKamera } from "./_ciftlikYerlesKipi";
 import { kareKarmasi, kutukBicimi, yerKutuguKutulari, yerKayasiKutulari } from "./_ciftlikKutukBicim";
 import { hareketKatsayisi, createSarsinti, easeOutBack } from "@/lib/gameFeel";
@@ -102,6 +103,10 @@ import {
 
 /** Soru kartlarının (maden, tarla) zeminden süzüldüğü yükseklik. */
 const MADEN_KART_Y = 1.75;
+/** Yerine konmuş soru kartının boyu (blok; `ol` ile çarpılır). Kamera odanın tamamını gösteriyor: kart taştan büyük. */
+const SORU_KART_BOY = 1.15;
+/** 👆 Dokunulan uzak soru kartının parlama süresi (sn; `soruKartiParla`). */
+const KART_PARLA_SN = 0.9;
 /** 🪚 Marangoz çiftlikte değilken (iş yok ya da gece) yeri: haritanın çok dışı (çarpışma, ses uzaklığı onu bulmaz). */
 const CIFTCI_YOK = -1000;
 /** 🔍 Çiftlikte (açık arazi, uzak kamera) soru kartı madendekinden bu kat büyük: kullanıcı (23 Kasım 2026) "Doctor" sorusunda
@@ -684,8 +689,8 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
     const AH = renkMat("#8a5a2c"), DM = renkMat("#b8c0c8");
     const a = pivot(0, -0.42, 0.06);
     switch (k.alet) {
-      case "cekic": a.add(kutu(0.05, 0.05, 0.42, AH, 0, 0, 0.18), kutu(0.22, 0.14, 0.14, renkMat("#5f6a72"), 0, 0, 0.42)); break;
-      case "kazma": a.add(kutu(0.05, 0.05, 0.56, AH, 0, 0, 0.24), kutu(0.46, 0.07, 0.08, DM, 0, 0, 0.54), kutu(0.08, 0.1, 0.08, DM, -0.22, -0.04, 0.54), kutu(0.08, 0.1, 0.08, DM, 0.22, -0.04, 0.54)); break;
+      case "cekic": a.add(kutu(0.05, 0.05, 0.42, AH, 0, 0, 0.18), kutu(0.14, 0.22, 0.14, renkMat("#5f6a72"), 0, 0, 0.42)); break;   // baş vuruş yönünde (y) uzun: yüzüyle vurur, yanıyla değil
+      case "kazma": a.add(kutu(0.05, 0.05, 0.56, AH, 0, 0, 0.24), kutu(0.07, 0.46, 0.08, DM, 0, 0, 0.54), kutu(0.08, 0.08, 0.1, DM, 0, -0.22, 0.5), kutu(0.08, 0.08, 0.1, DM, 0, 0.22, 0.5)); break;   // baş vuruş yönünde (y) uzun: ucuyla vurur
       case "testere": a.add(kutu(0.06, 0.12, 0.14, AH, 0, 0, 0.04), kutu(0.02, 0.14, 0.5, DM, 0, -0.02, 0.36)); break;
       case "kepce": a.add(kutu(0.04, 0.04, 0.44, DM, 0, 0, 0.2), kutu(0.14, 0.08, 0.14, DM, 0, -0.03, 0.46)); break;
       case "degnek": a.add(kutu(0.05, 1.1, 0.05, AH, 0, 0.42, 0.06), kutu(0.05, 0.05, 0.16, AH, 0, 0.96, 0.12)); break;
@@ -1525,6 +1530,8 @@ export class CiftlikSahne {
   hazirGoster = new Set<number>();
   /** Kamera odağı (null: oyuncu). */
   kamOdak: { x: number; z: number } | null = null;
+  /** 💬 Ekranın altını örten konuşma bandının payı (0-1; oyun ölçer, bant yokken 0): odaya sabit kamera çocuğu bandın üstünde tutar (`bantliHedefZ`). */
+  altPerde = 0;
   /**
    * 🦅 Bina yerleştirme kipinin KUŞBAKIŞI (`_ciftlikYerlesKipi.ts`; null: normal kamera). Oyun bu nesneyi doğrudan
    * değiştirir (kaydır, cimdik); kamera yumuşakça izler. Kapatılınca (null) yine yumuşakça çocuğa döner (`kusK`).
@@ -1788,7 +1795,7 @@ export class CiftlikSahne {
       const kol = this.ciftci.kolSag, AH = renkMat("#8a5a2c"), DM = renkMat("#b8c0c8");
       const cekic = kol.children[kol.children.length - 1];
       if (cekic) this.ciftciAlet.cekic = cekic;
-      const balyoz = pivot(0, -0.42, 0.06, kutu(0.06, 0.06, 0.7, AH, 0, 0, 0.3), kutu(0.3, 0.2, 0.2, renkMat("#4f5860"), 0, 0, 0.68));
+      const balyoz = pivot(0, -0.42, 0.06, kutu(0.06, 0.06, 0.7, AH, 0, 0, 0.3), kutu(0.2, 0.3, 0.2, renkMat("#4f5860"), 0, 0, 0.68));   // baş vuruş yönünde (y) uzun
       const balta = pivot(0, -0.42, 0.06, kutu(0.05, 0.05, 0.62, AH, 0, 0, 0.27), kutu(0.05, 0.26, 0.22, DM, 0, -0.07, 0.54));
       for (const a of [balyoz, balta]) { a.visible = false; kol.add(a); }
       this.ciftciAlet.balyoz = balyoz; this.ciftciAlet.balta = balta;
@@ -2769,14 +2776,49 @@ export class CiftlikSahne {
 
   /** Dost Pıtırcığın şu anki gezinme merkezi (ara sahneden sonra oraya YÜRÜYEREK döner). */
   /** Ara sahneden sonra dönüş yeri: Pıtırcığın KENDİ durumuna göre (misafir misafir yerine; `pitirDonusMerkezi`). */
-  pitirDonusYeri(id: PitirId, d: CiftlikDurum): { x: number; z: number } { const m = pitirDonusMerkezi(id, d, { senlik: this.senlik, icerde: this.icerde }); return this.yakinYurunur(m.x, m.z); }
+  pitirDonusYeri(id: PitirId, d: CiftlikDurum): { x: number; z: number } { const m = pitirDonusMerkezi(id, d, { senlik: this.senlik, icerde: this.icerde }); return this.isDisi(this.yakinYurunur(m.x, m.z), d); }
   /** Gezinme merkezi (şenlikte dostlar meydandaki halkada; dost günlük rotasında; misafir kendi yerinde). */
   private pitirMerkez(id: PitirId, dost: boolean, d?: CiftlikDurum): [number, number] {
     // 🌿 Merkez yürünmez bir yabanide (ör. Damla'nın sevdiği yer bir taş) ya da kopuk bir cepteyse en yakın yürünür kare:
     // Pıtırcık orada doğup takılmaz.
     const m = pitirGezinmeMerkezi(id, dost, { senlik: this.senlik, icerde: this.icerde, d });
-    const p = this.yakinYurunur(m.x, m.z);
+    const p = this.isDisi(this.yakinYurunur(m.x, m.z), d);
     return [p.x, p.z];
+  }
+  /** 🧍 İş alanı karesi (çiftlik adasında; `isAlaniMi`): Pıtırcık burada DURMAZ, beklemez; üstünden yürüyerek geçebilir. */
+  private isAlani(d: CiftlikDurum, x: number, z: number): boolean { return haritadaMi(x, z) && isAlaniMi(d, x, z); }
+  /** Pıtırcığın durabileceği kare: yürünür ve iş alanı değil (`kisiDurusKaresi` bununla tarar). */
+  private pitirDurabilir(d: CiftlikDurum, x: number, z: number): boolean { return this.gecilir(x + 0.5, z + 0.5) && !this.isAlani(d, x, z); }
+  /** `isDisi` taramasının önbelleği (merkez her karede sorulur; tarama yalnız merkez ya da sonucu bozulunca yenilenir). */
+  private isDisiOnbellek = new Map<string, { x: number; z: number }>();
+  /** Nokta bir iş alanındaysa en yakın durulabilir kare (bakımsız çiftlikte geniş tarar; hiç yoksa kendisi). */
+  private isDisi(p: { x: number; z: number }, d?: CiftlikDurum): { x: number; z: number } {
+    if (!d || !this.isAlani(d, Math.floor(p.x), Math.floor(p.z))) return p;
+    const a = `${p.x.toFixed(2)},${p.z.toFixed(2)}`, o = this.isDisiOnbellek.get(a);
+    if (o && this.pitirDurabilir(d, Math.floor(o.x), Math.floor(o.z))) return o;
+    const k = kisiDurusKaresi(p.x, p.z, (x, z) => this.pitirDurabilir(d, x, z), 10) ?? p;
+    if (this.isDisiOnbellek.size > 64) this.isDisiOnbellek.clear();
+    this.isDisiOnbellek.set(a, k);
+    return k;
+  }
+  /**
+   * 🧍 Gezinen Pıtırcığın yeni hedefi (kullanıcı, 15 Aralık 2026: *"sulamak istiyorum ama Pıtırcığa dokunuyorum … oraya
+   * gitmezler"*). Merkezin çevresindeki kareler TARANIR (rastgele deneme yok): hedef hep DURULABİLİR (iş alanı değil);
+   * oraya giden düz yolu iş alanına değmeyenler önce, yoksa öbürleri (tarlanın üstünden yürüyerek geçer, puf yok).
+   * Hiçbiri yoksa ve Pıtırcık bir iş alanındaysa en yakın durulabilir kareye çıkar; değilse yerinde kalır.
+   */
+  private pitirHedefi(g: Gezgin, d: CiftlikDurum, cx: number, cz: number, r: number): [number, number] | null {
+    const isAlani = (x: number, z: number) => this.isAlani(d, x, z);
+    const temiz: Array<[number, number]> = [], gecen: Array<[number, number]> = [];
+    for (let z = Math.floor(cz - r); z <= Math.floor(cz + r); z++) for (let x = Math.floor(cx - r); x <= Math.floor(cx + r); x++) {
+      if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) > r + 0.5 || !haritadaMi(x, z) || !this.pitirDurabilir(d, x, z)) continue;
+      (duzYolIsAlanindanGecerMi(g.x, g.z, x + 0.5, z + 0.5, isAlani) ? gecen : temiz).push([x + 0.5, z + 0.5]);
+    }
+    const liste = temiz.length ? temiz : gecen;
+    if (liste.length) return liste[Math.floor(Math.random() * liste.length)];
+    if (!isAlani(Math.floor(g.x), Math.floor(g.z))) return null;
+    const k = kisiDurusKaresi(g.x, g.z, (x, z) => this.pitirDurabilir(d, x, z), 10);
+    return k ? [k.x, k.z] : null;
   }
 
   /**
@@ -4122,6 +4164,8 @@ export class CiftlikSahne {
     }
     this.yon = Math.PI;
     if (yer) { this.oyuncuX = MAGARA.x0 + yer.x + 0.5; this.oyuncuZ = MAGARA.z0 + yer.z + 0.5; this.yon = yer.yon; }
+    // 🌑 Yeni kat karanlıktan açılır (merdiven, asansör, giriş): görüntü birden kesilmesin, "aşağı indim" okunsun.
+    this.karartma = 1; this.karartmaHedef = 0;
     this.kamIlk = true;
     if (this.okyanus) this.okyanus.visible = false;
     if (this.magaraGrup) this.magaraGrup.visible = true;
@@ -4205,7 +4249,7 @@ export class CiftlikSahne {
    * kırılınca `magaraPatlama`. Kartlar her şeyin önünde çizilir (taşın güneyindeki duvar örtmesin).
    */
   /** `ky`: kartın süzüldüğü yükseklik (zeminden; hayvan sorusunda hayvanın boyuna göre). */
-  private madenKartlar: Array<{ i: number; x: number; z: number; sx: number; sz: number; ky: number; ol: number; kart: THREE.Sprite; halka: THREE.Mesh; t: number; durum: "kapali" | "acik" | "dogru" | "yanlis" | "soluk" }> = [];
+  private madenKartlar: Array<{ i: number; x: number; z: number; sx: number; sz: number; ky: number; ol: number; kart: THREE.Sprite; halka: THREE.Mesh; t: number; durum: "kapali" | "acik" | "dogru" | "yanlis" | "soluk"; parla?: number }> = [];
   private madenHalkaGeo: THREE.BufferGeometry | null = null;
   /** 🎯 Düğmenin şu an seçeceği şık (kart sırası; −1 = hiçbiri): o kart büyür, halkası parlar. */
   private madenSecili = -1;
@@ -4368,6 +4412,53 @@ export class CiftlikSahne {
     k.halka.position.x = x; k.halka.position.z = z;
     if (k.durum !== "kapali" && k.durum !== "acik") { k.kart.position.x = x; k.kart.position.z = z; }
   }
+  /**
+   * 👆 Açık soru kartına (ya da altındaki halkaya) dokunuldu mu (ekran pikseli): kartın sırası ve dünyadaki yeri, değilse null.
+   * Eşik kartın ekrandaki boyunun yarısı (en az 32 px); birden çoğu tutarsa en yakını.
+   */
+  soruKartiDokunus(cx: number, cy: number): { n: number; x: number; z: number } | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ekran = (v: THREE.Vector3) => { const q = v.clone().project(this.camera); return { x: r.left + ((q.x + 1) / 2) * r.width, y: r.top + ((1 - q.y) / 2) * r.height, on: q.z < 1 }; };
+    let en: { n: number; x: number; z: number } | null = null, enD = Infinity;
+    this.madenKartlar.forEach((k, n) => {
+      if (k.durum !== "acik") return;
+      const ust = ekran(k.kart.position.clone().add(new THREE.Vector3(0, k.kart.scale.y / 2, 0)));
+      for (const p of [k.kart.position, new THREE.Vector3(k.x, ZEMIN_Y + 0.3, k.z)]) {
+        const e = ekran(p);
+        if (!e.on) continue;
+        const esik = Math.max(32, Math.abs(e.y - ust.y) * 1.1), d = Math.hypot(e.x - cx, e.y - cy);
+        if (d < esik && d < enD) { enD = d; en = { n, x: k.x, z: k.z }; }
+      }
+    });
+    return en;
+  }
+  /**
+   * 📐 Soru kartlarının ekrandaki kutuları (tuvalin sol üstüne göre px; bandın yeri bunlara bakar, `_ciftlikBantYeri.ts`).
+   * Kartın DURDUĞU yer, seçiliye yakın boy (× 1.2): uçuş, sallanma, nabız ve seçim sayılmaz (bant onlarla kıpırdamasın).
+   */
+  soruKartiKutulari(): EkranKutusu[] {
+    const el = this.renderer.domElement, tan = Math.tan((this.camera.fov * Math.PI) / 360), v = new THREE.Vector3();
+    const out: EkranKutusu[] = [];
+    for (const k of this.madenKartlar) {
+      v.set(k.x, ZEMIN_Y + k.ky, k.z).applyMatrix4(this.camera.matrixWorldInverse);
+      const uzak = -v.z;
+      if (uzak <= 0.1) continue;
+      const px = el.clientHeight / (2 * uzak * tan), r = (SORU_KART_BOY * 1.2 * k.ol * px) / 2;
+      const x = el.clientWidth / 2 + v.x * px, y = el.clientHeight / 2 - v.y * px;
+      out.push({ x0: x - r, y0: y - r, x1: x + r, y1: y + r });
+    }
+    return out;
+  }
+  /**
+   * 👆 Dokunulan uzak kart parlar (çocuk oraya yürüsün): kart `KART_PARLA_SN` boyunca büyüyüp iner, halkası dolu ve geniş yanar.
+   * Yalnız parıltı parçacığı yetmiyordu: 1-2 piksellik beyaz parçacık beyaz kartın üstünde görünmüyordu (22 Aralık 2026, gözle kontrol).
+   */
+  soruKartiParla(n: number) {
+    const k = this.madenKartlar[n];
+    if (!k) return;
+    k.parla = KART_PARLA_SN;
+    this.parcacik("altin", k.x, ZEMIN_Y + 0.4, k.z, 12);
+  }
   /** Ses bitti: kartlar tam renk, halkalar nabız atar. */
   madenSoruAc() {
     for (const k of this.madenKartlar) if (k.durum === "kapali") {
@@ -4417,12 +4508,19 @@ export class CiftlikSahne {
         const sal = u >= 1 ? Math.sin(this.zaman * 2.4 + n * 1.7) * 0.05 * rz : 0;
         k.kart.position.set(k.sx + (k.x - k.sx) * e, ZEMIN_Y + y + sal, k.sz + (k.z - k.sz) * e);
         // Kamera odanın tamamını gösteriyor: kart taştan büyük (1.15) — telefonda resim seçilsin.
-        const boy = u <= 0 ? 0.001 : (0.3 + 0.85 * easeOutBack(u)) * k.ol;
+        const boy = u <= 0 ? 0.001 : (0.3 + (SORU_KART_BOY - 0.3) * easeOutBack(u)) * k.ol;
         // 🎯 Seçilecek şık önceden GÖRÜNÜR: kartı belirgin büyür, yerdeki halkası dolu ve geniş yanar.
         const secili = k.durum === "acik" && n === this.madenSecili;
         k.kart.scale.setScalar(k.durum === "acik" ? boy * (secili ? 1.32 + 0.06 * Math.sin(this.zaman * 9) : 1 + 0.05 * Math.sin(this.zaman * 5 + n)) : boy);
         hm.opacity = u < 1 ? 0 : secili ? 1 : k.durum === "acik" ? 0.4 + 0.25 * (0.5 + 0.5 * Math.sin(this.zaman * 6 + n)) : 0.35;
         k.halka.scale.setScalar(secili ? 1.35 + 0.08 * Math.sin(this.zaman * 9) : 1);
+        if (k.parla && k.parla > 0) {
+          k.parla -= dt;
+          const p = Math.sin(Math.PI * Math.min(1, Math.max(0, k.parla / KART_PARLA_SN)));   // 0 → 1 → 0
+          k.kart.scale.multiplyScalar(1 + 0.4 * p * Math.max(0.5, rz));
+          k.halka.scale.setScalar(Math.max(k.halka.scale.x, 1 + 0.6 * p));
+          hm.opacity = 1;
+        }
       } else if (k.durum === "dogru") {
         k.kart.scale.setScalar((1.3 + 0.18 * Math.max(0, 1 - k.t * 2) * Math.sin(k.t * 18)) * k.ol);
       } else {
@@ -6532,12 +6630,26 @@ export class CiftlikSahne {
     const s = sp.getWorldScale(this._tabV);
     return { x0: cx - (s.x / 2) * ppu, y0: cy - (s.y / 2) * ppu, x1: cx + (s.x / 2) * ppu, y1: cy + (s.y / 2) * ppu };
   }
+  /** Oyun her karede yazar: seyredilen ara sahne sürüyor mu. Sürerken bütün tabela ve levhalar gizlenir (kameranın yakınında dev
+   *  boyda ekrana biniyor, sahneyi ve "Geç" düğmesini örtüyorlardı), bitince yumuşakça döner. */
+  araSahne = false;
+  private levhaAlfa = 1;
+  /** Köy tabelası olmayan levhalar: yapım "🔨 N", engel "⏳", Marangoz "Çiftlikte", kardan adam. */
+  levhalar(): THREE.Sprite[] {
+    return [...[...this.yapimIsaretleri.values(), ...this.devIsaretleri.values()].map((i) => i.sp), ...(this.marangozLevha ? [this.marangozLevha.sp] : []), ...(this.kardanTabela ? [this.kardanTabela] : [])];
+  }
   private tabelaHudKare(dt: number) {
+    const k = Math.min(1, dt * 10), levha = this.araSahne ? 0 : 1;
+    if (this.levhaAlfa !== levha) {
+      this.levhaAlfa += (levha - this.levhaAlfa) * k;
+      if (Math.abs(levha - this.levhaAlfa) < 0.02) this.levhaAlfa = levha;
+    }
+    // Malzemeyi levhalar paylaşır; sahne sırasında kurulan yeni levha da aynı değeri alır.
+    for (const sp of this.levhalar()) (sp.material as THREE.SpriteMaterial).opacity = this.levhaAlfa;
     if (!this.koyde || !this.koyTabelalari.length) return;
     this.camera.updateMatrixWorld();
-    const k = Math.min(1, dt * 10);
     for (const sp of this.koyTabelalari) {
-      const hedef = this.hudKutulari.length ? tabelaHudGorunurlugu(this.spriteKutusu(sp), this.hudKutulari) : 1;
+      const hedef = this.araSahne ? 0 : this.hudKutulari.length ? tabelaHudGorunurlugu(this.spriteKutusu(sp), this.hudKutulari) : 1;
       const m = sp.material as THREE.SpriteMaterial;
       m.opacity += (hedef - m.opacity) * k;
       if (hedef === 0 && m.opacity < 0.02) m.opacity = 0;
@@ -6849,8 +6961,8 @@ export class CiftlikSahne {
       kutuEkle(kesik, this.atlas, yaprak, C.x - 0.1, 5.2, C.z - 0.1, C.x + 1.1, 5.8, C.z + 1.1);
     }
     // 🏮 Sokak fenerleri: yolların kenarında aralıklı direkler (köy "yaşanan bir yer" gibi dursun).
-    for (const [r0] of KOY_YOL_SATIRLARI) for (let fx = 5; fx < gen - 4; fx += 9) {
-      if (fx >= KOY_CIKIS.x0 - 1 && fx <= KOY_CIKIS.x1 + 1) continue;
+    // Yerler `koySokakFenerleri` (tezgâhçının önüne düşen direk yana kayar: kamera güneyden baktığı için yüzünü örtüyordu).
+    for (const { x: fx, z: r0 } of koySokakFenerleri()) {
       kutuEkle(opak, this.atlas, "kutuk_yan", fx + 0.45, 0, r0 - 0.2, fx + 0.55, 1.9, r0 - 0.1);
       kutuEkle(opak, this.atlas, "ev_sari", fx + 0.36, 1.9, r0 - 0.29, fx + 0.64, 2.2, r0 - 0.01);
       kutuEkle(opak, this.atlas, "cati_gri", fx + 0.3, 2.2, r0 - 0.35, fx + 0.7, 2.28, r0 + 0.05);
@@ -8533,11 +8645,12 @@ export class CiftlikSahne {
     this.bulmacaGrup = G;
   }
   private tasMeshKur(): THREE.Mesh {
-    // Yosun şapkalı iri taş: gri duvarlardan ayırt edilsin (ilk sürümde duvarla aynı griydi).
+    // İtilecek taş AÇIK RENK kumtaşı: gri duvardan da çimenden de bir bakışta ayrılır. ⚠️ Eski hâli gri kayanın üstünde
+    // çimen dokulu şapkaydı; kamera yukarıdan baktığı için görünen yüz çimenle aynıydı ve itilecek taş yerde
+    // kayboluyordu (gözle denetim, 22 Aralık 2026). Üstündeki küçük basamak "itilir taş" siluetini verir.
     const t = new Tampon();
-    kutuEkle(t, this.atlas, "kaya", -0.42, 0, -0.42, 0.42, 0.78, 0.42);
-    const ms = this.mevsim;
-    kutuEkle(t, this.atlas, (yon: number) => yuzDokuAdi(BL.CIMEN, yon, ms), -0.38, 0.78, -0.38, 0.38, 0.9, 0.38);
+    kutuEkle(t, this.atlas, "kum", -0.42, 0, -0.42, 0.42, 0.72, 0.42);
+    kutuEkle(t, this.atlas, "kum", -0.3, 0.72, -0.3, 0.3, 0.86, 0.3);
     return new THREE.Mesh(t.geometri(), this.opakMat);
   }
   /** Odaya gir (baştan kurar: ↺ da bunu çağırır). */
@@ -9174,8 +9287,14 @@ export class CiftlikSahne {
         const [mx, mz] = this.pitirMerkez(id, dost, d);
         // Rota değişince (sabah → öğlen) yeni yere YÜRÜR: hedef uzaktaysa beklemeden yola çıkar.
         if (this.sinemaDurgun) gezinmeKilidi(g);
+        // (mx, mz) `pitirMerkez`ten gelir: `isDisi` duruş denetiminden geçmiştir, iş alanına düşmez.
         else if (dost && !this.senlik && Math.hypot(g.hx - mx, g.hz - mz) > 6 && Math.hypot(g.x - mx, g.z - mz) > 6) { g.hx = mx; g.hz = mz; g.bekle = 0; }
-        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5), mx, mz, dost && this.senlik ? 0.7 : dost ? 2.2 : 3.2);
+        // 🧍 İş alanında (tarla, yabani, bahçe yuvası) DURMAZ, beklemez; üstünden yürüyerek geçebilir (iş alanı engel değil:
+        // engel sayılınca tarlanın öbür yanına giden Pıtırcık "puf"la ışınlanıyordu; denetçi). Hedefi hep durulabilir kare
+        // (`pitirHedefi`, günlük yer değişiminin merkezi de `pitirMerkez` → `isDisi`); iş alanında durursa hemen yeni hedef.
+        if (!this.sinemaDurgun && Math.hypot(g.hx - g.x, g.hz - g.z) < 0.08 && this.isAlani(d, Math.floor(g.x), Math.floor(g.z))) g.bekle = Math.min(g.bekle, 0.15);
+        const r = dost && this.senlik ? 0.7 : dost ? 2.2 : 3.2;
+        this.gezdir(g, dt, (x, zz) => this.gecilir(x + 0.5, zz + 0.5), () => this.pitirHedefi(g, d, mx, mz, r));
         // Şenlikte dans: arada bir zıplar.
         if (dost && this.senlik && g.ziplama <= 0 && Math.random() < dt * 0.9) g.ziplama = 1;
       }
@@ -9349,7 +9468,7 @@ export class CiftlikSahne {
   }
 
   /** `cx`: gezinme merkezi (çevresinde `r` içinde rastgele kare) ya da yeni hedefi veren işlev (hayvanlar: binanın alanı). */
-  private gezdir(g: Gezgin, dt: number, uygun: (x: number, z: number) => boolean, cx: number | (() => [number, number]), cz?: number, r = 4, yasak: ReadonlyArray<{ x: number; z: number }> = []) {
+  private gezdir(g: Gezgin, dt: number, uygun: (x: number, z: number) => boolean, cx: number | (() => [number, number] | null), cz?: number, r = 4, yasak: ReadonlyArray<{ x: number; z: number }> = []) {
     // Yürüyüş kuralı saf işlevde (`gezginAdim`): hayvan sorusunun bekçisi aynı adımı benzetir.
     const hizOran = gezginAdim(g, dt, uygun,
       () => (typeof cx === "function" ? cx() : cz === undefined ? null : this.rastgeleKare(uygun, cx, cz, r)),
@@ -9573,10 +9692,7 @@ export class CiftlikSahne {
    * Kenar orana göre durur: çiftliğin kuzey kenarı ≈ %30'da (`KUZEY_KENAR_ORAN`), köyün güney kenarı ≈ %68'de (`KOY_KENAR_ORAN`).
    */
   yerOfset(uzak: number, oran: number): number {
-    const egim = CIFTLIK_KAMERA.EGIM, yv = (this.camera.fov * Math.PI) / 360;
-    const yuk = Math.sin(egim) * uzak + 0.8, yat = Math.cos(egim) * uzak;
-    const a = Math.atan((1 - 2 * oran) * Math.tan(yv));
-    return yuk / Math.tan(Math.max(0.2, egim - a)) - yat;
+    return yerOfsetiHesapla(uzak, oran, CIFTLIK_KAMERA.EGIM, (this.camera.fov * Math.PI) / 360);
   }
 
   private kameraGuncelle(dt: number) {
@@ -9605,7 +9721,11 @@ export class CiftlikSahne {
     else this.kamYaw += (yawHedef - this.kamYaw) * (1 - Math.exp(-dt * 6));
     if (Math.abs(yawHedef - this.kamYaw) < 0.002) this.kamYaw = yawHedef;
     const yf = Math.min(1, Math.max(0, this.kamYaw / (Math.PI / 2)));   // 0 = yatay ekran · 1 = dik ekran
-    let uzak = Math.min(this.bulmacada ? 48 : 32, Math.max(oda ? 13 : 17, (pilot ? 7 : oda ? odaGen : 11) / (2 * yarim * Math.max(0.3, this.camera.aspect)))) * CIFTLIK_KAMERA.UZAK;
+    // 📐 Odaya sabit kamerada odanın GÜNEY kenarı da ekrana sığar (`guneyeYetenUzaklik`; hedefin z'si aşağıdaki `hz` ile aynı).
+    const sabitGuney = this.icerde ? EV_ICI.der / 2 - 0.6 : icOda ? icOda.der / 2 - 0.5 : this.muzede ? MUZE.der / 2 + 0.6
+      : this.bulmacada && this.bulmacaOdaV ? this.bulmacaOdaV.der / 2 + 0.6 : null;
+    const uzakGuney = sabitGuney === null ? 0 : guneyeYetenUzaklik(sabitGuney + ODA_GUNEY_PAYI, CIFTLIK_KAMERA.EGIM, (this.camera.fov * Math.PI) / 360);
+    let uzak = Math.min(this.bulmacada ? 48 : 32, Math.max(oda ? 13 : 17, uzakGuney, (pilot ? 7 : oda ? odaGen : 11) / (2 * yarim * Math.max(0.3, this.camera.aspect)))) * CIFTLIK_KAMERA.UZAK;
     // 🍎 HASAT SAHNESİ (v3): dev ağaç büyürken kamera ağacın önündeki iniş şeridine kayar ve biraz
     // geri çekilir — dev taç, süzülen meyveler ve sepetli çocuk aynı karede kalsın; çocuk sağa-sola
     // koşarken sahne onunla birlikte savrulmasın (yalnız bir kısmını izler).
@@ -9654,6 +9774,8 @@ export class CiftlikSahne {
       : Math.min(guneyMax, Math.max(kuzeyMin, oz));
     // 🦅 Yerleştirme kipinin kuşbakışı: hedef, uzaklık ve eğim normal kameradan kuşbakışına yumuşakça karışır (`kusK`,
     // yumuşak adım); kip kapanınca aynı yoldan çocuğa döner. Kip açıkken takip hızlı: parmakla kaydırma gecikmesin.
+    // 💬 Konuşma bandı açıkken odaya sabit kamera çocuğu bandın üstünde tutar (müze girişinde Müzeci konuşurken).
+    if (sabitGuney !== null) hz = bantliHedefZ(hz, this.oyuncuZ, this.altPerde, uzak, CIFTLIK_KAMERA.EGIM, (this.camera.fov * Math.PI) / 360);
     if (this.kusBakis && !oda) this.kusSon = { ...this.kusBakis };
     const kusHedef = this.kusBakis && !oda ? 1 : 0;
     this.kusK += (kusHedef - this.kusK) * (1 - Math.exp(-dt * KUS.GECIS));

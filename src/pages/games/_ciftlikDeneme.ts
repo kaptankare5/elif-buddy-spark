@@ -11,7 +11,7 @@
 // ⚠️ Menü veli kapısının arkasındadır ve oyun dışı hiçbir şeye (SRS, Pro, öteki oyunlar)
 // dokunmaz. ⚠️ Her senaryonun vaadi `ciftlik.test.ts`te `kayitCoz(JSON.stringify(d))`
 // üstünden sınanır: yeniden yüklenince okunan kayıtta koşul hâlâ tutmalı.
-import { NOKTALAR, KOY_YOLU, KOY_TETIK_Z, GUNEY_YOLU, GUNEY_KAPISI, MEYVE_SLOTLARI, ILK_TARLA_YERI, ESKI_SON_Z, bolgeKareleri, ilkYurunurMu, serbestBolgedeMi, tohumluRastgele, type PitirId } from "./_ciftlikHarita";
+import { NOKTALAR, KOY_YOLU, KOY_TETIK_Z, GUNEY_YOLU, GUNEY_KAPISI, MEYVE_SLOTLARI, KOVAN_SLOTLARI, ILK_TARLA_YERI, ESKI_SON_Z, bolgeKareleri, ilkYurunurMu, serbestBolgedeMi, tohumluRastgele, type PitirId } from "./_ciftlikHarita";
 import { KX, KZ } from "./_ciftlikKoyOlcek";
 import { KOY_ANITLARI } from "./_ciftlikOnarim";
 import { bekleyenDostSahneleri, dostSahneKimligi } from "./_ciftlikHikaye";
@@ -23,7 +23,7 @@ import { eveYakinKareler, yabaniBoy, yabaniEngelMi, yabaniKaldir, yabaniSimdi, y
 import { DEV_ENGELLER, DEV_ENGEL_TUR, aktifDevEngeller, devEngelBul } from "./_ciftlikDevEngel";
 import {
   SEVIYE_XP, EKIN_SIRASI, YEMEKLER, PITIRLER, DOST_KALP, KALP_AZAMI, MEVSIMLER, seviyeOf, mevsimOf, mevsimGunu, senlikMi,
-  siparisUret, buyukSiparisUret, gunlukKur, yeniDurum, capala, ek, sula, MEVSIM_GUN, kisHediyeKime, AGAC_BUYUME, HAYVANLAR, tarlaKareSayisi, tarlaSiniri,
+  GOREVLER, GOREV_OGRETICI, gorevKimligi, bitenGorevSayisi, siparisUret, buyukSiparisUret, gunlukKur, yeniDurum, capala, ek, sula, MEVSIM_GUN, kisHediyeKime, AGAC_BUYUME, HAYVANLAR, tarlaKareSayisi, tarlaSiniri,
   type CiftlikDurum, type HayvanTuru, type YemekId, type Mevsim,
 } from "./_ciftlikMantik";
 import { MAGARA_KAT, MAGARA_SEVIYE, KRISTALLER, CEVHERLER, katBicimi, katUret, type KatKalibi, type KazmaKademe } from "./_ciftlikMagara";
@@ -70,8 +70,8 @@ export type DenemeId =
   | "orman" | "golge" | "golgeSoru" | "golgeBuyuk" | "koru"
   | "etkinlik0" | "etkinlik1" | "etkinlik2" | "etkinlik3"
   | "bulmaca1" | "bulmaca12" | "mercan"
-  | "dogumGunu" | "tuccar" | "denizanasi" | "derbi" | "asansor" | "muze" | "kisHediye" | "enerji" | "madenPatlama" | "ziplaPilot"
-  | "kuyu" | "koyKomsu" | "koyMuze" | "koySandik" | "magaraArena" | "magaraBicim" | "madenMagara" | "madenYilan" | "madenNehir" | "madenOdalar" | "madenKovuk" | "madenSu" | "madenLav" | "hasatSoru" | "hayvanSoru" | "yeniOyun" | "dostSahne" | "yabani" | "yabani2" | "serbestTarla" | "serbestCayir" | "kumesOnar" | "binaKur" | "binaTasi" | "binaYon" | "binaCit" | "binaIci" | "binaEsyaSatici" | "binaYapim" | "koyKutuk" | "koyGiris" | "hamamKapali" | "tohumcu" | "evDisi" | "koyDogu" | "ciftlikAgac" | "koyAgac" | "koyYolu" | "guneyKapi" | "marangoz" | "madenci" | "usta" | "anitBitti" | "kuleBitti" | "anit" | "anitSon" | "kaplica"
+  | "dogumGunu" | "tuccar" | "denizanasi" | "derbi" | "asansor" | "muze" | "kisHediye" | "kilitKurali" | "enerji" | "madenPatlama" | "ziplaPilot"
+  | "kuyu" | "koyKomsu" | "koyMuze" | "koySandik" | "magaraArena" | "magaraBicim" | "madenMagara" | "madenYilan" | "madenNehir" | "madenOdalar" | "madenKovuk" | "madenSu" | "madenLav" | "hasatSoru" | "kovanSoru" | "hayvanSoru" | "yeniOyun" | "dostSahne" | "yabani" | "yabani2" | "serbestTarla" | "serbestCayir" | "kumesOnar" | "binaKur" | "binaTasi" | "binaYon" | "binaCit" | "binaIci" | "binaEsyaSatici" | "binaYapim" | "koyKutuk" | "koyGiris" | "hamamKapali" | "tohumcu" | "evDisi" | "koyDogu" | "ciftlikAgac" | "koyAgac" | "koyYolu" | "guneyKapi" | "marangoz" | "madenci" | "usta" | "anitBitti" | "kuleBitti" | "anit" | "anitSon" | "kaplica"
   | "koyInsanlar" | "asciTicaret" | "manavTicaret" | "tohumsuzTarla" | "kutukBoy" | "devEngel" | "devEngelCiftci" | "devEngelIs" | `ic_${IcId}` | "onSalon" | "hayvanGolge";
 
 /** Yeniden yüklemeden sonra oyunun yapacağı adım. */
@@ -89,13 +89,15 @@ export interface DenemeAdim {
   /** ⛄ Kışın serbest kardan adam: çocuk bu sıradaki topun yanına konsun (topların yeri taramayla, oyunda bilinir). */
   kardanTopa?: number;
   /** Açılınca bu pencere gösterilir. */
-  pencere?: "sepet" | "mod" | "enerji" | "hayvan" | "binalar" | "marangozTasi";
+  pencere?: "sepet" | "mod" | "enerji" | "hayvan" | "binalar" | "marangozTasi" | "gorevler";
   /** Önce Dağ Köyü'ne gir (x/z o zaman köyün dünya koordinatı). */
   koy?: boolean;
   /** 🧺 Tarladaki hasat sorusu hemen ve tempoya takılmadan gelsin. */
   hasatSoru?: boolean;
   /** 🐔 Kümes/ahırdaki hayvan sorusu hemen ve tempoya takılmadan gelsin (bir kez). */
   hayvanSoru?: boolean;
+  /** 🍯 Kovandaki bal sorusu hemen ve tempoya takılmadan gelsin. */
+  kovanSoru?: boolean;
   /** Ormanın derinine doğrudan gir (moda göre Gölge Mağarası ya da Ateşböceği Korusu). */
   derin?: boolean;
   /** Taş Bahçesi'nin bu odasına doğrudan gir. */
@@ -426,6 +428,18 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
       d.enerji.deger = 1; d.enerji.guc = null;
       for (const [u, n] of [["corba", 1], ["krep", 1], ["limonata", 1], ["havuc", 3], ["elma", 2]] as Array<[string, number]>) sepeteKoy(d, u, n);
       return { x: NOKTALAR.baslangic.x, z: NOKTALAR.baslangic.z, pencere: "enerji" };
+    },
+  },
+  {
+    id: "kilitKurali", bolum: "Dengeleme turu · müze, kış, enerji", ikon: "🔓", ad: "Görevler: 8 hedeften 6'sı (kilit kuralı)",
+    gor: "Öğretici bitmiş, ilk 8 hedeften 3'ü tamam. Görevler penceresi açılır: yeşil kutu \"Bu 8 hedeften 6 tanesini bitir, yenileri açılsın\" der ve 3/6 gösterir; altında 8 hedefin hepsi sayacıyla durur (bitenler ✅). Bir hedefin 📌 düğmesine dokun: yeşil çerçeve ona geçer, pencereyi kapatınca üstteki görev kutusu ve ok o hedefi gösterir. Hangisini bitirirsen ödülünü hemen alırsın; 6'sı bitince \"Yeni hedefler açıldı!\" yazısı çıkar.",
+    kur: (d) => {
+      const bitti = new Set(d.gorevBitti);
+      for (const g of GOREVLER.slice(0, GOREV_OGRETICI + 3)) bitti.add(gorevKimligi(g));
+      d.gorevBitti = [...bitti];
+      d.gorev = bitenGorevSayisi(d);
+      delete d.gorevTakip;
+      return { x: NOKTALAR.baslangic.x, z: NOKTALAR.baslangic.z, pencere: "gorevler" };
     },
   },
   {
@@ -933,6 +947,17 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
     },
   },
   {
+    id: "kovanSoru", bolum: "🆕 Yeni · hasat sorusu", ikon: "🍯", ad: "Kovanda bal sorusu",
+    gor: "Doğu Adası'nda dört kovan, dördünde de bal hazır. Bir saniye sonra iki kovanın üstünde harfli kart belirir, harf sesle sorulur. Doğru harfli kovandan bal al → fazladan 2 bal ve 🌟. Yanlışta normal bal (ceza yok), doğru kart yeşil yanar.",
+    kur: (d) => {
+      enAzSeviye(d, 6);
+      d.kovanlar = Object.fromEntries(KOVAN_SLOTLARI.map((_s, i) => [String(i), { gun: 3, hazir: true }]));
+      d.saat = Math.max(d.saat, 0.1);
+      // Dört kovanın güneyi: hepsi ekranda, çocuk hiçbirinin dibinde değil.
+      return { x: (KOVAN_SLOTLARI[0].x + KOVAN_SLOTLARI[1].x + 1) / 2, z: KOVAN_SLOTLARI[2].z + 2.4, yon: Math.PI, kovanSoru: true };
+    },
+  },
+  {
     id: "hayvanSoru", bolum: "🆕 Yeni · hasat sorusu", ikon: "🐔", ad: "Kümeste hayvan sorusu",
     gor: "Kümeste yumurtası hazır 3 tavuk var. Bir saniye sonra tavukların başında resimli kart belirir, kelime sesle sorulur; kartlı tavuklar yerinde durur. Doğru resimli tavuğun yumurtasını topla → fazladan yumurta ve 🌟. Yanlışta normal yumurta (ceza yok), doğru kart yeşil yanar.",
     kur: (d) => {
@@ -1269,6 +1294,7 @@ for (const sn of DENEME_SENARYOLARI) {
   const asil = sn.kur;
   sn.kur = (d) => {
     const adim = asil(d);
+    d.magara.gunKatlar = undefined;   // maden denemesi hep taze katta başlar (aynı gün gezilen katlar hatırlanır)
     if (!d.gorulenSahne.includes("acilis")) d.gorulenSahne.push("acilis");
     // 💞 Kurulan kalp sayısının ALTINDAKİ dostluk sahneleri oynamasın (yoksa açılınca denenen şeyin önüne geçerdi).
     // "dostSahne" senaryosu kendi sahnesini bilerek bekletir.
@@ -1352,6 +1378,17 @@ export const GUNCELLEME_GORUNEN = 3;
 /** Güneydeki fidanın (22, 27) hemen güneyi, yaprakların altı (taç yukarıda: gövdenin dibine yürünür, oradan kesilir). */
 const CIFTLIK_AGAC_DENEME = { x: 22.5, z: 28.45 };
 export const GUNCELLEMELER: Guncelleme[] = [
+  {
+    tur: 80, tarih: "25 Aralık 2026", baslik: "Dokunma, soru ve maden düzeltmeleri",
+    maddeler: [
+      { deneme: "hasatSoru", ad: "👆 Harf kartına dokun", ne: "Uzaktaki karta dokununca kart parlar, önündeki ekin toplanmaz. Seçili karta dokunmak toplar. Soru yazısı kartları örtmez." },
+      { deneme: "kovanSoru", ad: "🍯 Kovanda da soru var", ne: "Balı hazır iki kovanın üstünde harfli kart belirir. Doğru kovandan bal alan fazladan 2 bal alır; yanlışta normal bal." },
+      { deneme: "kilitKurali", ad: "🎯 Görevde takılma yok", ne: "Açık 8 hedef istediğin sırayla biter; 6'sı bitince yenileri açılır. 📌 ile hedef seçilir." },
+      { deneme: "madenPatlama", ad: "🐾 Soru kaybolmuyor", ne: "Köstebek sorusu açıkken merdivene basınca önce doğru köstebek gösterilir, sonra inilir." },
+      { deneme: "asansor", ad: "🛗 Dönülen kat bıraktığın gibi", ne: "Başka kata gidip dönünce kırılan taşlar aynı gün yeniden dolmaz." },
+      { deneme: "yabani", ad: "🌿 Çalıya dokun", ne: "Çalıya ya da tarlaya dokununca önce iş yapılır; dükkân ya da Pıtırcık araya girmez. Çalı samanı ambara da konur." },
+    ],
+  },
   {
     tur: 79, tarih: "24 Kasım 2026", baslik: "Yatay ekran ikiye bölündü",
     maddeler: [

@@ -88,3 +88,41 @@ export function enYakinAyriklar<T>(adaylar: readonly T[], konum: (t: T) => Kare,
   }
   return out;
 }
+
+/**
+ * 👆 UZAKTAKİ KARTA DOKUNUŞ (üçüncü canlı kontrol, 20 Aralık 2026): dokunuş yürütmez, önündekini toplar (kullanıcının kuralı).
+ * Kartlı soru açıkken çocuk doğru resme dokununca oyun ÖNÜNDEKİ ekini topluyor, cevap yanlış sayılıyordu. Dokunulan kart
+ * çocuğun önündeki değilse dokunuş hiçbir şey toplamaz (kart parlar, çocuk oraya joystick'le yürür). Kartın yeri çocuğun
+ * önündeki noktaya (`on`) `ONUNDEKI_KART_PAYI`ndan yakınsa o kart önündedir: dokunuş olağan işi yapar.
+ */
+export const ONUNDEKI_KART_PAYI = 0.9;
+export const onundekiKartMi = (kart: { x: number; z: number }, on: { x: number; z: number }) =>
+  Math.hypot(kart.x - on.x, kart.z - on.z) < ONUNDEKI_KART_PAYI;
+/**
+ * Karta dokunuş TOPLAR MI? Düğmenin seçtiği kart (`secili`: başında 🧺 olan, halkası parlayan; `oncelikliKart`) dokununca da
+ * toplanır: düğme `HASAT_SORU.oncelik` kadar uzağa erişir, dokunuş yalnız `onundekiKartMi`ye bakınca çocuk doğru kartın yanına
+ * yürüyüp seçili karta dokunuyor, kart yalnız parlıyordu (22 Aralık 2026, gözle kontrol). Seçili BAŞKA kartsa dokunuş onu
+ * toplamaz (yanlış sayılmasın); seçili kart yoksa eski kural geçerli.
+ */
+export const kartaDokunusToplar = (dokunulan: number, secili: number, onunde: boolean) =>
+  secili >= 0 ? dokunulan === secili : onunde;
+/** Kartlı sorunun şıkları nerede: tarladaki kareler, kümesteki hayvanlar, kovanlar ya da madendeki hücreler (kart sırasıyla). */
+export interface KartliSoru { bitti: boolean; tarla?: readonly Kare[]; hayvan?: ReadonlyArray<{ id: number }>; kovan?: ReadonlyArray<{ id: number }>; hucreler: readonly number[] }
+/** 🎯 Düğmenin hedefi hangi kart (−1 = hiçbiri)? Kartın parlaması da karta dokunuş da bunu okur. */
+export function seciliKart(hedef: { tur: string; x?: number; z?: number; id?: unknown; i?: number } | null, soru: KartliSoru | null): number {
+  if (!soru || soru.bitti || !hedef) return -1;
+  if (soru.tarla && hedef.tur === "kare") return soru.tarla.findIndex((c) => c.x === hedef.x && c.z === hedef.z);
+  if (soru.hayvan && hedef.tur === "hayvan") return soru.hayvan.findIndex((c) => c.id === hedef.id);
+  if (soru.kovan && hedef.tur === "kovan") return soru.kovan.findIndex((c) => c.id === hedef.i);
+  return hedef.tur === "magara" && hedef.i !== undefined ? soru.hucreler.indexOf(hedef.i) : -1;
+}
+/** Dokunuşun baktığı soru: tarla, kümes ve kovan (madende dokunuş karta değil, çocuğun baktığı taşa vurur). */
+export const kartaDokunulurMu = <S extends KartliSoru>(soru: S | null): soru is S => !!soru && !soru.bitti && !!(soru.tarla || soru.hayvan || soru.kovan);
+/**
+ * 👆 Kartlı soru açıkken ekrana dokunuş: "topla" (düğmenin işi yapılır), "parla" (uzak kart; hiçbir şey toplanmaz) ya da
+ * null (dokunulan yerde kart yok). `on`: çocuğun önündeki nokta.
+ */
+export function kartDokunusu(kart: { n: number; x: number; z: number } | null, soru: KartliSoru, hedef: Parameters<typeof seciliKart>[0], on: Kare): "topla" | "parla" | null {
+  if (!kart) return null;
+  return kartaDokunusToplar(kart.n, seciliKart(hedef, soru), onundekiKartMi(kart, on)) ? "topla" : "parla";
+}
