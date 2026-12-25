@@ -23,7 +23,7 @@ import { eveYakinKareler, yabaniBoy, yabaniEngelMi, yabaniKaldir, yabaniSimdi, y
 import { DEV_ENGELLER, DEV_ENGEL_TUR, aktifDevEngeller, devEngelBul } from "./_ciftlikDevEngel";
 import {
   SEVIYE_XP, EKIN_SIRASI, YEMEKLER, PITIRLER, DOST_KALP, KALP_AZAMI, MEVSIMLER, seviyeOf, mevsimOf, mevsimGunu, senlikMi,
-  siparisUret, buyukSiparisUret, gunlukKur, yeniDurum, capala, ek, sula, MEVSIM_GUN, kisHediyeKime, AGAC_BUYUME, HAYVANLAR, tarlaKareSayisi, tarlaSiniri,
+  GOREVLER, GOREV_OGRETICI, gorevKimligi, bitenGorevSayisi, siparisUret, buyukSiparisUret, gunlukKur, yeniDurum, capala, ek, sula, MEVSIM_GUN, kisHediyeKime, AGAC_BUYUME, HAYVANLAR, tarlaKareSayisi, tarlaSiniri,
   type CiftlikDurum, type HayvanTuru, type YemekId, type Mevsim,
 } from "./_ciftlikMantik";
 import { MAGARA_KAT, MAGARA_SEVIYE, KRISTALLER, CEVHERLER, katBicimi, katUret, type KatKalibi, type KazmaKademe } from "./_ciftlikMagara";
@@ -70,7 +70,7 @@ export type DenemeId =
   | "orman" | "golge" | "golgeSoru" | "golgeBuyuk" | "koru"
   | "etkinlik0" | "etkinlik1" | "etkinlik2" | "etkinlik3"
   | "bulmaca1" | "bulmaca12" | "mercan"
-  | "dogumGunu" | "tuccar" | "denizanasi" | "derbi" | "asansor" | "muze" | "kisHediye" | "enerji" | "madenPatlama" | "ziplaPilot"
+  | "dogumGunu" | "tuccar" | "denizanasi" | "derbi" | "asansor" | "muze" | "kisHediye" | "kilitKurali" | "enerji" | "madenPatlama" | "ziplaPilot"
   | "kuyu" | "koyKomsu" | "koyMuze" | "koySandik" | "magaraArena" | "magaraBicim" | "madenMagara" | "madenYilan" | "madenNehir" | "madenOdalar" | "madenKovuk" | "madenSu" | "madenLav" | "hasatSoru" | "kovanSoru" | "hayvanSoru" | "yeniOyun" | "dostSahne" | "yabani" | "yabani2" | "serbestTarla" | "serbestCayir" | "kumesOnar" | "binaKur" | "binaTasi" | "binaYon" | "binaCit" | "binaIci" | "binaEsyaSatici" | "binaYapim" | "koyKutuk" | "koyGiris" | "hamamKapali" | "tohumcu" | "evDisi" | "koyDogu" | "ciftlikAgac" | "koyAgac" | "koyYolu" | "guneyKapi" | "marangoz" | "madenci" | "usta" | "anitBitti" | "kuleBitti" | "anit" | "anitSon" | "kaplica"
   | "koyInsanlar" | "asciTicaret" | "manavTicaret" | "tohumsuzTarla" | "kutukBoy" | "devEngel" | "devEngelCiftci" | "devEngelIs" | `ic_${IcId}` | "onSalon" | "hayvanGolge";
 
@@ -89,7 +89,7 @@ export interface DenemeAdim {
   /** ⛄ Kışın serbest kardan adam: çocuk bu sıradaki topun yanına konsun (topların yeri taramayla, oyunda bilinir). */
   kardanTopa?: number;
   /** Açılınca bu pencere gösterilir. */
-  pencere?: "sepet" | "mod" | "enerji" | "hayvan" | "binalar" | "marangozTasi";
+  pencere?: "sepet" | "mod" | "enerji" | "hayvan" | "binalar" | "marangozTasi" | "gorevler";
   /** Önce Dağ Köyü'ne gir (x/z o zaman köyün dünya koordinatı). */
   koy?: boolean;
   /** 🧺 Tarladaki hasat sorusu hemen ve tempoya takılmadan gelsin. */
@@ -428,6 +428,18 @@ export const DENEME_SENARYOLARI: DenemeSenaryo[] = [
       d.enerji.deger = 1; d.enerji.guc = null;
       for (const [u, n] of [["corba", 1], ["krep", 1], ["limonata", 1], ["havuc", 3], ["elma", 2]] as Array<[string, number]>) sepeteKoy(d, u, n);
       return { x: NOKTALAR.baslangic.x, z: NOKTALAR.baslangic.z, pencere: "enerji" };
+    },
+  },
+  {
+    id: "kilitKurali", bolum: "Dengeleme turu · müze, kış, enerji", ikon: "🔓", ad: "Görevler: 8 hedeften 6'sı (kilit kuralı)",
+    gor: "Öğretici bitmiş, ilk 8 hedeften 3'ü tamam. Görevler penceresi açılır: yeşil kutu \"Bu 8 hedeften 6 tanesini bitir, yenileri açılsın\" der ve 3/6 gösterir; altında 8 hedefin hepsi sayacıyla durur (bitenler ✅). Bir hedefin 📌 düğmesine dokun: yeşil çerçeve ona geçer, pencereyi kapatınca üstteki görev kutusu ve ok o hedefi gösterir. Hangisini bitirirsen ödülünü hemen alırsın; 6'sı bitince \"Yeni hedefler açıldı!\" yazısı çıkar.",
+    kur: (d) => {
+      const bitti = new Set(d.gorevBitti);
+      for (const g of GOREVLER.slice(0, GOREV_OGRETICI + 3)) bitti.add(gorevKimligi(g));
+      d.gorevBitti = [...bitti];
+      d.gorev = bitenGorevSayisi(d);
+      delete d.gorevTakip;
+      return { x: NOKTALAR.baslangic.x, z: NOKTALAR.baslangic.z, pencere: "gorevler" };
     },
   },
   {
@@ -1371,6 +1383,7 @@ export const GUNCELLEMELER: Guncelleme[] = [
     maddeler: [
       { deneme: "hasatSoru", ad: "👆 Harf kartına dokun", ne: "Uzaktaki karta dokununca kart parlar, önündeki ekin toplanmaz. Seçili karta dokunmak toplar. Soru yazısı kartları örtmez." },
       { deneme: "kovanSoru", ad: "🍯 Kovanda da soru var", ne: "Balı hazır iki kovanın üstünde harfli kart belirir. Doğru kovandan bal alan fazladan 2 bal alır; yanlışta normal bal." },
+      { deneme: "kilitKurali", ad: "🎯 Görevde takılma yok", ne: "Açık 8 hedef istediğin sırayla biter; 6'sı bitince yenileri açılır. 📌 ile hedef seçilir." },
       { deneme: "madenPatlama", ad: "🐾 Soru kaybolmuyor", ne: "Köstebek sorusu açıkken merdivene basınca önce doğru köstebek gösterilir, sonra inilir." },
       { deneme: "asansor", ad: "🛗 Dönülen kat bıraktığın gibi", ne: "Başka kata gidip dönünce kırılan taşlar aynı gün yeniden dolmaz." },
       { deneme: "yabani", ad: "🌿 Çalıya dokun", ne: "Çalıya ya da tarlaya dokununca önce iş yapılır; dükkân ya da Pıtırcık araya girmez. Çalı samanı ambara da konur." },

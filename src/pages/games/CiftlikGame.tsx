@@ -6477,6 +6477,7 @@ function CiftlikOyunu() {
       else if (a.pencere === "hayvan") setModal({ tur: "dukkan", sekme: "hayvan" });
       // 🔨 Bina ve çok büyük engel işleri köydeki Marangoz'un "Çiftlik işleri" sekmesinde ("binalar": eski çiftlik penceresinin adı).
       else if (a.pencere === "binalar" || a.pencere === "marangozTasi") setModal({ tur: "dukkan", sekme: "hayvan", satici: "marangoz" });
+      else if (a.pencere === "gorevler") setModal({ tur: "gorevler" });
       else if (a.derin) derineGir();
       else if (a.bulmaca !== undefined) bulmacaBaslat(a.bulmaca);
       else if (a.magaraKat !== undefined) {
