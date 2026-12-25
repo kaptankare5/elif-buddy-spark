@@ -3,10 +3,15 @@
 // aynı oyunun kelimeli paketi var; buradaki paket HASSAS derlemedir (dinî hassasiyet, `src/pages/games/CLAUDE.md`), oradan kopyalanmaz.
 //
 //  · Yolun üstünde üç levha = TAM üç şık (`tamSik`); tamamlama Elif Ba'nın çeldirici kurallarıyla (`sikTamamla`).
-//  · Havuz Elif Ba'nın kendi oyun havuzu (`gamePool`: açık, sesi olan öğeler). Şık resmi kart glifi (`kartResmi`).
+//  · Havuz Elif Ba'nın kendi oyun havuzu (`gamePool`: açık, sesi olan öğeler), ama yarışta yalnız HARF ve HECE sorulur (`yarisaUygun`).
+//  · Şık resmi uzaktan okunan levha glifi (`levhaResmi`).
+import type { ContentItem } from "@/data/types";
+import { getTopicById } from "@/data/subjects";
+import { levhaResmi } from "@/lib/kartResmi";
 import { oyuncuKarakteri } from "@/lib/dolap";
 import type { PartiKarakterTanim } from "./_partiKarakter";
 import { gomuluSoruYoneticisi } from "./_gomuluSoru";
+import { gamePool } from "./_shared";
 
 /** Oyunun görünen adı (liste ve arama metni düz yazar; aynı kaldıklarını `ralli.test.tsx` sınar). */
 export const RALLI_AD = { tr: "Rüzgâr Rallisi", en: "Tailwind Rally" } as const;
@@ -22,8 +27,26 @@ export const RALLI_ILERLEME = `endlessmum:${RALLI_ONEK}-ilerleme`;
 /** Oyunun yarış olayı (sayfanın penceresinde `CustomEvent`, `detail` JSON): `{olay: "basladi" | "bitti", neden, sira, sure, …}`. */
 export const RALLI_OLCUM = `endlessmum:${RALLI_ONEK}-olcum`;
 
+/**
+ * ⚠️ DİNÎ HASSASİYET, TEK YER (25 Aralık 2026): lafzatullah, esmâ ya da âyet parçası olan hiçbir öğe araba
+ * yarışının kapısında durmaz. Kural izin listesidir: yalnız harf tablolarının düzenli öğeleri geçer (`l1-02`, `l5-02-fetha` …). Kur'an
+ * kelimelerinden seçilmiş "Ekstralar" (`l5e-03` = رَبِّ) ve kelime konuları (7 Âsar, 9 Zamir ve Lafzatullah, 10 Elif-Lâm) geçmez;
+ * yarın eklenecek konu da buraya yazılmadıkça sorulmaz. هُو hecesi "Hû" okunduğu için ayrıca çıkar. Bekçi: `ralli.test.tsx`.
+ */
+const HARF_VE_HECE = /^l(?:1|2|3|4|5|6|8)-\d\d(?:-|$)/;
+const HARF_DISI = /[^\u0621-\u064a]/g;
+export function yarisaUygun(o: ContentItem): boolean {
+  return HARF_VE_HECE.test(o.id) && (o.emoji ?? "").normalize("NFKD").replace(HARF_DISI, "") !== "هو";
+}
+
+/** Üç kapıya üç şık gerekir; süzgeçten bu kadarı geçmezse 1. konunun harfleri sorulur. Oyun havuzu baştan boşsa yine soru yoktur. */
+export function ralliHavuzu(hepsi: ContentItem[] = gamePool()): ContentItem[] {
+  const uygun = hepsi.filter(yarisaUygun);
+  return uygun.length >= 3 || hepsi.length === 0 ? uygun : (getTopicById("harfler")?.items ?? []).filter((o) => !!o.emoji && !!o.audio);
+}
+
 export function ralliSoruYoneticisi(gonder: (veri: Record<string, unknown>) => void) {
-  return gomuluSoruYoneticisi({ onek: RALLI_ONEK, gameId: RALLI_OYUN_KIMLIGI, gonder, tamSik: true });
+  return gomuluSoruYoneticisi({ onek: RALLI_ONEK, gameId: RALLI_OYUN_KIMLIGI, gonder, tamSik: true, havuz: () => ralliHavuzu(), gorsel: (o) => ({ resim: levhaResmi(o.emoji ?? "") }) });
 }
 
 /** Sonuna kadar gidilen yarışın süresi (sn); başka olayda ya da bozuk kayıtta null. */
