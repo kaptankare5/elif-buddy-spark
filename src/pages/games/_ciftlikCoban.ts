@@ -382,6 +382,17 @@ export function ritimBonus(d: CiftlikDurum, h: Hayvan, urun: "sut" | "yun"): voi
   say(d, "ritim");
 }
 
+/**
+ * ⛰️ Yayladan dönen koyun ertesi sabah ZATEN tok ise (Yel Değirmeni onarıldı ya da ambarda saman var) yolculuğun
+ * sabah ödülü boşa gidiyordu: "tok" iki kez olunmaz. Artık öyle koyun başına bir yün gelir; yolculuk her zaman bir şey
+ * kazandırır (ana plan §9.3 "Yayla"). `cobanSabah`tan ÖNCE çağrılır (o, tok olmayanları tok yapar).
+ */
+export function yaylaSabahYunu(d: CiftlikDurum, dunku: number): number {
+  if (d.coban.yaylaGun !== dunku) return 0;
+  const n = suruOf(d).filter((h) => h.tok).length;
+  if (n > 0) { d.sepet.yun = (d.sepet.yun ?? 0) + n; say(d, "hasat:yun", n); }
+  return n;
+}
 /** Gece: yaylada otlayan koyunlar ve kurdun rahat bıraktığı sürü ertesi sabah tok (2 ürün). */
 export function cobanSabah(d: CiftlikDurum, dunku: number): number {
   const c = d.coban;

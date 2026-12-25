@@ -4164,6 +4164,8 @@ export class CiftlikSahne {
     }
     this.yon = Math.PI;
     if (yer) { this.oyuncuX = MAGARA.x0 + yer.x + 0.5; this.oyuncuZ = MAGARA.z0 + yer.z + 0.5; this.yon = yer.yon; }
+    // 🌑 Yeni kat karanlıktan açılır (merdiven, asansör, giriş): görüntü birden kesilmesin, "aşağı indim" okunsun.
+    this.karartma = 1; this.karartmaHedef = 0;
     this.kamIlk = true;
     if (this.okyanus) this.okyanus.visible = false;
     if (this.magaraGrup) this.magaraGrup.visible = true;
@@ -6628,12 +6630,26 @@ export class CiftlikSahne {
     const s = sp.getWorldScale(this._tabV);
     return { x0: cx - (s.x / 2) * ppu, y0: cy - (s.y / 2) * ppu, x1: cx + (s.x / 2) * ppu, y1: cy + (s.y / 2) * ppu };
   }
+  /** Oyun her karede yazar: seyredilen ara sahne sürüyor mu. Sürerken bütün tabela ve levhalar gizlenir (kameranın yakınında dev
+   *  boyda ekrana biniyor, sahneyi ve "Geç" düğmesini örtüyorlardı), bitince yumuşakça döner. */
+  araSahne = false;
+  private levhaAlfa = 1;
+  /** Köy tabelası olmayan levhalar: yapım "🔨 N", engel "⏳", Marangoz "Çiftlikte", kardan adam. */
+  levhalar(): THREE.Sprite[] {
+    return [...[...this.yapimIsaretleri.values(), ...this.devIsaretleri.values()].map((i) => i.sp), ...(this.marangozLevha ? [this.marangozLevha.sp] : []), ...(this.kardanTabela ? [this.kardanTabela] : [])];
+  }
   private tabelaHudKare(dt: number) {
+    const k = Math.min(1, dt * 10), levha = this.araSahne ? 0 : 1;
+    if (this.levhaAlfa !== levha) {
+      this.levhaAlfa += (levha - this.levhaAlfa) * k;
+      if (Math.abs(levha - this.levhaAlfa) < 0.02) this.levhaAlfa = levha;
+    }
+    // Malzemeyi levhalar paylaşır; sahne sırasında kurulan yeni levha da aynı değeri alır.
+    for (const sp of this.levhalar()) (sp.material as THREE.SpriteMaterial).opacity = this.levhaAlfa;
     if (!this.koyde || !this.koyTabelalari.length) return;
     this.camera.updateMatrixWorld();
-    const k = Math.min(1, dt * 10);
     for (const sp of this.koyTabelalari) {
-      const hedef = this.hudKutulari.length ? tabelaHudGorunurlugu(this.spriteKutusu(sp), this.hudKutulari) : 1;
+      const hedef = this.araSahne ? 0 : this.hudKutulari.length ? tabelaHudGorunurlugu(this.spriteKutusu(sp), this.hudKutulari) : 1;
       const m = sp.material as THREE.SpriteMaterial;
       m.opacity += (hedef - m.opacity) * k;
       if (hedef === 0 && m.opacity < 0.02) m.opacity = 0;
@@ -8629,11 +8645,12 @@ export class CiftlikSahne {
     this.bulmacaGrup = G;
   }
   private tasMeshKur(): THREE.Mesh {
-    // Yosun şapkalı iri taş: gri duvarlardan ayırt edilsin (ilk sürümde duvarla aynı griydi).
+    // İtilecek taş AÇIK RENK kumtaşı: gri duvardan da çimenden de bir bakışta ayrılır. ⚠️ Eski hâli gri kayanın üstünde
+    // çimen dokulu şapkaydı; kamera yukarıdan baktığı için görünen yüz çimenle aynıydı ve itilecek taş yerde
+    // kayboluyordu (gözle denetim, 22 Aralık 2026). Üstündeki küçük basamak "itilir taş" siluetini verir.
     const t = new Tampon();
-    kutuEkle(t, this.atlas, "kaya", -0.42, 0, -0.42, 0.42, 0.78, 0.42);
-    const ms = this.mevsim;
-    kutuEkle(t, this.atlas, (yon: number) => yuzDokuAdi(BL.CIMEN, yon, ms), -0.38, 0.78, -0.38, 0.38, 0.9, 0.38);
+    kutuEkle(t, this.atlas, "kum", -0.42, 0, -0.42, 0.42, 0.72, 0.42);
+    kutuEkle(t, this.atlas, "kum", -0.3, 0.72, -0.3, 0.3, 0.86, 0.3);
     return new THREE.Mesh(t.geometri(), this.opakMat);
   }
   /** Odaya gir (baştan kurar: ↺ da bunu çağırır). */

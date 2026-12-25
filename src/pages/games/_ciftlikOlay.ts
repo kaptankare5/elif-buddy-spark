@@ -572,6 +572,11 @@ export const DOST_IFADE: Record<DostEsik, string[]> = { 3: ["🤝", "💛"], 7: 
 export const DOST_DURAK_ADAYLARI: ReadonlyArray<[number, number]> = [
   [1.3, 0], [-1.3, 0], [1.2, 0.5], [-1.2, 0.5], [1.5, -0.4], [-1.5, -0.4], [1.0, 0.9], [-1.0, 0.9], [1.8, 0], [-1.8, 0], [0, 1.4], [2.2, 0.3], [-2.2, 0.3],
 ];
+/**
+ * 📷 Bu durak çocuğu ÖRTER mi: kamera güneyden bakar, çocuğun tam güneyinde duran Pıtırcık çocuğun önünü kapatır (gözle
+ * denetim, 22 Aralık 2026: dikey ekranda Pofu'nun arkasındaki çocuk hiç görünmüyordu). Yalnız başka durak yoksa seçilir.
+ */
+export const durakCocuguOrter = (dx: number, dz: number) => dz > 0 && Math.abs(dx) < 0.9;
 /** Dost sahnesinde Pıtırcığın olağan ve en yüksek yürüme hızı (blok/sn). */
 export const DOST_YURU_HIZ = 2.6;
 export const DOST_HIZ_AZAMI = 4;
@@ -595,7 +600,7 @@ export interface DostOlayGirdi {
 export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
   const { pitir, cocuk, izgara: iz } = g;
   // Durak: TARAMA; yürünür, çocuğa değmeyen, yürüyüşü en kısa olan.
-  let en: { yol: Yol; L: number } | null = null, enIs: { yol: Yol; L: number } | null = null;
+  let en: { yol: Yol; L: number } | null = null, enOrter: typeof en = null, enIs: typeof en = null;
   for (const [dx, dz] of DOST_DURAK_ADAYLARI) {
     const d = { x: cocuk.x + dx, z: cocuk.z + dz };
     if (!acikMi(iz, d.x, d.z, OLAY_GOVDE_PAYI) || Math.hypot(d.x - cocuk.x, d.z - cocuk.z) < OLAY_COCUK_PAYI) continue;
@@ -604,9 +609,10 @@ export function dostOlayi(id: PitirId, esik: DostEsik, g: DostOlayGirdi): Olay {
     const L = yolBoyu(yol);
     // 🧍 Durak iş alanında olmaz (tarlaya, çalıya basmaz; kullanıcı, 15 Aralık 2026); yalnız başka durak yoksa oraya düşer.
     if (g.isAlani?.(Math.floor(d.x), Math.floor(d.z))) { if (!enIs || L < enIs.L - 1e-6) enIs = { yol, L }; continue; }
+    if (durakCocuguOrter(dx, dz)) { if (!enOrter || L < enOrter.L - 1e-6) enOrter = { yol, L }; continue; }
     if (!en || L < en.L - 1e-6) en = { yol, L };
   }
-  en ??= enIs;
+  en ??= enOrter ?? enIs;
   let bas: Nokta = { x: pitir.x, z: pitir.z }, yol: Yol | null = en?.yol ?? null, hiz = DOST_YURU_HIZ;
   if (yol && en) {
     let L = en.L;

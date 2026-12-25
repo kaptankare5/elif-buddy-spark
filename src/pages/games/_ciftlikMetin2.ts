@@ -188,6 +188,7 @@ export const M2 = {
   merdiven: { tr: "⬇️ Merdiven!", en: "⬇️ Stairs!" },
   inmekIcin: { tr: "⬇️ İnmek için bir daha bas", en: "⬇️ Press again to go down" },
   dipsizKuyu: { tr: "Bu merdiven Dipsiz Kuyu'ya iner. Önce Kristal Kalbi'ne dokun", en: "These stairs go down to the Deep Well. First touch the Crystal Heart" },
+  kuyuDibi: { tr: "Kuyunun dibi! Daha aşağısı yok", en: "The bottom of the well! You cannot go down more" },
   magaraDibi: { tr: "Mağaranın dibi! Kristal Kalbi burada", en: "The bottom of the cave! The Crystal Heart is here" },
   yeniBolge: (ikon: string, ad: string): IkiDil => ({ tr: `${ikon} Yeni bölge: ${ad}! Taşlar daha sert`, en: `${ikon} New area: ${ad}! The stones are harder` }),
   sandikKati: (kat: number): IkiDil => ({ tr: `${kat}. kat — 🎁 hazine sandığı + ⛲ çeşme`, en: `Floor ${kat} — 🎁 treasure chest + ⛲ fountain` }),

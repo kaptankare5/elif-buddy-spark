@@ -106,17 +106,18 @@ export const onundekiKartMi = (kart: { x: number; z: number }, on: { x: number; 
  */
 export const kartaDokunusToplar = (dokunulan: number, secili: number, onunde: boolean) =>
   secili >= 0 ? dokunulan === secili : onunde;
-/** Kartlı sorunun şıkları nerede: tarladaki kareler, kümesteki hayvanlar ya da madendeki hücreler (kart sırasıyla). */
-export interface KartliSoru { bitti: boolean; tarla?: readonly Kare[]; hayvan?: ReadonlyArray<{ id: number }>; hucreler: readonly number[] }
+/** Kartlı sorunun şıkları nerede: tarladaki kareler, kümesteki hayvanlar, kovanlar ya da madendeki hücreler (kart sırasıyla). */
+export interface KartliSoru { bitti: boolean; tarla?: readonly Kare[]; hayvan?: ReadonlyArray<{ id: number }>; kovan?: ReadonlyArray<{ id: number }>; hucreler: readonly number[] }
 /** 🎯 Düğmenin hedefi hangi kart (−1 = hiçbiri)? Kartın parlaması da karta dokunuş da bunu okur. */
 export function seciliKart(hedef: { tur: string; x?: number; z?: number; id?: unknown; i?: number } | null, soru: KartliSoru | null): number {
   if (!soru || soru.bitti || !hedef) return -1;
   if (soru.tarla && hedef.tur === "kare") return soru.tarla.findIndex((c) => c.x === hedef.x && c.z === hedef.z);
   if (soru.hayvan && hedef.tur === "hayvan") return soru.hayvan.findIndex((c) => c.id === hedef.id);
+  if (soru.kovan && hedef.tur === "kovan") return soru.kovan.findIndex((c) => c.id === hedef.i);
   return hedef.tur === "magara" && hedef.i !== undefined ? soru.hucreler.indexOf(hedef.i) : -1;
 }
-/** Dokunuşun baktığı soru: tarla ve kümes (madende dokunuş karta değil, çocuğun baktığı taşa vurur). */
-export const kartaDokunulurMu = <S extends KartliSoru>(soru: S | null): soru is S => !!soru && !soru.bitti && !!(soru.tarla || soru.hayvan);
+/** Dokunuşun baktığı soru: tarla, kümes ve kovan (madende dokunuş karta değil, çocuğun baktığı taşa vurur). */
+export const kartaDokunulurMu = <S extends KartliSoru>(soru: S | null): soru is S => !!soru && !soru.bitti && !!(soru.tarla || soru.hayvan || soru.kovan);
 /**
  * 👆 Kartlı soru açıkken ekrana dokunuş: "topla" (düğmenin işi yapılır), "parla" (uzak kart; hiçbir şey toplanmaz) ya da
  * null (dokunulan yerde kart yok). `on`: çocuğun önündeki nokta.

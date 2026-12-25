@@ -31,7 +31,7 @@ import { SEVIYE_XP, AZAMI_SEVIYE, seviyeOf, xpEkle } from "./_ciftlikSeviye";
 import { kuruluYapilar, binaAl, binaAltiVeyaOnuMu, binaEngeli, binaKademe, binaKaresiMi, binaKurulumda, binaOnKaresiMi, binaVarMi, binaYapimBitir, binaYerTemizle, binalarDogrula, gelisimEsitle, HAYVAN_BINASI, type BinaKaydi, type BitenYapim } from "./_ciftlikBina";
 export { SEVIYE_XP, AZAMI_SEVIYE, seviyeOf, xpEkle } from "./_ciftlikSeviye";
 import { yeniMagara, magaraCoz, magaraGece, madenEkle, KRISTALLER, madenIkon, madenAd, madenAdEn, type MagaraDurum, type MadenId, type KristalRenk } from "./_ciftlikMagara";
-import { yeniCoban, cobanCoz, cobanSabah, type CobanDurum } from "./_ciftlikCoban";
+import { yeniCoban, cobanCoz, cobanSabah, yaylaSabahYunu, type CobanDurum } from "./_ciftlikCoban";
 import { yeniKaynak, kaynakCoz, bedelYeterMi, bedelDus, type KaynakDurum, type Bedel } from "./_ciftlikKaynak";
 import { yeniBahceOyun, bahceOyunCoz, type BahceOyun } from "./_ciftlikBahce";
 import { yeniSenlikOyun, senlikOyunCoz, senlikOyunBitir, oynandiMi, kardanDerece, type SenlikOyunDurum, type Derece } from "./_ciftlikSenlik";
@@ -736,6 +736,8 @@ export interface CiftlikDurum {
   gorev: number;
   /** Biten görevlerin kimlikleri (`gorevKimligi`). */
   gorevBitti: string[];
+  /** 📌 Çocuğun görev penceresinde seçtiği hedefin kimliği: görev sırası oradan sürer (bkz. `aktifGorevIndisi`, `gorevTakipEt`). */
+  gorevTakip?: string;
   siparisler: Siparis[];
   /** Elma ağacı (anahtar "x,z") → son elma verdiği gün. */
   agacMeyve: Record<string, number>;
@@ -1958,6 +1960,8 @@ export interface GunOzeti {
   civciv: null | "yeni" | "komsu";
   /** 4. kalpten sonra dostların sabah bıraktığı hediyeler. */
   pitirHediye: Array<{ id: PitirId; ikon: string; adet: number }>;
+  /** ⛰️ Dün yaylaya çıkan ve bu sabah zaten tok olan koyunların getirdiği yün (`yaylaSabahYunu`; yoksa alan yok). */
+  yaylaYun?: number;
   /** Kristal Kalbi bulunduysa her sabah bıraktığı kristal. */
   kalbiKristal: MadenId | null;
   /** Yaylada otlayan ya da kurttan korunan, bugün 2 ürün verecek hayvan sayısı. */
@@ -2113,6 +2117,7 @@ export function gunuBitir(d: CiftlikDurum, rng: () => number = Math.random, kisa
     for (const h of d.hayvanlar) if (!h.tok && d.saman >= 1) { d.saman -= 1; h.tok = true; ozet.yemlenen++; }
   }
   // Yaylada otlayan / kurttan korunan sürü bu sabah iki ürün verir.
+  { const y = yaylaSabahYunu(d, d.gun - 1); if (y > 0) ozet.yaylaYun = y; }
   ozet.suruTok = cobanSabah(d, d.gun - 1);
   if (dostMu(d, "pofu")) {
     const guclu = pitirGuclu(d, "pofu");
@@ -2334,21 +2339,97 @@ export const ESKI_GOREV_SIRASI_69 = [
 ];
 
 /**
- * Sıradaki görev = listede henüz BİTMEMİŞ ilk görev. ⚠️ İNDİS DEĞİL KİMLİK:
- * eskiden `GOREVLER[d.gorev]` idi ve liste ortasına görev eklenince eski kayıtlarda
- * indis kayıyordu — bitmiş görevler yeniden "bitip" ödülünü İKİNCİ kez veriyor,
- * araya giren yeni görevler hiç gösterilmiyordu. Şimdi yeni bir erken görev eski
- * oyuncuya da sırası gelince gösterilir.
+ * 🔓 KİLİT KURALI "8'den 6" (89. tur, 18 Aralık 2026; ana plan §6.1'in küçük adımı). Eskiden görevler TEK SIRAYDI: biri
+ * bitmeden sonraki ne gösteriliyor ne ödeniyordu; madeni sevmeyen ya da şenliği bekleyen çocuk orada takılıyordu. Şimdi:
+ *  · İlk `GOREV_OGRETICI` görev öğreticidir, eskisi gibi SIRAYLA gider (çapala → ek → sula → uyu → topla → sat → tohum al).
+ *  · Sonrası `GOREV_GRUP`'luk gruplardır. Grup açıkken içindeki her görev SIRASIZ biter ve ödülünü verir.
+ *  · Grubun `GOREV_ESIK`'i bitince sonraki grup açılır; kalanlar açık kalır, sonradan bitince yine öder.
+ *  · Mevsim ya da şenlik bekleten görev (`gorevBekletirMi`) zorunlu altıya girmez: eşik = min(6, bekletmeyen görev sayısı).
+ * Görevler, kimlikleri, ödülleri ve sayaçları AYNI. Eski kayıt (baştan n görev bitmiş) bu kuralda da olduğu yerde durur.
+ * ⚠️ İNDİS DEĞİL KİMLİK: ilerleme `gorevBitti` kimlik listesindedir (liste ortasına görev eklenince indis kayıyordu).
+ */
+export const GOREV_OGRETICI = 9;
+export const GOREV_GRUP = 8;
+export const GOREV_ESIK = 6;
+/** Çocuğun elinde olmayan bir günü bekleten görev: şenlik, mevsim dönümü ya da yalnız bir mevsimde yetişen ürün. */
+export function gorevBekletirMi(g: GorevTanimi): boolean {
+  if (/^(senlik|mevsim)/.test(g.sayac)) return true;
+  const urun = g.sayac.startsWith("hasat:") ? g.sayac.slice(6) : "";
+  return !!urun && (EKINLER as Record<string, { mevsim?: number }>)[urun]?.mevsim !== undefined;
+}
+/** Bir görev grubu: `GOREVLER[bas..son)`; `esik` tanesi bitince sonraki grup açılır. */
+export interface GorevGrubu { no: number; bas: number; son: number; esik: number }
+let grupOnbellek: { n: number; gruplar: GorevGrubu[] } | null = null;
+export function gorevGruplari(): GorevGrubu[] {
+  if (grupOnbellek && grupOnbellek.n === GOREVLER.length) return grupOnbellek.gruplar;
+  const gruplar: GorevGrubu[] = [];
+  const ogretici = Math.min(GOREV_OGRETICI, GOREVLER.length);
+  for (let i = 0; i < ogretici; i++) gruplar.push({ no: gruplar.length, bas: i, son: i + 1, esik: 1 });
+  for (let bas = ogretici; bas < GOREVLER.length; bas += GOREV_GRUP) {
+    const son = Math.min(GOREVLER.length, bas + GOREV_GRUP);
+    const serbest = GOREVLER.slice(bas, son).filter((g) => !gorevBekletirMi(g)).length;
+    gruplar.push({ no: gruplar.length, bas, son, esik: Math.min(GOREV_ESIK, serbest) });
+  }
+  grupOnbellek = { n: GOREVLER.length, gruplar };
+  return gruplar;
+}
+const grupBiten = (g: GorevGrubu, bitti: ReadonlySet<string>) => {
+  let n = 0;
+  for (let i = g.bas; i < g.son; i++) if (bitti.has(gorevKimligi(GOREVLER[i]))) n++;
+  return n;
+};
+/** Açılmış grup sayısı: ilk grup hep açık; bir grup eşiğini doldurunca sonraki açılır. */
+export function acikGrupSayisi(d: CiftlikDurum, bitti: ReadonlySet<string> = new Set(d.gorevBitti)): number {
+  const gs = gorevGruplari();
+  if (!gs.length) return 0;
+  let n = 1;
+  while (n < gs.length && grupBiten(gs[n - 1], bitti) >= gs[n - 1].esik) n++;
+  return n;
+}
+/** Şimdiki grup = açılmış SON grup (çocuğun üzerinde çalıştığı hedefler) ve içinde biten sayısı. */
+export function simdikiGrup(d: CiftlikDurum): (GorevGrubu & { biten: number }) | null {
+  const bitti = new Set(d.gorevBitti);
+  const g = gorevGruplari()[acikGrupSayisi(d, bitti) - 1];
+  return g ? { ...g, biten: grupBiten(g, bitti) } : null;
+}
+/** Açık (ödenebilir) ama bitmemiş görevlerin indisleri, liste sırasıyla. */
+export function acikGorevler(d: CiftlikDurum): number[] {
+  const bitti = new Set(d.gorevBitti);
+  const g = gorevGruplari()[acikGrupSayisi(d, bitti) - 1];
+  const acik: number[] = [];
+  for (let i = 0; g && i < g.son; i++) if (!bitti.has(gorevKimligi(GOREVLER[i]))) acik.push(i);
+  return acik;
+}
+/** Önceki gruplardan kalanlar: şimdiki gruptan ÖNCEKİ gruplarda bitmemiş (hâlâ açık, bitince öder) görevlerin indisleri. */
+export function gerideKalanGorevler(d: CiftlikDurum): number[] {
+  const g = simdikiGrup(d);
+  return g ? acikGorevler(d).filter((i) => i < g.bas) : [];
+}
+/**
+ * Gösterilen görev (üstteki kutu ve ok) = açık görevlerin bitmemiş İLKİ: hiç seçim yapmayan çocuk eskisi gibi sırayla
+ * ilerler, geride görev bırakmaz. Çocuk 📌 ile bir hedef seçtiyse (`gorevTakip`) sıra ORADAN sürer: seçtiği biter,
+ * kutu ondan sonrakine geçer; atladıkları (madeni sevmeyenin maden görevi) en sona kalır. Bekleten görev (şenlik, mevsim)
+ * yapılacak başka iş varken gösterilmez: ok "yazı bekle" demesin. Hepsi bittiyse -1.
  */
 export function aktifGorevIndisi(d: CiftlikDurum): number {
-  const bitti = new Set(d.gorevBitti);
-  return GOREVLER.findIndex((g) => !bitti.has(gorevKimligi(g)));
+  const acik = acikGorevler(d);
+  if (!acik.length) return -1;
+  const bas = d.gorevTakip ? GOREVLER.findIndex((g) => gorevKimligi(g) === d.gorevTakip) : -1;
+  const sirali = bas > 0 ? [...acik.filter((i) => i >= bas), ...acik.filter((i) => i < bas)] : acik;
+  return sirali.find((i) => !gorevBekletirMi(GOREVLER[i])) ?? sirali[0];
 }
 export function aktifGorev(d: CiftlikDurum): (GorevTanimi & { ilerleme: number }) | null {
   const i = aktifGorevIndisi(d);
   const g = i >= 0 ? GOREVLER[i] : undefined;
   if (!g) return null;
   return { ...g, ilerleme: Math.min(g.hedef, sayacAl(d, g.sayac)) };
+}
+/** 📌 Çocuk görev penceresinde bir hedef seçti: kutu ve ok onu gösterir, sıra oradan sürer. Seçiliye yine dokunmak seçimi kaldırır. */
+export function gorevTakipEt(d: CiftlikDurum, kimlik: string): boolean {
+  if (d.gorevTakip === kimlik) { delete d.gorevTakip; return false; }
+  if (!acikGorevler(d).some((i) => gorevKimligi(GOREVLER[i]) === kimlik)) return false;
+  d.gorevTakip = kimlik;
+  return true;
 }
 export const gorevBittiMi = (d: CiftlikDurum, g: GorevTanimi) => d.gorevBitti.includes(gorevKimligi(g));
 /** Bitirilen görev sayısı (listede olmayan eski kimlikler sayılmaz). */
@@ -2373,18 +2454,29 @@ function defterEsitle(d: CiftlikDurum) {
   }
 }
 
-/** Biten görev(ler)i ödüllendirip ilerletir. Bitenleri döndürür. */
+/**
+ * Biten görev(ler)i ödüllendirip ilerletir. Bitenleri döndürür. Açık grupların HEPSİNE bakar (sırasız, bkz. kilit kuralı);
+ * bir grup eşiğini doldurunca açılan yeni grupta sayacı çoktan dolmuş görevler de aynı çağrıda ödenir.
+ */
 export function gorevKontrol(d: CiftlikDurum): GorevTanimi[] {
   defterEsitle(d);
   d.sayac.seviye = seviyeOf(d.xp);
   const biten: GorevTanimi[] = [];
-  for (let i = aktifGorevIndisi(d); i >= 0; i = aktifGorevIndisi(d)) {
-    const g = GOREVLER[i];
-    if (sayacAl(d, g.sayac) < g.hedef) break;
-    d.altin += g.odul;
-    xpEkle(d, Math.round(g.odul / 2));
-    d.gorevBitti.push(gorevKimligi(g));
-    biten.push(g);
+  const bitti = new Set(d.gorevBitti);
+  const gs = gorevGruplari();
+  for (let degisti = gs.length > 0; degisti;) {
+    degisti = false;
+    const son = gs[acikGrupSayisi(d, bitti) - 1].son;
+    for (let i = 0; i < son; i++) {
+      const g = GOREVLER[i], k = gorevKimligi(g);
+      if (bitti.has(k) || sayacAl(d, g.sayac) < g.hedef) continue;
+      d.altin += g.odul;
+      xpEkle(d, Math.round(g.odul / 2));
+      d.gorevBitti.push(k);
+      bitti.add(k);
+      biten.push(g);
+      degisti = true;
+    }
   }
   d.gorev = bitenGorevSayisi(d);
   return biten;

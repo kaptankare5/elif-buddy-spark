@@ -10,7 +10,7 @@
 //   maden_kat (katta geçen aktif saniye) · gun_bitti (günün kazancı) · tarla_dolu (sınıra ilk değiş) · oyun_kapandi.
 // "Aktif" = sayfa görünür; arka planda geçen süre sayılmaz. Toplam aktif dakika cihazda birikir (`DK_ANAHTARI`).
 import { ageBandFor, getAge } from "@/lib/age";
-import { GOREVLER, KALDIRILAN_GOREVLER, gorevKimligi, seviyeOf, tarlaKareSayisi, tarlaSiniri, type CiftlikDurum } from "./_ciftlikMantik";
+import { GOREVLER, KALDIRILAN_GOREVLER, aktifGorev, gorevKimligi, seviyeOf, tarlaKareSayisi, tarlaSiniri, type CiftlikDurum } from "./_ciftlikMantik";
 /** Bugünkü görev listesinin kimlikleri (ilk kullanımda bir kez kurulur). */
 let kimlikler: ReadonlySet<string> | null = null;
 const GOREV_KIMLIKLERI = () => (kimlikler ??= new Set(GOREVLER.map(gorevKimligi)));
@@ -107,7 +107,8 @@ export function veriKapat(v: VeriDurumu, d: CiftlikDurum, gonder: VeriGonder, ye
   if (v.kapandi) return;
   v.kapandi = true;
   yaz(v.toplamSn);
-  const g = GOREVLER[d.gorev];
+  // Kilit kuralı "8'den 6"dan beri görevler sırasız biter: bırakılan görev = o an gösterilen görev (sayıdan bulunmaz).
+  const g = aktifGorev(d);
   gonder("oyun_kapandi", { ...ozet(d, v), yer, oturum: dk(v.oturumSn), aktifGorev: g ? gorevKimligi(g) : null, kat: d.magara.kat ?? null });
 }
 /** Sayfa yeniden görünür olunca (sekme geri geldi) kâtip yeniden açılır: sonraki kapanış da yazılır. */
