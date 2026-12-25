@@ -432,9 +432,10 @@ export function bahce3BKur(canvas: HTMLCanvasElement, kutu: HTMLElement, evre: B
   parca(0x1f7a58, 0.78, 0.82, 0.46, 0, 1.16, 0);
   parca(0xfdf6e8, 0.2, 0.6, 0.48, 0, 1.22, 0);
   parca(0xfcd9b8, 0.78, 0.72, 0.72, 0, 1.94, 0);
-  parca(0x5a4632, 0.82, 0.2, 0.76, 0, 2.2, -0.02);
+  // saç yüzün önünden ve üstünden bir tel taşar: aynı hizada olunca ikisi birbirine girip titriyordu (kullanıcı, 25 Aralık 2026)
+  parca(0x5a4632, 0.82, 0.22, 0.8, 0, 2.21, -0.005);
   parca(0x1f7a58, 0.66, 0.26, 0.66, 0, 2.42, 0);
-  parca(0xe8b73c, 0.68, 0.08, 0.68, 0, 2.33, 0);
+  parca(0xe8b73c, 0.68, 0.1, 0.68, 0, 2.32, 0);
   parca(0x2d1b14, 0.1, 0.14, 0.04, -0.17, 1.98, 0.37); parca(0x2d1b14, 0.1, 0.14, 0.04, 0.17, 1.98, 0.37);
   parca(0xa4552f, 0.2, 0.05, 0.04, 0, 1.76, 0.37);
   const golgeMat = sakla(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));

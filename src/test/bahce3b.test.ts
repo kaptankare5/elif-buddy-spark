@@ -91,3 +91,19 @@ describe("Bahçe ödülleri ve düzen", () => {
     expect(yerUygun({ ...yol, x: sadirvan.x, z: sadirvan.z }, liste)).toBe(true);
   });
 });
+
+describe("Mim'in kutuları", () => {
+  // İki kutunun aynı yöne bakan yüzü aynı hizada ve üst üsteyse ekran kartı hangisini çizeceğini bilemez: titrer.
+  it("aynı hizada üst üste binen iki yüz yok (saç ve alın titriyordu)", () => {
+    const k = readFileSync("src/pages/_bahce3b.ts", "utf8"), blok = k.slice(k.indexOf("// ---- Mim ("), k.indexOf("const golgeMat"));
+    const kutular = [...blok.matchAll(/parca\((0x[0-9a-f]+), ([^)]*)\)/g)].map((m) => m[2].split(",").map((x) => x.trim())).filter((x) => x.length === 6).map((x) => x.map(Number));
+    expect(kutular.length).toBeGreaterThan(8);
+    const ust: string[] = [];
+    kutular.forEach((a, i) => kutular.slice(i + 1).forEach((b) => [0, 1, 2].forEach((e) => [-1, 1].forEach((y) => {
+      const hiza = Math.abs((a[3 + e] + (y * a[e]) / 2) - (b[3 + e] + (y * b[e]) / 2)) < 0.008;
+      const ortak = [0, 1, 2].filter((q) => q !== e).every((q) => Math.min(a[3 + q] + a[q] / 2, b[3 + q] + b[q] / 2) - Math.max(a[3 + q] - a[q] / 2, b[3 + q] - b[q] / 2) > 0.01);
+      if (hiza && ortak) ust.push(`${a.join()} | ${b.join()} eksen ${e} yön ${y}`);
+    }))));
+    expect(ust).toEqual([]);
+  });
+});
