@@ -26,7 +26,7 @@ vi.mock("@/lib/kartResmi", async (asil) => ({ ...(await asil<typeof import("@/li
 
 import Games from "@/pages/Games";
 import Ralli from "@/pages/Ralli";
-import { GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
+import { GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
 import { flattenItems, getAllTopics } from "@/data/subjects";
 import { OYUN_BILGISI } from "@/lib/aramaMetni";
 import { DOLAP, gorunusTanimi, parcaListede } from "@/lib/dolap";
@@ -102,7 +102,7 @@ describe("kabuk", () => {
     vi.useFakeTimers();
     const a = ac();
     fireEvent.load(a.cerceve());
-    act(() => { vi.advanceTimersByTime(GOMULU_YUK_SONRASI_MS); });
+    act(() => { vi.advanceTimersByTime(10_000); });
     expect(screen.getByRole("alert")).toBeInTheDocument();
     cleanup();
     const b = ac();

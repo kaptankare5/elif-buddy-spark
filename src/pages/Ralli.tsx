@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GomuluPerde, GOMULU_YUK_SONRASI_MS, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
+import { GomuluPerde, GOMULU_ZAMAN_ASIMI_MS } from "@/components/GomuluPerde";
 import { Link } from "react-router-dom";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { RouteHead } from "@/components/RouteHead";
@@ -21,6 +21,11 @@ import { tamEkranAc, tamEkranKapat, tarayiciDestekler, tarayiciTamEkranda, taray
 //  · Yarış sürerken (`RALLI_YARISTA`) yüzen düğmeler gizlenir: oyun orada kendi duraklatma düğmesini ve haritasını çizer.
 //  · Açılış yüzdesi perdede görünür (`RALLI_ILERLEME`); paketin kodu çalıştıysa kısa bekleme süresi uygulanmaz (`RALLI_YUKLENIYOR`).
 
+/**
+ * Çerçeve yüklendi ama paketin kodundan ses yok (paket inmedi): hata perdesi yaklaşık 10 sn'de gelir. Ortak süre (20 sn) burada uzun:
+ * oyun, kodu çalışır çalışmaz haber verir (`RALLI_YUKLENIYOR`), yavaş cihaz bu süreye takılmaz.
+ */
+const RALLI_YUK_SONRASI_MS = 9_000;
 const KISA_YATAY = "(orientation: landscape) and (max-height: 520px)";
 const M = gomuluMesaj(RALLI_ONEK);
 
@@ -175,7 +180,7 @@ export default function Ralli() {
           onLoad={() => {
             // Çerçeve yüklendi: paketin kodu ya çalıştı (haberi gelir) ya inemedi. İkisi de gelmezse beklemenin anlamı yok.
             clearTimeout(yukSonrasi.current);
-            if (!calisti.current) yukSonrasi.current = setTimeout(() => setStatus((s) => (s === "loading" ? "error" : s)), GOMULU_YUK_SONRASI_MS);
+            if (!calisti.current) yukSonrasi.current = setTimeout(() => setStatus((s) => (s === "loading" ? "error" : s)), RALLI_YUK_SONRASI_MS);
             // Dokunuşlar oyunun belgesinde olur; kelime kaydı UYGULAMADA çaldığı için uygulamanın ses kilidini buradan da aç.
             const w = frame.current?.contentWindow;
             if (!w) return;
