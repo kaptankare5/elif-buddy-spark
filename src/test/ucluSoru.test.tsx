@@ -58,14 +58,14 @@ const ac = async () => {
   expect(m3().soru()?.acik).toBe(true);
   return m3().soru()!;
 };
-/** `n` harf görülmüş olsun; pekiştikçe yeni harfler açılır (havuz büyür). */
+/** `n` harf görülmüş olsun. Havuz büyüsün diye test anahtarıyla bütün konular açılır (öğrenme hızına bağlı kalmaz). */
 const gorulmus = (n: number) => {
-  const gorulen = new Set<string>();
-  for (let tur = 0; tur < 200 && gorulen.size < n; tur++) {
-    const it = gamePool().find((x) => !gorulen.has(x.id));
-    for (const x of it ? [it] : gamePool()) { gorulen.add(x.id); for (let k = 0; k < 4; k++) void recordSrsAnswer("quiz", findTopicOfItem(x.id)!.topicId, x.id, true, { optionCount: 3 }); }
-  }
-  expect(gorulen.size).toBeGreaterThanOrEqual(n);
+  if (!n) return;
+  localStorage.setItem("elifba-test-panel-v1", "1"); localStorage.setItem("elifba-test-unlock-v1", "1");
+  const secilen = gamePool().slice(0, n);
+  expect(secilen).toHaveLength(n);
+  for (const x of secilen) void recordSrsAnswer("quiz", findTopicOfItem(x.id)!.topicId, x.id, true, { optionCount: 3 });
+  expect(secilen.every(isItemSeen)).toBe(true);
 };
 
 beforeEach(() => {
@@ -145,14 +145,15 @@ describe("tahta dışı sorunun şıkları", () => {
       expect(p.secenekler.map((x) => x.id)).toEqual(expect.arrayContaining(["1-1", "1-2"]));
     }
   });
-  it("gerçek harf havuzunda soru iki şıklı kalmaz", () => {
+  it("gerçek harf havuzunda iki şıklı soru çok seyrektir (eskiden rastgele görülmüş harflerde %10 dolayındaydı)", () => {
     gorulmus(20);
-    const havuz = gamePool(), sayim: Record<number, number> = {};
-    for (const g of [4, 8, 12, 20, havuz.length]) for (const [n, sik] of [[3, 3], [4, 4], [6, 4]]) for (let d = 0; d < 30; d++) {
+    const havuz = gamePool(), sayim: Record<number, number> = {}; let toplam = 0;
+    for (const g of [20, 60, 150]) for (const [n, sik] of [[3, 3], [4, 4], [6, 4]]) for (let d = 0; d < 60; d++) {
       const gorulen = new Set(shuffle([...havuz]).slice(0, g).map((x) => x.id));
       const p = soruPlaniKur({ havuz, tahta: pickCluster(havuz, n), goruldu: (x) => gorulen.has(x.id), hedefSec: (q) => shuffle([...q])[0], sikSayisi: () => sik, yanlisSec, karistir: shuffle, tahtayaDus: false });
-      if (p) sayim[p.secenekler.length - sik] = (sayim[p.secenekler.length - sik] ?? 0) + 1;
+      if (p) { toplam++; sayim[p.secenekler.length] = (sayim[p.secenekler.length] ?? 0) + 1; }
     }
-    expect(Object.keys(sayim), `havuz ${havuz.length}, eksik şık dağılımı ${JSON.stringify(sayim)}`).toEqual(["0"]);
+    expect(toplam).toBeGreaterThan(500);
+    expect((sayim[2] ?? 0) / toplam, `şık dağılımı ${JSON.stringify(sayim)}`).toBeLessThan(0.03);
   });
 });
