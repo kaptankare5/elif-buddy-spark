@@ -74,6 +74,8 @@ export const SUPER_MODE_GAMES = new Set(["snake", "runner", "balloon", "sorter",
   "macera",
   // Rüzgâr Rallisi (gömülü araba yarışı): levha soruları SRS'e yazılır (_ralliSoru.ts → _gomuluSoru.ts).
   "ralli",
+  // Üçlü Eşleştir: yalnız kurdele sorusunun cevabı SRS'e yazılır, eşleştirme hamlesi yazılmaz (_ucluSoru.ts; Endless Mum'la aynı).
+  "match3",
   // Kavram oyunları: cevap SRS'e yazılır (2 şık → kanıt yarım), süper modda görünür.
   "dev", "kopru", "firlat", "bardak", "terazi", "saklan",
   "sikis", "semsiye", "gaz", "kalabalik", "atesbuz", "inis", "eslesme"]);

@@ -15,11 +15,13 @@ import { agirlikliSec, siparisAc, siparisIsle, type Siparis } from "@/lib/sipari
 import { useOyunSonu } from "@/lib/oyunSonucu";
 import { OyunSonuKarti } from "@/components/OyunSonuKarti";
 import { konusmaKur, soruAyniMi, soruSesiSirasi } from "./_ucluKonusma";
+import { getGameMode } from "@/lib/gameMode";
+import { sameSound } from "@/lib/confusion";
 import { araSoruHedefi, getGameItemLevel, isItemSeen, recordGameAnswer } from "@/lib/gameProgress";
 import { huniHemenGonder, huniOyun } from "@/lib/huni";
 import {
-  ACILIS_BEKLE_SN, OLCUM_APP, SONRA_CIKIS_MS, SORU_ZAMAN_ASIMI_MS, acilisKarari, hizliYanlis, kurdeleHedefi, olgunlasmaVakti, planTahtaDisi,
-  soruPlaniKur, uzakHucreler, yukOdulu, type AcilisKaynagi, type SoruPlani,
+  ACILIS_BEKLE_SN, OLCUM_APP, SONRA_CIKIS_MS, SORU_ZAMAN_ASIMI_MS, TAHTA_SIK, acilisKarari, hizliYanlis, kanitSikSayisi, kurdeleHedefi, olgunlasmaVakti, planTahtaDisi,
+  soruPlaniKur, tahtaKartlari, tanisilacaklar, uzakHucreler, yukOdulu, type AcilisKaynagi, type SoruPlani,
 } from "./_ucluSoru";
 import { KOLAY_SEVIYE, soruIzni, soruSoruldu, soruCevaplandi, soruZamanAsimi } from "@/lib/soruTemposu";
 import { kartFontunuYukle } from "@/lib/kartYuzu";
@@ -41,7 +43,7 @@ import { SATIR, SUTUN, hamleBul, type Hucre, type OzelTur } from "./_ucluMantik"
 // öğrenme bağlantısı (sipariş, sesli kelime, bonus soru → SRS) ve ses.
 //
 // ⚠️ ÖĞRENME MOTORU DEĞİŞMEDİ: SRS'e yalnız bonus sorunun cevabı yazılır
-// (`recordGameAnswer`, mod kuralı onun içinde). Eşleşmeler ve sipariş ÖLÇÜM
+// (`recordGameAnswer`, mod kuralı onun içinde; oyun `SUPER_MODE_GAMES`tedir). Eşleşmeler ve sipariş ÖLÇÜM
 // DEĞİL, maruz kalmadır: patlayan kartın adı söylenir, sipariş edilen kart
 // daha sık doğar (siparis.ts — "KAPI DEĞİL BONUS").
 // =============================================================
@@ -51,6 +53,8 @@ const TYPES_COUNT = 4;
 const HAMLE_BUTCESI = 25;
 /** Tuvalin oyun alanından taştığı pay (px): kırıntılar çerçevenin dışına saçılabilsin. */
 const TASMA = 28;
+/** Yatay telefon (öbür oyunların `KISA_YATAY` ölçütüyle aynı): tahta tam boy, paneller yanlarda. */
+const KISA_YATAY = "(orientation: landscape) and (max-height: 520px)";
 
 /**
  * Zorluğa göre kart ÇEŞİDİ: Kolay 3, Orta 4, Zor 5.
@@ -204,6 +208,8 @@ const Match3Game = () => {
   const yedekPlan = useRef<{ hedef: ContentItem; secenekler: ContentItem[] } | null>(null);
   /** Açılan soruya zaman aşımı kurar (cevapsız soru tahtayı süresiz kilitlemesin). */
   const zamanAsimiRef = useRef<(q: Sinav, j: number) => void>(() => {});
+  /** Bu tahtada adı söylenmiş harfler: yeni harf ancak duyulduktan sonra sorulur (`tanisilacaklar`). */
+  const duyulan = useRef(new Set<string>());
   /** Sorulan hedefler (kimlik → öğe): ödül şekeri patlayınca kelime yankılanır. */
   const sorulanlar = useRef(new Map<string, ContentItem>());
   /** Ölçüm: son cevap (cevaptan sonraki `SONRA_CIKIS_MS` içinde çıkış sayılır). */
@@ -215,7 +221,7 @@ const Match3Game = () => {
 
   // --- kelime sesi: aynı anda tek kayıt, soru varken susar (`_ucluKonusma.ts`)
   const konusma = useRef(konusmaKur<ContentItem>({
-    cal: (item) => playItem(item),
+    cal: (item) => { duyulan.current.add(item.id); return playItem(item); },
     engel: () => !!sinavRef.current || !!motorRef.current?.soruBekleniyor(),   // motorun `tanit` kararıyla AYNI durum
     simdi: () => performance.now(),
     jeton: () => oturum.jeton(),
@@ -309,7 +315,7 @@ const Match3Game = () => {
     // kurulur: kurulamazsa saklanır, sonraki denemede seçici yeniden çağrılmaz.
     if (!yedekPlan.current) {
       const h = araSoruHedefi(olasi) ?? olasi[Math.floor(Math.random() * olasi.length)];
-      yedekPlan.current = { hedef: h, secenekler: shuffle([h, ...pickWrongs(olasi, h, 2)]) };
+      yedekPlan.current = { hedef: h, secenekler: shuffle([h, ...pickWrongs(olasi, h, TAHTA_SIK - 1)]) };
     }
     const { hedef, secenekler } = yedekPlan.current;
     const turler = secenekler.map((o) => turlarRef.current.indexOf(o));
@@ -361,14 +367,17 @@ const Match3Game = () => {
     // kez kurulamadıysa (`tahtaDisiYok`) yeniden denenmez: doğrudan yedek yol.
     let plan = bek?.plan && planTahtaDisi(bek.plan, turlarRef.current) ? bek.plan : null;
     if (!plan && !bek?.tahtaDisiYok) {
+      const havuz = gamePool(), tahta = turlarRef.current;
       plan = soruPlaniKur({
-        havuz: gamePool(), tahta: turlarRef.current, goruldu: isItemSeen, hedefSec: araSoruHedefi,
+        havuz, tahta, tanisilacak: tanisilacaklar({ havuz, tahta, duyulan: duyulan.current, goruldu: isItemSeen, seviye: getGameItemLevel }), goruldu: isItemSeen, hedefSec: araSoruHedefi,
         // Veli kararı (27 Kasım 2026): şık sayısı kurdele sayısı kadardır (Kolay 3, öbürü 4); rastgele cevabın tutma
         // şansı düşsün. Zayıf kartta 2'ye inmez (kart seviyesinden bağımsız).
         sikSayisi: () => kurdeleHedefi(getZorluk()),
         yanlisSec: (p, h, n) => pickWrongs(p, h, n, { distinctEmoji: true }), karistir: shuffle,
         tahtayaDus: false,
       });
+      // Az harf görmüş çocukta seçici tahtadaki YENİ harfi seçti: soru tahtanın kendi şekerleriyle kurulur (plan saklanır).
+      if (plan && !plan.tahtaDisi) { yedekPlan.current = { hedef: plan.hedef, secenekler: plan.secenekler }; plan = null; }
     }
     if (!plan) {
       // Tahta dışı soru kurulamadı: ESKİ yolla (tahtadaki türler) sorulur. Kurulamazsa kurdele olgun kalır,
@@ -472,7 +481,14 @@ const Match3Game = () => {
 
   // --- kurulum (ilk açılış, Tekrar, dil değişimi)
   const kur = useCallback(() => {
-    const t = pickCluster(gamePool(), cesitSayisi());
+    // Serbest Oyun kipinin havuzu zaten yalnız görülmüş harflerdir: orada tahta eskisi gibi kurulur.
+    const havuz = gamePool();
+    const t = getGameMode() === "super"
+      ? tahtaKartlari({
+        havuz, n: cesitSayisi(), sik: kurdeleHedefi(getZorluk()), goruldu: isItemSeen, kume: pickCluster,
+        uyusur: (a, b) => !sameSound(a, b) && a.emoji !== b.emoji,
+      })
+      : pickCluster(havuz, cesitSayisi());
     turlarRef.current = t;
     const rk = renkAta(t.map((x) => x.emoji ?? ""));
     renklerRef.current = rk;
@@ -492,6 +508,7 @@ const Match3Game = () => {
     finalRef.current = false; setFinalYazi(false);
     setBitti(false); setSinav(null);
     konusma.current.sifirla();
+    duyulan.current = new Set();
     bekleyenSoru.current = null;
     sorulanlar.current = new Map();
     cizerRef.current = null;
@@ -722,6 +739,7 @@ const Match3Game = () => {
     const dogru = i === dogruI;
     recordGameAnswer(q.hedef, dogru, {
       chosenId: opt.id, shownIds: q.secenekler.map((o) => o.id), gameId: "match3",
+      optionCount: kanitSikSayisi(q.secenekler.length, q.tahtaDisi),
     });
     soruCevaplandi(dogru, performance.now() - q.acikAt);
     const sure = performance.now() - q.acikAt;
@@ -757,7 +775,7 @@ const Match3Game = () => {
 
   return (
     <div
-      className="min-h-screen"
+      className="m3-sayfa min-h-screen"
       style={{
         background:
           "radial-gradient(55% 35% at 12% 8%, rgba(255,255,255,0.6), transparent 70%)," +
@@ -767,6 +785,25 @@ const Match3Game = () => {
       }}
     >
       <style>{`
+        /* Genişlik ekranın YÜKSEKLİĞİNE de bağlı: yatay/kısa ekranda tahta sığsın, sayfa kaymasın. */
+        .m3-tahta { width: min(calc(100% - 40px), calc((100vh - 215px) * ${SUTUN / SATIR})); aspect-ratio: ${SUTUN} / ${SATIR} }
+        /* YATAY TELEFON (25 Aralık 2026): tahta tam boy ortada; sipariş, puan, hamle solda, soru şeridi sağda. Eskiden başlık ve
+           panel tahtanın üstünde duruyor, taş 22 piksele iniyordu. Dik ekran ve tablet bu kurala girmez. */
+        @media ${KISA_YATAY} {
+          .m3-sayfa { --m3-boy: calc(100vh - 20px); --m3-boy: calc(100dvh - 20px); --m3-en: calc(var(--m3-boy) * ${SUTUN / SATIR});
+            --m3-yan: calc((100vw - var(--m3-en)) / 2 - 24px); position: relative; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden }
+          .m3-sayfa main { max-width: none; padding: 0 }
+          /* Başlık tahtanın iki yanında kalır; ortası dokunuşu yutmasın. */
+          .m3-sayfa header { position: absolute; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); top: 0; pointer-events: none }
+          .m3-sayfa header > * { pointer-events: auto }
+          .m3-sayfa header h1 { display: none }
+          .m3-tahta { width: var(--m3-en); margin: 0 auto; top: 10px }
+          .m3-panel { position: absolute; left: max(12px, env(safe-area-inset-left)); top: 72px; width: min(var(--m3-yan), 210px); flex-wrap: wrap }
+          .m3-panel > button { flex: 1 0 100% }
+          .m3-panel > div { flex: 1 1 0; width: auto; min-height: 56px }
+          .m3-soru { inset: 0 auto auto calc(100% + 20px); height: 100%; width: var(--m3-yan); margin: 0; align-items: center; justify-content: flex-start }
+          .m3-yetersiz { margin: 72px auto 0; max-width: 28rem }
+        }
         /* Bonus soru harfi açılırken hafif büyür (yalnız transform/opacity). */
         @keyframes m3-gir { 0% { transform: scale(0.85); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
         @keyframes m3-nabiz { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.08) } }
@@ -777,13 +814,13 @@ const Match3Game = () => {
         <PageHeader title={`🍬 ${currentGameTitle("match3", "Üçlü Eşleştir")}`} backTo="/oyunlar" centered onReset={reset} tamEkran />
 
         {yetersiz ? (
-          <p className="mt-10 rounded-2xl bg-white/85 p-5 text-center font-bold text-muted-foreground shadow-card">
+          <p className="m3-yetersiz mt-10 rounded-2xl bg-white/85 p-5 text-center font-bold text-muted-foreground shadow-card">
             {en ? "Learn a few more cards to play this game." : "Bu oyun için biraz daha harf öğrenmek gerekiyor."}
           </p>
         ) : (
           <div ref={alanRef} className="relative">
             {/* ÜST BİLGİ: sipariş · puan · hamle */}
-            <div className="relative z-10 flex items-stretch gap-2">
+            <div className="m3-panel relative z-10 flex items-stretch gap-2">
               {/* ⚠️ SORU SÜRERKEN SİPARİŞ GİZLİ ve SESSİZ (3 Aralık 2026, telefon): soru tahta DIŞI kelimeyi sorar,
                   sipariş hep tahtadaki bir kartı. Ekranda "Bul: tren 🔊" dururken soru "doktor" diyordu; panelin
                   hoparlörüne basan çocuk/veli soruyu değil siparişi duyuyordu. Yer tutulur (tahta kaymasın). */}
@@ -840,9 +877,7 @@ const Match3Game = () => {
 
             {/* TAHTA: dokunma katmanı (çizim tuvalde, üstte) */}
             <div
-              className="relative mx-auto mb-6 mt-6"
-              // Genişlik ekranın YÜKSEKLİĞİNE de bağlı: yatay/kısa ekranda tahta sığsın, sayfa kaymasın.
-              style={{ width: `min(calc(100% - 40px), calc((100vh - 215px) * ${SUTUN / SATIR}))`, aspectRatio: `${SUTUN} / ${SATIR}` }}
+              className="m3-tahta relative mx-auto mb-6 mt-6"
             >
               <div
                 ref={tahtaRef}
@@ -881,7 +916,7 @@ const Match3Game = () => {
               {/* 🎯 Bonus soru TAHTADA: seçenekler tahtanın kendi şekerleri (vurgu tuvalde). Burada
                   yalnız küçük bir şerit: 🔊 tekrar + ne yapılacağı + ödül. Tahtayı ÖRTMEZ. */}
               {sinav && (
-                <div className="pointer-events-none absolute inset-x-0 top-full z-40 mt-1.5 flex justify-center" data-test="m3-soru">
+                <div className="m3-soru pointer-events-none absolute inset-x-0 top-full z-40 mt-1.5 flex justify-center" data-test="m3-soru">
                   <div className="pointer-events-auto flex items-center gap-2 rounded-full border-2 border-white bg-white/95 py-1 pl-1 pr-3 shadow-elegant">
                     <button
                       onClick={() => { const s = soruHemen.current; if (!(s && s.id === sinav.hedef.id && s.h())) void playItem(sinav.hedef); }}

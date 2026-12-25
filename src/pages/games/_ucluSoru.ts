@@ -12,6 +12,8 @@
 // Bu dosya React'siz ve tuvalsizdir: kurallar ayrı sınansın diye buradadır. Motor (`_ucluMotor.ts`)
 // kurdele/yük/olgunluk durumunu taşır, kabuk (`Match3Game.tsx`) takvimi ve tempoyu birleştirir.
 import type { ContentItem } from "@/data/types";
+import { LEARNING_SET_K } from "@/data/srs";
+import { FREE_PLAY_MIN_SEEN } from "@/lib/gameMode";
 import type { Hucre, OzelTur, Rastgele } from "./_ucluMantik";
 
 /** Motorun kipi: "kurdeleYuk" oyunun kendisi; "yok" kurdelesiz motor (eski benzetim testleri). */
@@ -121,6 +123,93 @@ export function tahtaDisiHavuz(
   return null;
 }
 
+// ------------------------------------------------------------ AZ KART GÖRMÜŞ ÇOCUK ve İLK KARŞILAŞMA (süper kip)
+//
+// Endless Mum 4d9a6f41 + 5aebdefb'den (25 Aralık 2026): kurdele sorusunun cevabı artık öğrenme kaydına yazılır.
+// ⚠️ NEDEN: oyun tahtadaki harfi SÖYLEYİP taşını parlatır (tanıtım). O harf hemen sorulursa çocuk bilmeden de bulur
+// (kısa süreli hafıza): ilk doğru cevap "zaten biliyormuş" (srs.ts hızlı geçiş, L3) ya da tam kanıt sayılamaz. Yeni çocuğa
+// ise sorulacak görülmüş kart yoktur; önlem olmazsa ilk sorulan 2-3 harf günlerce yinelenir. Motorun sabitleri değişmez;
+// yalnız havuz ve kanıt bilgisi verilir. Bekçi: `ucluOgrenme.test.tsx`.
+
+/** Havuzdaki görülmüş kart `FREE_PLAY_MIN_SEEN`den az mı? */
+export function azKartGormus(havuz: readonly ContentItem[], goruldu: (it: ContentItem) => boolean): boolean {
+  return havuz.filter(goruldu).length < FREE_PLAY_MIN_SEEN;
+}
+
+/** Kartın konusu: çeldiriciler aynı konudan seçilir (`distractorKey`). */
+const konuOf = (it: ContentItem): string => it.distractorKey ?? "";
+
+/**
+ * TAHTANIN KARTLARI. Az kart görmüş çocukta tanıdık kartlar + EN AZ BİR yeni kart (yeni harf buradan tanışılır) ve iki
+ * görülmüş kart (olabilirse aynı konudan) tahta dışında kalır: biri sorulur, öteki çeldirici olur. Yeterince görmüşte
+ * tahta eskisi gibi bütün açık kartlardan (`kume`): harekelerin üçlü konuları (بَ بِ بُ) tahtadan düşmesin. Yeni kart müfredat sırasıyla.
+ * ⚠️ KONU PAYI: her konudan tahta dışında `sik` kadar açık kart kalır. Tahta 1-2-3 olunca dışarıda aynı konudan iki kart
+ * kalıyor, soru İKİ şıklı oluyordu; şansla doğru yarı yarıyaydı ve bilinmeyen kart L3'e çıkıyordu. Havuz buna yetmiyorsa pay
+ * birer birer azalır, tahta hep dolar.
+ * `kume`: karışanlardan küme kuran seçici (`pickCluster`); `uyusur`: iki kart aynı tahtada olabilir mi (aynı ses / yüz olmaz).
+ */
+export function tahtaKartlari(o: {
+  havuz: readonly ContentItem[]; n: number; sik: number; goruldu: (it: ContentItem) => boolean;
+  kume: (pool: ContentItem[], n: number) => ContentItem[]; uyusur: (a: ContentItem, b: ContentItem) => boolean;
+}): ContentItem[] {
+  if (!azKartGormus(o.havuz, o.goruldu)) return o.kume([...o.havuz], o.n);
+  const havuz = [...o.havuz], gorulen = havuz.filter(o.goruldu), out: ContentItem[] = [];
+  const acik = new Map<string, number>();
+  for (const it of havuz) acik.set(konuOf(it), (acik.get(konuOf(it)) ?? 0) + 1);
+  /** Bu konudan tahtaya daha kaç kart konabilir (dışarıda `pay` kart kalsın). */
+  const yer = (konu: string, pay: number) => (acik.get(konu) ?? 0) - pay - out.filter((x) => konuOf(x) === konu).length;
+  const ekle = (adaylar: readonly ContentItem[], tavan: number, pay: number) => {
+    for (const it of adaylar) {
+      if (out.length >= tavan) return;
+      if (yer(konuOf(it), pay) > 0 && !out.some((x) => x.id === it.id || !o.uyusur(x, it))) out.push(it);
+    }
+  };
+  /** Küme seçicinin önüne her konudan yalnız payı kadar kart konur (yoksa hep aynı konudan seçer). */
+  const kumele = (pool: readonly ContentItem[], tavan: number, pay: number) => {
+    if (out.length >= tavan) return;
+    const kalan = pool.filter((x) => !out.includes(x));
+    const kirpik = [...new Set(kalan.map(konuOf))].flatMap((k) => { const y = yer(k, pay); return y > 0 ? o.kume(kalan.filter((x) => konuOf(x) === k), y) : []; });
+    ekle(o.kume(kirpik, tavan - out.length), tavan, pay);
+    ekle(kirpik, tavan, pay);
+  };
+
+  // Dışarıda kalacak iki görülmüş kart ÖNCE ve rastgele çekilir (küme seçici hep benzeyenleri tutar, dışarıda aynı kart kalırdı).
+  const ciftli = gorulen.filter((x) => gorulen.some((y) => y !== x && konuOf(y) === konuOf(x)));
+  const [bir] = o.kume(ciftli.length ? ciftli : gorulen, 1);
+  const [iki] = bir ? o.kume(gorulen.filter((x) => x !== bir && (!ciftli.length || konuOf(x) === konuOf(bir))), 1) : [];
+  const icerde = gorulen.filter((x) => x !== bir && x !== iki), tanidik = Math.max(0, Math.min(o.n - 1, icerde.length));
+  const yeniler = havuz.filter((x) => !o.goruldu(x));
+  // Her payda önce tanıdık, sonra yeni: bütün tanıdıkları tek konudan olan çocukta tahta yine o konuya yığılmasın.
+  const icerdeki = () => out.filter(o.goruldu).length;
+  for (let pay = o.sik; pay >= 0; pay--) {
+    kumele(icerde, Math.min(o.n, out.length + tanidik - icerdeki()), pay);
+    ekle(yeniler, o.n, pay);
+  }
+  // Yeni kart yetmezse (dar odak konusu) kalan görülmüşler; dışarıda tutulan ikisi en son.
+  ekle([...icerde, ...gorulen], o.n, 0);
+  return out;
+}
+
+/**
+ * Bu tahtada TANIŞILABİLECEK yeni harfler: tahtadaki hiç görülmemiş türler, önce adı bu tahtada söylenmiş olanlar.
+ * Yalnız az kart görmüş çocukta ve motorun öğrenme seti doluysa (`LEARNING_SET_K`) hiç: eldeki kartlar pekişsin.
+ */
+export function tanisilacaklar(o: {
+  havuz: readonly ContentItem[]; tahta: readonly ContentItem[]; duyulan: ReadonlySet<string>;
+  goruldu: (it: ContentItem) => boolean; seviye: (it: ContentItem) => number;
+}): ContentItem[] {
+  if (!azKartGormus(o.havuz, o.goruldu)) return [];
+  if (o.havuz.filter((it) => o.goruldu(it) && o.seviye(it) < 3).length >= LEARNING_SET_K) return [];
+  const yeni = o.tahta.filter((it) => !o.goruldu(it)), duyulmus = yeni.filter((it) => o.duyulan.has(it.id));
+  return duyulmus.length ? duyulmus : yeni;
+}
+
+/**
+ * Motora bildirilen şık sayısı. Tahta dışı harfte GERÇEK sayı. Tahtadaki harf az önce söylenip parlatıldığı için kanıt
+ * yarımdır: iki şıklı soru gibi yazılır (kavram oyunlarının düzeni; hızlı geçiş de 4 şıktan azda çalışmaz).
+ */
+export function kanitSikSayisi(sik: number, tahtaDisi: boolean): number { return tahtaDisi ? sik : Math.min(2, sik); }
+
 export interface SoruPlani {
   hedef: ContentItem;
   /** Karışık sırada; `secenekler[i]` tahtadaki `i`. şık hücresine konur. */
@@ -143,6 +232,8 @@ export interface SoruPlaniGirdisi {
   karistir: <T>(a: T[]) => T[];
   /** false: tahta dışı kurulamazsa null döner (kabuk eski yolla sorar). Varsayılan true. */
   tahtayaDus?: boolean;
+  /** Tanışılacak yeni harfler (`tanisilacaklar`): seçici bunlardan birini seçerse soru TAHTADAKİ türlerle kurulur. */
+  tanisilacak?: readonly ContentItem[];
 }
 
 /**
@@ -165,9 +256,6 @@ export function planTahtaDisi(plan: SoruPlani, tahta: readonly ContentItem[]): b
   return plan.secenekler.every((o) => !idler.has(o.id) && !yuzler.has(o.emoji ?? ""));
 }
 
-/** Kartın konusu: çeldiriciler aynı konudan seçilir (`distractorKey`). */
-const konuOf = (it: ContentItem): string => it.distractorKey ?? "";
-
 /**
  * TAHTA DIŞI sorunun şıkları. Çeldiriciler hedefin KONUSUNDAN; önce GÖRÜLMÜŞ olanlar, yetmezse görülmemişler. ⚠️ En az bir
  * görülmüş çeldirici şart: hepsi hiç görülmemişse çocuk harfi bilmeden "tanıdığını" seçerek bulur. Yoksa null.
@@ -188,9 +276,12 @@ function disariSecenekler(g: SoruPlaniGirdisi, hedef: ContentItem, disari: reado
 
 const sikSiniri = (n: number) => Math.min(Math.max(2, n), 4);
 
+/** Tahtadaki türlerle kurulan sorunun şık sayısı. */
+export const TAHTA_SIK = 3;
+
 /**
- * Bir sorunun planı. HEDEF görülmüş bir TAHTA DIŞI öğedir; çeldiriciler `disariSecenekler`den. Kurulamazsa (tanıdık
- * çeldiricisi olan görülmüş kart yok) `tahtayaDus` açıksa tahtadaki türlerden sorulur (`tahtaDisi:false`), kapalıysa null.
+ * Bir sorunun planı. HEDEF görülmüş bir TAHTA DIŞI öğedir (ya da `tanisilacak` yeni harflerden biri:
+ * `tahtaDisi:false`); çeldiriciler `disariSecenekler`den. Kurulamazsa (tanıdık çeldiricisi olan görülmüş kart yok) `tahtayaDus` açıksa tahtadaki türlerden sorulur (`tahtaDisi:false`), kapalıysa null.
  */
 export function soruPlaniKur(g: SoruPlaniGirdisi): SoruPlani | null {
   const disari = tahtaDisiHavuz(g.havuz, g.tahta, () => false, 1) ?? [];
@@ -199,15 +290,19 @@ export function soruPlaniKur(g: SoruPlaniGirdisi): SoruPlani | null {
     if (!g.goruldu(x)) return false;
     const obur = disari.filter((y) => y !== x), konudan = obur.filter((y) => konuOf(y) === konuOf(x));
     return (konudan.length ? konudan : obur).some(g.goruldu);
-  });
-  if (gorulen.length) {
-    const hedef = g.hedefSec(gorulen) ?? gorulen[0];
+  }), yeni = g.tanisilacak ?? [];
+  let hedef = gorulen.length || yeni.length ? g.hedefSec([...gorulen, ...yeni]) ?? gorulen[0] ?? yeni[0] : undefined;
+  if (hedef && yeni.includes(hedef)) {
+    const s = secenekleriKur(g, hedef, g.tahta, Math.min(TAHTA_SIK, g.tahta.length));
+    if (s) return { hedef, secenekler: s, tahtaDisi: false };
+    hedef = gorulen.length ? g.hedefSec(gorulen) ?? gorulen[0] : undefined;
+  }
+  if (hedef) {
     const s = disariSecenekler(g, hedef, disari, sikSiniri(g.sikSayisi(hedef)));
     if (s) return { hedef, secenekler: s, tahtaDisi: true };
   }
   if (g.tahtayaDus === false || g.tahta.length < 2) return null;
-  const tahta = [...g.tahta];
-  const hedef = g.hedefSec(tahta) ?? tahta[0];
-  const s = secenekleriKur(g, hedef, tahta, Math.min(sikSiniri(g.sikSayisi(hedef)), tahta.length));
-  return s ? { hedef, secenekler: s, tahtaDisi: false } : null;
+  const tahta = [...g.tahta], h = g.hedefSec(tahta) ?? tahta[0];
+  const s = secenekleriKur(g, h, tahta, Math.min(sikSiniri(g.sikSayisi(h)), tahta.length));
+  return s ? { hedef: h, secenekler: s, tahtaDisi: false } : null;
 }
