@@ -684,8 +684,8 @@ function kisiKur(k: Kisi, yuz: THREE.Material): Omit<Karakter, "grup" | "golge" 
     const AH = renkMat("#8a5a2c"), DM = renkMat("#b8c0c8");
     const a = pivot(0, -0.42, 0.06);
     switch (k.alet) {
-      case "cekic": a.add(kutu(0.05, 0.05, 0.42, AH, 0, 0, 0.18), kutu(0.22, 0.14, 0.14, renkMat("#5f6a72"), 0, 0, 0.42)); break;
-      case "kazma": a.add(kutu(0.05, 0.05, 0.56, AH, 0, 0, 0.24), kutu(0.46, 0.07, 0.08, DM, 0, 0, 0.54), kutu(0.08, 0.1, 0.08, DM, -0.22, -0.04, 0.54), kutu(0.08, 0.1, 0.08, DM, 0.22, -0.04, 0.54)); break;
+      case "cekic": a.add(kutu(0.05, 0.05, 0.42, AH, 0, 0, 0.18), kutu(0.14, 0.22, 0.14, renkMat("#5f6a72"), 0, 0, 0.42)); break;   // baş vuruş yönünde (y) uzun: yüzüyle vurur, yanıyla değil
+      case "kazma": a.add(kutu(0.05, 0.05, 0.56, AH, 0, 0, 0.24), kutu(0.07, 0.46, 0.08, DM, 0, 0, 0.54), kutu(0.08, 0.08, 0.1, DM, 0, -0.22, 0.5), kutu(0.08, 0.08, 0.1, DM, 0, 0.22, 0.5)); break;   // baş vuruş yönünde (y) uzun: ucuyla vurur
       case "testere": a.add(kutu(0.06, 0.12, 0.14, AH, 0, 0, 0.04), kutu(0.02, 0.14, 0.5, DM, 0, -0.02, 0.36)); break;
       case "kepce": a.add(kutu(0.04, 0.04, 0.44, DM, 0, 0, 0.2), kutu(0.14, 0.08, 0.14, DM, 0, -0.03, 0.46)); break;
       case "degnek": a.add(kutu(0.05, 1.1, 0.05, AH, 0, 0.42, 0.06), kutu(0.05, 0.05, 0.16, AH, 0, 0.96, 0.12)); break;
@@ -1788,7 +1788,7 @@ export class CiftlikSahne {
       const kol = this.ciftci.kolSag, AH = renkMat("#8a5a2c"), DM = renkMat("#b8c0c8");
       const cekic = kol.children[kol.children.length - 1];
       if (cekic) this.ciftciAlet.cekic = cekic;
-      const balyoz = pivot(0, -0.42, 0.06, kutu(0.06, 0.06, 0.7, AH, 0, 0, 0.3), kutu(0.3, 0.2, 0.2, renkMat("#4f5860"), 0, 0, 0.68));
+      const balyoz = pivot(0, -0.42, 0.06, kutu(0.06, 0.06, 0.7, AH, 0, 0, 0.3), kutu(0.2, 0.3, 0.2, renkMat("#4f5860"), 0, 0, 0.68));   // baş vuruş yönünde (y) uzun
       const balta = pivot(0, -0.42, 0.06, kutu(0.05, 0.05, 0.62, AH, 0, 0, 0.27), kutu(0.05, 0.26, 0.22, DM, 0, -0.07, 0.54));
       for (const a of [balyoz, balta]) { a.visible = false; kol.add(a); }
       this.ciftciAlet.balyoz = balyoz; this.ciftciAlet.balta = balta;

@@ -571,6 +571,33 @@ export function samanKoy(d: CiftlikDurum): number {
   if (n) { say(d, "samanKoy", n); xpEkle(d, n); }
   return n;
 }
+/**
+ * 🍃 Çalıdan gelen samanı (sepetteki "saman" ürünü) ambara koy: 1 saman = 1 saman, ambarda yer olduğu kadar.
+ * Kullanıcı (9 Aralık 2026): *"Çalı saman da ambara niye konulmasın ki?"* Konan saman sayısını döndürür.
+ * "Ambara 5 buğday koy" görevini İLERLETMEZ (o sayaç buğday sayar: `samanKoy`).
+ */
+export function caliSamaniKoy(d: CiftlikDurum): number {
+  const n = Math.min(d.sepet.saman ?? 0, caliSamaniYeri(d));
+  if (n <= 0) return 0;
+  sepeteEkle(d, "saman", -n);
+  d.saman += n;
+  say(d, "caliSaman", n);
+  xpEkle(d, 1);
+  return n;
+}
+/** "Ambara 5 buğday koy" görevinin hedefi (görev listesindeki `samanKoy@5` ile aynı). */
+const SAMAN_GOREV_BUGDAY = 5;
+/**
+ * Ambara şu an kaç çalı samanı sığar. İki koruma (denetçi, 9 Aralık 2026):
+ *  · Yel Değirmeni onarıldıysa hayvanlar samanı hiç yemez: saman alınmaz (çocuk Manav'a satacağı samanı boşa vermesin).
+ *  · "Ambara 5 buğday koy" görevi bitmediyse o buğdayların yeri AYRILIR; yoksa ambarı çalı samanıyla dolduran
+ *    çocukta görev, hayvanlar yer açana dek "Ambar dolu" diye takılırdı (görevler sırayla gelir).
+ */
+export function caliSamaniYeri(d: CiftlikDurum): number {
+  if (!yapiVarMi(d, "ambar") || d.onarim.includes("degirmen")) return 0;
+  const ayrilan = Math.max(0, SAMAN_GOREV_BUGDAY - sayacAl(d, "samanKoy")) * SAMAN_BUGDAY;
+  return Math.max(0, Math.floor(SAMAN_AZAMI - ayrilan - d.saman));
+}
 /** Evinin kademesine göre o türden en çok kaç hayvan: tavuk → kümes, inek → ahır, koyun → koyun ağılı (`HAYVAN_BINASI`). */
 export function hayvanAzami(d: CiftlikDurum, tur: HayvanTuru): number {
   return HAYVANLAR[tur].azami * binaKademe(d, HAYVAN_BINASI[tur]);

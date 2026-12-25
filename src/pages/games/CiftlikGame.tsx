@@ -82,7 +82,7 @@ import {
   DEFTER, DEFTER_TOPLAM, BOLUMLER, MEYVELER, aletKareleri, capaEni, kovaEni, fiskiyeKur, bahceDurumu,
   fidanDik, meyveTopla, ilkFidan, kovanKur, balTopla, evcilTeklifiMi, evcilSahiplen, canliSec, canliYakala,
   HAMAM_SEVIYE, HAMAM_FIYAT, dukkanSaticisi, pisirebilirMi, tarifUstasiMi, tarifBiliniyorMu, tarifBul, tarifKontrol, tarifIlerleme, TARIF_SARTLARI, TARIF_YERINE_ALTIN, pisir, geceKontrol, binisSay, dostMu, agacMeyveVarMi as elmaVarMi, dostlar, dinamikEngel,
-  OLTALAR, DEKORLAR, hediyeVarMi, YAPILAR, YAPI_SIRASI, yapiKur, yapiVarMi, samanKoy, hayvanUrunAdet, SAMAN_AZAMI, CIVCIV_TESEKKUR,
+  OLTALAR, DEKORLAR, hediyeVarMi, YAPILAR, YAPI_SIRASI, yapiKur, yapiVarMi, samanKoy, caliSamaniKoy, caliSamaniYeri, hayvanUrunAdet, SAMAN_AZAMI, CIVCIV_TESEKKUR,
   KESIFLER, KESIF_SAYI, MEVSIM_KESIF, kesifTuru, gununKesfi, kesifTopla, hazineKaz, gununIsleri, isIlerleme, gunlukKontrol, GUNLUK_ODUL_TABAN, GUNLUK_ODUL_SEVIYE, hediyeAc, SENLIK_AV, SENLIK_AV_SAYI, senlikAvi, senlikAvBul,
   type CiftlikDurum, type HayvanTuru, type EkinId, type KareEylemi, type GunOzeti, type DukkanId, type UrunId,
   type YemekId, type CanliId, type EvcilTuru, type GorevTanimi, type DukkanKategori, type DukkanUrunu, type DekorId, type Mevsim, type YapiId, type KesifTur,
@@ -2963,7 +2963,7 @@ function CiftlikOyunu() {
         const yapi = d.yapilar[String(h.i)];
         if (!yapi) return { ikon: "✋", ad: "", aktif: false };
         if (yapi === "kuyu") return { ikon: "💧", ad: yz(d.kovaSu < d.kovaKapasite ? DUGME.doldur : DUGME.kovaDolu), aktif: true };
-        if (yapi === "ambar") return eldekiAdet(d, "bugday") > 0 ? { ikon: "🌾", ad: yz(DUGME.samanKoy), aktif: true } : { ikon: "🌾", ad: yz(DUGME_SABLON.saman(d.saman)), aktif: true };
+        if (yapi === "ambar") return eldekiAdet(d, "bugday") > 0 || (eldekiAdet(d, "saman") > 0 && caliSamaniYeri(d) > 0) ? { ikon: "🌾", ad: yz(DUGME.samanKoy), aktif: true } : { ikon: "🌾", ad: yz(DUGME_SABLON.saman(d.saman)), aktif: true };
         return { ikon: "🐣", ad: yz(DUGME.civcivler), aktif: true };
       }
       case "evici": {
@@ -4177,12 +4177,13 @@ function CiftlikOyunu() {
             ucur(cx, ZEMIN_Y + 2, cz, m2(M2.kovaDoldu, lang));
           } else ucur(cx, ZEMIN_Y + 2, cz, m2(M2.kovaZatenDolu, lang));
         } else if (yapi === "ambar") {
-          const n = samanKoy(d);
-          if (n > 0) {
+          // 🍃 Önce buğday (3'er saman), sonra çalıdan gelen saman (1'er): ikisi de aynı ambara girer.
+          const n = samanKoy(d), cali = caliSamaniKoy(d);
+          if (n > 0 || cali > 0) {
             s.eylemOynat("sepet"); sfx("topla", { seri: 4 });
             s.parcacik("yaprak", cx, ZEMIN_Y + 1.2, cz + 0.6, 14);
-            ucur(cx, ZEMIN_Y + 2.4, cz, m2(M2.saman(n * 3, d.saman, SAMAN_AZAMI), lang), "#ffd84a");
-            if (sayacAl(d, "samanKoy") <= n) bildir("🌾", m2(M2.samanBilgi, lang));
+            ucur(cx, ZEMIN_Y + 2.4, cz, m2(M2.saman(n * 3 + cali, d.saman, SAMAN_AZAMI), lang), "#ffd84a");
+            if (sayacAl(d, "samanKoy") + sayacAl(d, "caliSaman") <= n + cali) bildir("🌾", m2(M2.samanBilgi, lang));
             s.dinamikYenile(d);
           } else {
             ucur(cx, ZEMIN_Y + 2.4, cz, m2(d.saman >= SAMAN_AZAMI ? M2.ambarDolu : M2.samanAz(d.saman, SAMAN_AZAMI), lang));
@@ -6144,7 +6145,9 @@ function CiftlikOyunu() {
           || (ip.sebep === "enerji" && d.enerji.deger >= 1) || (ip.sebep === "tarlaDolu" && tarlaKareSayisi(d) < tarlaSiniri(d)));
         if (ip && (bitti || performance.now() > ip.bitis || (s.ciftlikte && cozumDibindeMi(ip.yer, { x: s.oyuncuX, z: s.oyuncuZ })) || !cozumYapilabilirMi(ip.sebep, alin))) ipucuRef.current = null;
       }
-      const durgun = modalRef.current || soruRef.current || gosteriRef.current || balikRef.current;
+      // Dev ürün çekilirken ok gizlenir: çocuk ürünün yanında durur, görev oku çoğu zaman aynı tarlayı
+      // gösterip karakterin ve dev ürünün üstüne biner (plan §15 küçük işler).
+      const durgun = modalRef.current || soruRef.current || gosteriRef.current || balikRef.current || cekRef.current;
       const ok = durgun ? null
         : cozumOkuRef.current ? cozumOkuRef.current.yer
         : kardanOk !== undefined ? (kardanOk && [kardanOk.x, ZEMIN_Y + kardanOk.y, kardanOk.z] as [number, number, number])
